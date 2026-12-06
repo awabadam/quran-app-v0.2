@@ -255,6 +255,8 @@ const BACKUP_KEYS = [
   "quran-accent",
   "quran-tajweed",
   "quran-focus",
+  "quran-index-panel",
+  "quran-translation-panel",
   "quran-translation-id",
   "quran-tafsir-id",
 ] as const;

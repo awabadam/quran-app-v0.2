@@ -6,7 +6,7 @@ import { useAudio } from "@/context/AudioContext";
 import { surahs } from "@/lib/surahs";
 import { useLocale, useTranslations } from "next-intl";
 import { fetchChapterTranslation, useActiveResource, type ChapterTranslation } from "@/lib/translationCatalog";
-import { BookOpen, FileText, List, Rows3, Languages, Maximize2, Minimize2, Palette } from "lucide-react";
+import { BookOpen, FileText, List, Rows3, Languages, Maximize2, Minimize2, Palette, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import AudioPlayer from "@/components/AudioPlayer";
 import { useReadingNav } from "@/components/Navbar";
 import { ToggleRow } from "@/components/settings/SettingsControls";
@@ -19,6 +19,7 @@ import { LineView } from "./reader/LineView";
 import { SpreadView } from "./reader/BookView";
 import { FlowIndexRail } from "./reader/IndexRail";
 import { useWordHighlight } from "./reader/useWordHighlight";
+import { isControlTarget } from "./reader/utils";
 import { FocusSlotsContext } from "./reader/focusSlots";
 
 interface SurahViewProps {
@@ -86,6 +87,15 @@ function useShownTranslation(surahId: number | undefined, serverMap: Record<stri
 //   lg:           [index | toolbar · reading area · player]  panel → sheet
 //   mobile:       [toolbar · reading area · player]  index + panel → sheets (tab bar)
 
+// Reader columns by which side panels are shown ("<index><translation>"). The index
+// column appears from lg, the translation column from xl. Spelled out for Tailwind.
+const PANEL_COLUMNS: Record<string, string> = {
+  "11": "lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_19rem]",
+  "10": "lg:grid-cols-[15rem_minmax(0,1fr)]",
+  "01": "xl:grid-cols-[minmax(0,1fr)_19rem]",
+  "00": "",
+};
+
 const MODE_OPTIONS: { mode: ReadingMode; Icon: typeof FileText }[] = [
   { mode: "flow", Icon: FileText },
   { mode: "line", Icon: Rows3 },
@@ -93,7 +103,18 @@ const MODE_OPTIONS: { mode: ReadingMode; Icon: typeof FileText }[] = [
 ];
 
 function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
-  const { readingMode, setReadingMode, focusMode, setFocusMode, showTajweed, setShowTajweed } = useSettings();
+  const {
+    readingMode,
+    setReadingMode,
+    focusMode,
+    setFocusMode,
+    showTajweed,
+    setShowTajweed,
+    showIndexPanel,
+    setShowIndexPanel,
+    showTranslationPanel,
+    setShowTranslationPanel,
+  } = useSettings();
   const readingNav = useReadingNav();
   const tSettings = useTranslations("settings");
   const tNav = useTranslations("nav");
@@ -125,8 +146,23 @@ function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
         <List className="w-3.5 h-3.5" aria-hidden="true" />
         {tNav("index")}
       </button>
-      <span className={cn("hidden", !focusMode && "lg:block")} />
-      {focusMode && <span className="hidden lg:block w-[7.5rem]" />}
+      <button
+        type="button"
+        onClick={() => setShowIndexPanel(!showIndexPanel)}
+        aria-pressed={showIndexPanel}
+        title={`${showIndexPanel ? tNav("hideIndex") : tNav("showIndex")} ([)`}
+        className={cn(
+          "hidden lg:inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-english transition-colors duration-150",
+          showIndexPanel ? "text-ink-2 hover:text-ink hover:bg-ink/5" : "text-ink-3 hover:text-ink hover:bg-ink/5"
+        )}
+      >
+        {showIndexPanel ? (
+          <PanelLeftClose className="w-3.5 h-3.5" aria-hidden="true" />
+        ) : (
+          <PanelLeftOpen className="w-3.5 h-3.5" aria-hidden="true" />
+        )}
+        {tNav("index")}
+      </button>
 
       <div
         role="radiogroup"
@@ -172,12 +208,26 @@ function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
         <button
           type="button"
           onClick={onOpenPanel}
-          className={cn(
-            "h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-english text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150",
-            focusMode ? "hidden md:inline-flex" : "hidden md:inline-flex xl:hidden"
-          )}
+          className="hidden md:inline-flex xl:hidden h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-english text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150"
         >
           <Languages className="w-3.5 h-3.5" aria-hidden="true" />
+          {tSettings("translation")}
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowTranslationPanel(!showTranslationPanel)}
+          aria-pressed={showTranslationPanel}
+          title={`${showTranslationPanel ? tNav("hideTranslation") : tNav("showTranslation")} (])`}
+          className={cn(
+            "hidden xl:inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-english transition-colors duration-150",
+            showTranslationPanel ? "text-ink-2 hover:text-ink hover:bg-ink/5" : "text-ink-3 hover:text-ink hover:bg-ink/5"
+          )}
+        >
+          {showTranslationPanel ? (
+            <PanelRightClose className="w-3.5 h-3.5" aria-hidden="true" />
+          ) : (
+            <PanelRightOpen className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
           {tSettings("translation")}
         </button>
         <button
@@ -274,7 +324,28 @@ export default function SurahView({
   showBismillah = false,
   surahPages,
 }: SurahViewProps) {
-  const { fontSize, readingMode, focusMode, setFocusMode } = useSettings();
+  const {
+    fontSize,
+    readingMode,
+    focusMode,
+    setFocusMode,
+    showIndexPanel,
+    setShowIndexPanel,
+    showTranslationPanel,
+    setShowTranslationPanel,
+  } = useSettings();
+
+  // [ and ] toggle the index and translation columns (desktop, outside focus mode).
+  useEffect(() => {
+    if (focusMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isControlTarget(e.target)) return;
+      if (e.key === "[") setShowIndexPanel(!showIndexPanel);
+      else if (e.key === "]") setShowTranslationPanel(!showTranslationPanel);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focusMode, showIndexPanel, showTranslationPanel, setShowIndexPanel, setShowTranslationPanel]);
   const locale = useLocale();
 
   // Focus mode on wide screens: side columns for the key, page info and player.
@@ -408,7 +479,7 @@ export default function SurahView({
             ? // The middle column is as wide as a spread of full-height pages (~0.67 w/h each) plus flip buttons.
               "inset-y-0 grid-cols-[minmax(13rem,1fr)_minmax(0,calc((100dvh-1.5rem)*1.34+6rem))_minmax(13rem,1fr)] gap-x-6"
             : "inset-y-0 lg:px-[max(0.75rem,calc((100vw-64rem)/2))]"
-          : "top-14 bottom-16 md:bottom-0 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_19rem]"
+          : cn("top-14 bottom-16 md:bottom-0", PANEL_COLUMNS[`${showIndexPanel ? 1 : 0}${showTranslationPanel ? 1 : 0}`])
       )}
     >
       {sideColumns && (
@@ -418,7 +489,7 @@ export default function SurahView({
         </div>
       )}
       {!focusMode && (
-        <div className="hidden lg:block min-h-0">
+        <div className={cn("hidden min-h-0", showIndexPanel && "lg:block")}>
           <FlowIndexRail activeSurahId={surahIdNum} />
         </div>
       )}
@@ -438,7 +509,7 @@ export default function SurahView({
       )}
 
       {!focusMode && (
-        <aside className="hidden xl:flex min-h-0 flex-col overflow-hidden">
+        <aside className={cn("hidden min-h-0 flex-col overflow-hidden", showTranslationPanel && "xl:flex")}>
           {panel}
         </aside>
       )}

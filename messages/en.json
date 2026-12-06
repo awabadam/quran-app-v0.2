@@ -14,7 +14,11 @@
     "settings": "Settings",
     "index": "Index",
     "appName": "Quran App",
-    "translation": "Translation"
+    "translation": "Translation",
+    "hideIndex": "Hide index",
+    "showIndex": "Show index",
+    "hideTranslation": "Hide translation",
+    "showTranslation": "Show translation"
   },
   "hero": {
     "verseOfTheDay": "Verse of the Day",

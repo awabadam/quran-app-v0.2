@@ -14,7 +14,11 @@
     "settings": "الإعدادات",
     "index": "الفهرس",
     "appName": "تطبيق القرآن",
-    "translation": "الترجمة"
+    "translation": "الترجمة",
+    "hideIndex": "إخفاء الفهرس",
+    "showIndex": "إظهار الفهرس",
+    "hideTranslation": "إخفاء الترجمة",
+    "showTranslation": "إظهار الترجمة"
   },
   "hero": {
     "verseOfTheDay": "آية اليوم",

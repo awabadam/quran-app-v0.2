@@ -60,6 +60,11 @@ type SettingsContextType = {
   /** Colour-coded tajweed (KFGQPC V4 fonts) in the mushaf views, with a legend in the margin. */
   showTajweed: boolean;
   setShowTajweed: (enabled: boolean) => void;
+  /** Desktop reader side panels, each shown or hidden on its own. */
+  showIndexPanel: boolean;
+  setShowIndexPanel: (show: boolean) => void;
+  showTranslationPanel: boolean;
+  setShowTranslationPanel: (show: boolean) => void;
   /** Reader focus mode: hides the index and translation panels. */
   focusMode: boolean;
   setFocusMode: (enabled: boolean) => void;
@@ -85,6 +90,8 @@ const DEFAULTS = {
   autoScroll: true,
   showTajweed: false,
   focusMode: false,
+  showIndexPanel: true,
+  showTranslationPanel: true,
   theme: "dark" as ReadingTheme,
   accent: "default" as AccentColor,
   translationId: null as number | null,
@@ -111,6 +118,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [autoScroll, setAutoScroll] = useState(DEFAULTS.autoScroll);
   const [showTajweed, setShowTajweed] = useState(DEFAULTS.showTajweed);
   const [focusMode, setFocusMode] = useState(DEFAULTS.focusMode);
+  const [showIndexPanel, setShowIndexPanel] = useState(DEFAULTS.showIndexPanel);
+  const [showTranslationPanel, setShowTranslationPanel] = useState(DEFAULTS.showTranslationPanel);
   const [theme, setThemeState] = useState<ReadingTheme>(DEFAULTS.theme);
   const [accent, setAccentState] = useState<AccentColor>(DEFAULTS.accent);
   const [translationId, setTranslationIdState] = useState<number | null>(DEFAULTS.translationId);
@@ -132,6 +141,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     if (savedTajweed !== null) setShowTajweed(savedTajweed === "true");
     const savedFocus = localStorage.getItem("quran-focus");
     if (savedFocus !== null) setFocusMode(savedFocus === "true");
+    const savedIndexPanel = localStorage.getItem("quran-index-panel");
+    if (savedIndexPanel !== null) setShowIndexPanel(savedIndexPanel === "true");
+    const savedTranslationPanel = localStorage.getItem("quran-translation-panel");
+    if (savedTranslationPanel !== null) setShowTranslationPanel(savedTranslationPanel === "true");
 
     const savedTheme = localStorage.getItem("quran-theme") as ReadingTheme;
     if (savedTheme === "dark" || savedTheme === "sepia" || savedTheme === "light") {
@@ -188,6 +201,16 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem("quran-focus", String(enabled));
   }, []);
 
+  const handleSetShowIndexPanel = useCallback((show: boolean) => {
+    setShowIndexPanel(show);
+    localStorage.setItem("quran-index-panel", String(show));
+  }, []);
+
+  const handleSetShowTranslationPanel = useCallback((show: boolean) => {
+    setShowTranslationPanel(show);
+    localStorage.setItem("quran-translation-panel", String(show));
+  }, []);
+
   const handleSetTheme = useCallback((nextTheme: ReadingTheme) => {
     setThemeState(nextTheme);
     localStorage.setItem("quran-theme", nextTheme);
@@ -217,11 +240,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     handleSetAutoScroll(DEFAULTS.autoScroll);
     handleSetShowTajweed(DEFAULTS.showTajweed);
     handleSetFocusMode(DEFAULTS.focusMode);
+    handleSetShowIndexPanel(DEFAULTS.showIndexPanel);
+    handleSetShowTranslationPanel(DEFAULTS.showTranslationPanel);
     handleSetTheme(DEFAULTS.theme);
     handleSetAccent(DEFAULTS.accent);
     handleSetTranslationId(DEFAULTS.translationId);
     handleSetTafsirId(DEFAULTS.tafsirId);
-  }, [handleSetFontSize, handleSetReadingMode, handleSetShowTranslation, handleSetAutoScroll, handleSetShowTajweed, handleSetFocusMode, handleSetTheme, handleSetAccent, handleSetTranslationId, handleSetTafsirId]);
+  }, [handleSetFontSize, handleSetReadingMode, handleSetShowTranslation, handleSetAutoScroll, handleSetShowTajweed, handleSetFocusMode, handleSetShowIndexPanel, handleSetShowTranslationPanel, handleSetTheme, handleSetAccent, handleSetTranslationId, handleSetTafsirId]);
 
   return (
     <SettingsContext.Provider
@@ -242,6 +267,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         setShowTajweed: handleSetShowTajweed,
         focusMode,
         setFocusMode: handleSetFocusMode,
+        showIndexPanel,
+        setShowIndexPanel: handleSetShowIndexPanel,
+        showTranslationPanel,
+        setShowTranslationPanel: handleSetShowTranslationPanel,
         theme,
         setTheme: handleSetTheme,
         accent,

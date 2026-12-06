@@ -14,7 +14,11 @@
     "settings": "Ayarlar",
     "index": "İçindekiler",
     "appName": "Kur'an Uygulaması",
-    "translation": "Çeviri"
+    "translation": "Çeviri",
+    "hideIndex": "Fihristi gizle",
+    "showIndex": "Fihristi göster",
+    "hideTranslation": "Meali gizle",
+    "showTranslation": "Meali göster"
   },
   "hero": {
     "verseOfTheDay": "Günün Ayeti",
