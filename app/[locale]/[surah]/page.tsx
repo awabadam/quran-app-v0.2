@@ -1,8 +1,7 @@
-import Bismillah from "@/components/Bismillah";
 import SideMenu from "@/components/SideMenu";
 import React, { Suspense } from "react";
 import SurahView from "@/components/SurahView";
-import SurahHeader, { SurahFooterNav, type SurahMeta } from "@/components/SurahHeader";
+import { type SurahMeta } from "@/components/SurahHeader";
 import VerseHighlighter from "./VerseHighlighter";
 import { notFound } from "next/navigation";
 import { setRequestLocale, getTranslations } from "next-intl/server";
@@ -134,20 +133,9 @@ export default async function Page(props: {
         <VerseHighlighter />
       </Suspense>
 
-      {/* Header, Bismillah and footer nav belong to line mode; flow and
-          spread are full-screen readers that draw their own. */}
-      <div className="px-4 md:px-6 xl:px-[20rem]">
-        <SurahHeader meta={meta} />
-      </div>
-
-      {surahMeta.chapter.bismillah_pre && (
-        <div className="max-w-3xl mx-auto px-4 md:px-6 mt-2">
-          <Bismillah />
-        </div>
-      )}
-
-      <div className="px-4 md:px-6 mt-2 mb-12">
-        <SurahView
+      {/* The reader shell is fixed to the viewport and draws the surah
+          header, Bismillah and prev/next navigation inside its reading area. */}
+      <SurahView
           verses={verses}
           surahId={params.surah}
           meta={meta}
@@ -156,11 +144,6 @@ export default async function Page(props: {
           showBismillah={surahMeta.chapter.bismillah_pre}
           surahPages={surahMeta.chapter.pages as [number, number]}
         />
-      </div>
-
-      <div className="px-4 md:px-6 xl:px-[20rem] pb-28">
-        <SurahFooterNav surahId={surahNum} standalone />
-      </div>
     </main>
   );
 }

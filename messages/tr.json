@@ -60,7 +60,9 @@
     "backupRestored": "Yedek geri yüklendi, yenileniyor…",
     "backupInvalid": "Bu dosya geçerli bir yedek değil",
     "preview": "Önizleme",
-    "accentHintShort": "Herhangi bir renk için sürükleyin."
+    "accentHintShort": "Herhangi bir renk için sürükleyin.",
+    "translationOff": "Çeviri kapalı.",
+    "allSettings": "Tüm ayarlar"
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",

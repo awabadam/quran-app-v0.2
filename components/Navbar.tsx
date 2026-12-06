@@ -11,9 +11,6 @@ import {
   Search,
   SlidersHorizontal,
   List,
-  BookOpen,
-  AlignRight,
-  Rows3,
 } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
 import { surahs } from "@/lib/surahs";
@@ -47,23 +44,14 @@ export function ReadingNavProvider({ children }: { children: React.ReactNode }) 
   );
 }
 
-const READING_MODES = [
-  { mode: "flow", Icon: AlignRight },
-  { mode: "line", Icon: Rows3 },
-  { mode: "spread", Icon: BookOpen },
-] as const;
-
 export default function Navbar() {
-  const { setIsSearchOpen, readingMode, setReadingMode } = useSettings();
+  const { setIsSearchOpen } = useSettings();
   const pathname = usePathname();
   const readingNav = useReadingNav();
   const t = useTranslations("nav");
-  const tSettings = useTranslations("settings");
 
   // next-intl's usePathname strips the locale prefix: "/1", "/bypage/3"
   const isSurahPage = /^\/\d+$/.test(pathname);
-  // Reading-mode toggle only applies to the surah reader; the mushaf page view has a fixed layout.
-  const isReadingPage = isSurahPage;
   const currentSurah = useMemo(() => {
     if (!isSurahPage) return null;
     const id = parseInt(pathname.slice(1), 10);
@@ -137,52 +125,8 @@ export default function Navbar() {
               })}
             </nav>
 
-            {/* End: reading controls + global utilities */}
+            {/* End: global utilities (reader controls live in the reader shell) */}
             <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-              {isReadingPage && (
-                <div className="hidden md:flex items-center gap-1.5">
-                  <div
-                    className="inline-flex items-center p-0.5 rounded-lg bg-surface border border-line"
-                    role="group"
-                    aria-label={tSettings("layout")}
-                  >
-                    {READING_MODES.map(({ mode, Icon }) => {
-                      const active = readingMode === mode;
-                      return (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => setReadingMode(mode)}
-                          aria-pressed={active}
-                          title={tSettings(mode)}
-                          className={`inline-flex items-center gap-1 px-2.5 h-7 rounded-md text-[11px] font-english transition-colors duration-150 ${
-                            active
-                              ? "bg-surface-2 text-ink font-medium"
-                              : "text-ink-3 hover:text-ink"
-                          }`}
-                        >
-                          <Icon className="w-3 h-3" aria-hidden="true" />
-                          <span>{tSettings(mode)}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {isSurahPage && readingNav && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => readingNav.setSideMenuOpen(true)}
-                      className="xl:hidden"
-                      title={t("index")}
-                    >
-                      <List className="w-3.5 h-3.5" />
-                      <span className="hidden lg:inline">{t("index")}</span>
-                    </Button>
-                  )}
-                </div>
-              )}
-
               <InstallPWA />
               <LanguageSwitcher />
               <Button
@@ -202,7 +146,9 @@ export default function Navbar() {
         </div>
       </header>
 
-      {/* Mobile bottom tab bar (fixed 4rem tall + safe area; AudioPlayer sits above it) */}
+      {/* Mobile bottom tab bar (fixed 4rem tall + safe area). On surah pages it
+          drives the reader shell: Index opens the surah index sheet, Settings
+          opens the reader panel sheet (Translation + Settings). */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-bg/90 backdrop-blur-xl border-t border-line safe-area-bottom">
         <div className="flex items-stretch h-16 px-2">
           {isSurahPage && readingNav ? (
@@ -215,16 +161,24 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={() => readingNav.setSideMenuOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={readingNav.sideMenuOpen}
                 className={`${tabClass} text-ink-3 active:text-ink`}
               >
                 <List className="w-5 h-5" strokeWidth={1.75} />
                 <span className="text-[11px] font-english">{t("index")}</span>
               </button>
 
-              <Link href="/settings" className={`${tabClass} text-ink-3 active:text-ink`}>
+              <button
+                type="button"
+                onClick={() => readingNav.setReaderPanelOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={readingNav.readerPanelOpen}
+                className={`${tabClass} text-ink-3 active:text-ink`}
+              >
                 <SlidersHorizontal className="w-5 h-5" strokeWidth={1.75} />
                 <span className="text-[11px] font-english">{t("settings")}</span>
-              </Link>
+              </button>
             </>
           ) : (
             navLinks.map(({ href, label, Icon }) => {

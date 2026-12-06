@@ -60,7 +60,9 @@
     "backupRestored": "تمت استعادة النسخة، جارٍ إعادة التحميل…",
     "backupInvalid": "هذا الملف ليس نسخة احتياطية صالحة",
     "preview": "معاينة",
-    "accentHintShort": "اسحب لاختيار أي لون."
+    "accentHintShort": "اسحب لاختيار أي لون.",
+    "translationOff": "الترجمة متوقفة.",
+    "allSettings": "كل الإعدادات"
   },
   "search": {
     "placeholder": "ابحث عن سور، آيات، أو ترجمات...",

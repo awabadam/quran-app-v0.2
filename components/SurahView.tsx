@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useSettings } from "@/context/SettingsContext";
+import { useSettings, type ReadingMode } from "@/context/SettingsContext";
 import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { useAudio } from "@/context/AudioContext";
 import { surahs, JUZ_START } from "@/lib/surahs";
@@ -15,16 +15,22 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Maximize2,
-  Minimize2,
+  FileText,
+  List,
   Play,
+  Rows3,
   Search,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import VerseCount from "./VerseCount";
+import AudioPlayer from "./AudioPlayer";
+import { useReadingNav } from "./Navbar";
+import { ReaderSettingsPanel, ToggleRow } from "./settings/SettingsControls";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { BismillahMark } from "./Bismillah";
 import { SurahIntro, SurahFooterNav, type SurahMeta } from "./SurahHeader";
 import { cn } from "@/lib/utils";
@@ -52,7 +58,9 @@ function FlowView({
   arabicName,
   showBismillah = false,
   meta,
+  onVisibleChange,
 }: {
+  onVisibleChange?: (verseKeys: string[]) => void;
   verses: any[];
   pageMap: { [key: string]: number };
   fontSize: number;
@@ -107,14 +115,6 @@ function FlowView({
   }, [pages.length]);
 
   useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
-
-  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const scroller = scrollerRef.current;
@@ -156,7 +156,9 @@ function FlowView({
     setTimeout(() => setCopiedKey(null), 1500);
   };
 
-  const visibleKeys = pages[visibleIndex]?.items.map(({ verse }) => verse.verse_key) ?? [];
+  useEffect(() => {
+    onVisibleChange?.(pages[visibleIndex]?.items.map(({ verse }) => verse.verse_key) ?? []);
+  }, [pages, visibleIndex, onVisibleChange]);
 
   return (
     <>
@@ -171,7 +173,7 @@ function FlowView({
           data-flow-index={gi}
           className="h-full snap-start overflow-y-auto scrollbar-hide"
         >
-          <div className="min-h-full w-full max-w-3xl mx-auto px-5 sm:px-10 pt-8 sm:pt-10 pb-28 flex flex-col">
+          <div className="min-h-full w-full max-w-3xl mx-auto px-5 sm:px-10 pt-6 sm:pt-8 pb-10 flex flex-col">
             {gi === 0 && meta && <SurahIntro meta={meta} className="mb-8 sm:mb-10" />}
             {gi === 0 && showBismillah && (
               <BismillahMark className="mx-auto mb-6 h-7 sm:h-8 w-auto text-ink-2" />
@@ -278,20 +280,12 @@ function FlowView({
         </section>
       ))}
     </div>
-    {showTranslation && (
-      <TranslationRail
-        verseKeys={visibleKeys}
-        translationMap={translationMap}
-        activeVerseKey={activeVerseKey}
-        onPlay={surahId ? (verseKey) => playSurah(surahId, verseKey) : undefined}
-      />
-    )}
     </>
   );
 }
 
-/** Desktop side panel listing the translation of the verses currently in view. */
-function TranslationRail({
+/** Translation of the verses currently in view; fills the reader panel. */
+function TranslationList({
   verseKeys,
   translationMap,
   activeVerseKey,
@@ -311,18 +305,8 @@ function TranslationRail({
   const translationLang = getLocaleTranslation(locale).language;
 
   return (
-    <aside className="fixed z-30 hidden xl:flex top-[4.25rem] bottom-3 end-3 w-[17rem] flex-col rounded-2xl bg-surface border border-line overflow-hidden">
-      <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2 flex-shrink-0">
-        <span className="flex items-center gap-2 min-w-0 text-xs font-medium text-ink-2 font-english">
-          <BookOpen className="w-3.5 h-3.5 text-ink-3 flex-shrink-0" aria-hidden="true" />
-          <span className="truncate">{tSettings("translation")}</span>
-        </span>
-        <span className="text-[11px] text-ink-3 font-english tabular-nums">
-          {verseKeys.length} {t("ayahs")}
-        </span>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-2 py-2 scrollbar-thin divide-y divide-line">
+    <div className="h-full flex flex-col min-h-0">
+      <div className="flex-1 overflow-y-auto px-2 py-1 scrollbar-thin divide-y divide-line">
         {verseKeys.length === 0 && emptyLabel ? (
           <p className="text-xs text-ink-3 font-english text-center py-8">{emptyLabel}</p>
         ) : (
@@ -366,7 +350,7 @@ function TranslationRail({
           })
         )}
       </div>
-    </aside>
+    </div>
   );
 }
 
@@ -378,6 +362,10 @@ function LineView({
   surahId,
   surahName,
   arabicName,
+  meta,
+  showBismillah = false,
+  onVisibleChange,
+  onProgress,
 }: {
   verses: any[];
   fontSize: number;
@@ -385,8 +373,43 @@ function LineView({
   surahId?: number;
   surahName?: string;
   arabicName?: string;
+  meta?: SurahMeta;
+  showBismillah?: boolean;
+  onVisibleChange?: (verseKeys: string[]) => void;
+  onProgress?: (surahId: number, verseNumber?: number) => void;
 }) {
   const { showTranslation, autoScroll } = useSettings();
+  const scrollerRef = useRef<HTMLDivElement>(null);
+
+  // Report verses in view (for the translation panel) and save progress, from this
+  // container's own scroll — the reader shell never scrolls the window.
+  useEffect(() => {
+    const root = scrollerRef.current;
+    if (!root) return;
+    let timeout: ReturnType<typeof setTimeout>;
+    const update = () => {
+      const top = root.getBoundingClientRect().top;
+      const bottom = top + root.clientHeight;
+      const keys: string[] = [];
+      let first = 0;
+      root.querySelectorAll<HTMLElement>("article[data-verse-key]").forEach((el, i) => {
+        const r = el.getBoundingClientRect();
+        if (r.bottom > top && r.top < bottom) {
+          keys.push(el.dataset.verseKey!);
+          if (!first) first = i + 1;
+        }
+      });
+      onVisibleChange?.(keys);
+      clearTimeout(timeout);
+      if (surahId && onProgress && first) timeout = setTimeout(() => onProgress(surahId, first), 1000);
+    };
+    update();
+    root.addEventListener("scroll", update, { passive: true });
+    return () => {
+      clearTimeout(timeout);
+      root.removeEventListener("scroll", update);
+    };
+  }, [verses.length, surahId, onVisibleChange, onProgress, showTranslation]);
   const { activeVerseKey, isPlaying, playSurah } = useAudio();
   const tAudio = useTranslations("audio");
   const tSettings = useTranslations("settings");
@@ -419,7 +442,10 @@ function LineView({
   }, [activeVerseKey, isPlaying, surahId, autoScroll]);
 
   return (
-    <div>
+    <div ref={scrollerRef} className="h-full overflow-y-auto scrollbar-thin">
+    <div className="max-w-3xl mx-auto px-5 sm:px-10 pt-6 sm:pt-8 pb-10">
+      {meta && <SurahIntro meta={meta} className="mb-6 sm:mb-8" />}
+      {showBismillah && <BismillahMark className="mx-auto mb-4 h-7 sm:h-8 w-auto text-ink-2" />}
       {verses.map((verse: any, index: number) => {
         const verseKey = verse.verse_key;
         const translation = translationMap[verseKey] || "";
@@ -430,6 +456,7 @@ function LineView({
           <article
             key={verseKey}
             id={`line-${index + 1}`}
+            data-verse-key={verseKey}
             className={cn(
               showTranslation ? "py-6" : "py-2.5",
               "border-b border-line transition-colors duration-200",
@@ -487,6 +514,8 @@ function LineView({
           </article>
         );
       })}
+      {surahId && <SurahFooterNav surahId={surahId} className="mt-10" />}
+    </div>
     </div>
   );
 }
@@ -595,7 +624,7 @@ function MushafPage({
               "justify-center gap-[0.35em] w-fit max-w-full self-center"
         }`}
         style={{
-          fontSize: `clamp(12px, min(2.05vh, 3.4vw), ${cappedMax}px)`,
+          fontSize: `clamp(12px, min(2.05vh, var(--mushaf-cqw, 2.15cqw)), ${cappedMax}px)`,
         }}
       >
         {populatedLines.map(({ lineNum, words }) => (
@@ -659,9 +688,10 @@ function SpreadView({
   surahName,
   arabicName,
   verseTextMap,
-  translationMap = {},
   onProgress,
+  onVisibleChange,
 }: {
+  onVisibleChange?: (verseKeys: string[]) => void;
   surahPages: [number, number];
   showBismillah?: boolean;
   fontSize: number;
@@ -669,22 +699,11 @@ function SpreadView({
   surahName?: string;
   arabicName?: string;
   verseTextMap?: Record<string, string>;
-  translationMap?: Record<string, string>;
   onProgress?: (surahId: number, verseNumber?: number) => void;
 }) {
   const t = useTranslations("surah");
-  const { activeVerseKey, playSurah } = useAudio();
+  const { activeVerseKey } = useAudio();
   const [startPage, endPage] = surahPages;
-
-  // Lock body scroll while in Book View so the viewport behaves like a real physical book
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, []);
 
   const [isDesktop, setIsDesktop] = useState(true);
   useEffect(() => {
@@ -695,8 +714,6 @@ function SpreadView({
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  // Book Studio side rail states
-  const [focusMode, setFocusMode] = useState(false);
   // Current spread: first visible page (right page in RTL)
   const [currentLeft, setCurrentLeft] = useState(startPage);
   const pageCache = useRef<Map<number, PageData>>(new Map());
@@ -792,6 +809,10 @@ function SpreadView({
   }, [rightPage, leftPage]);
 
   useEffect(() => {
+    onVisibleChange?.(visibleVerseKeys);
+  }, [visibleVerseKeys, onVisibleChange]);
+
+  useEffect(() => {
     if (!surahId || !onProgress || !rightPage || rightPage.loading) return;
     for (let lineNum = 1; lineNum <= 15; lineNum++) {
       const words = rightPage.lines.get(lineNum);
@@ -843,24 +864,17 @@ function SpreadView({
   };
 
   return (
-    <div
-      className="fixed inset-x-0 top-14 bottom-[calc(4.25rem+var(--player-h,0px))] md:bottom-[var(--player-h,0px)] z-30 overflow-hidden bg-bg"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
+    <div className="h-full min-h-0" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
       {arabicName && (
         <h1 lang="ar" className="sr-only">
           {t("surahPrefix")} {arabicName}
         </h1>
       )}
-      {!focusMode && (
-        <div className="hidden xl:block">
-          <FlowIndexRail activeSurahId={surahId} pinned />
-        </div>
-      )}
-
-      {/* ─── Center Book Stage ─── */}
-      <div className={`min-w-0 min-h-0 h-full flex flex-col items-center px-1 sm:px-2 py-2.5 ${focusMode ? "" : "xl:px-[18.5rem]"}`}>
+      {/* ─── Book Stage ─── */}
+      <div
+        className="@container min-w-0 min-h-0 h-full flex flex-col items-center px-1 sm:px-2 py-2"
+        style={{ ["--mushaf-cqw" as string]: isDesktop ? "2.15cqw" : "4.3cqw" }}
+      >
         {/* Book + Side Edge Page-Flip Controls */}
         <div className="flex-1 min-h-0 w-full flex items-center gap-2.5">
           {/* Left-edge button (Next page in RTL book) */}
@@ -955,19 +969,6 @@ function SpreadView({
             <span className="text-[11px] text-ink-3 font-english tabular-nums">
               / {endPage}
             </span>
-            <span className="hidden xl:inline-block w-px h-3 bg-line-strong" />
-            <button
-              onClick={() => setFocusMode((v) => !v)}
-              className="hidden xl:inline-flex items-center gap-1 rounded text-[11px] text-ink-3 hover:text-ink font-english transition-colors duration-150"
-              title={focusMode ? "Show side panels" : "Focus mode"}
-            >
-              {focusMode ? (
-                <Minimize2 className="w-3 h-3" />
-              ) : (
-                <Maximize2 className="w-3 h-3" />
-              )}
-              <span>{focusMode ? "Panels" : "Focus"}</span>
-            </button>
           </div>
 
           <button
@@ -982,23 +983,164 @@ function SpreadView({
         </div>
       </div>
 
-      {!focusMode && (
-        <TranslationRail
-          verseKeys={visibleVerseKeys}
-          translationMap={translationMap}
-          activeVerseKey={activeVerseKey}
-          emptyLabel={t("loadingPage")}
-          onPlay={(verseKey) => {
-            const vSurahId = Number(verseKey.split(":")[0]) || surahId;
-            if (vSurahId) playSurah(vSurahId, verseKey);
-          }}
-        />
-      )}
     </div>
   );
 }
 
-// ─── Main SurahView ──────────────────────────────────────────
+// ─── Reader Shell ─────────────────────────────────────────────
+// One layout for every mode. Pages / Lines / Book only swap the reading area;
+// the index, toolbar, docked player and Translation/Settings panel never move.
+//   desktop (xl): [index | toolbar · reading area · player | panel]
+//   lg:           [index | toolbar · reading area · player]  panel → sheet
+//   mobile:       [toolbar · reading area · player]  index + panel → sheets (tab bar)
+
+const MODE_OPTIONS: { mode: ReadingMode; Icon: typeof FileText }[] = [
+  { mode: "flow", Icon: FileText },
+  { mode: "line", Icon: Rows3 },
+  { mode: "spread", Icon: BookOpen },
+];
+
+function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
+  const { readingMode, setReadingMode } = useSettings();
+  const readingNav = useReadingNav();
+  const tSettings = useTranslations("settings");
+  const tNav = useTranslations("nav");
+
+  return (
+    <div className="flex-shrink-0 flex items-center justify-between gap-2">
+      <button
+        type="button"
+        onClick={() => readingNav?.setSideMenuOpen(true)}
+        className="hidden md:inline-flex lg:hidden h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-english text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150"
+      >
+        <List className="w-3.5 h-3.5" aria-hidden="true" />
+        {tNav("index")}
+      </button>
+      <span className="hidden lg:block" />
+
+      <div
+        role="radiogroup"
+        aria-label={tSettings("layout")}
+        className="mx-auto md:mx-0 inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface border border-line"
+      >
+        {MODE_OPTIONS.map(({ mode, Icon }) => {
+          const active = readingMode === mode;
+          return (
+            <button
+              key={mode}
+              role="radio"
+              aria-checked={active}
+              onClick={() => setReadingMode(mode)}
+              className={cn(
+                "h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md text-xs font-english transition-colors duration-150",
+                active ? "bg-ink/10 text-ink font-medium" : "text-ink-3 hover:text-ink"
+              )}
+            >
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              {tSettings(mode)}
+            </button>
+          );
+        })}
+      </div>
+
+      <button
+        type="button"
+        onClick={onOpenPanel}
+        className="hidden md:inline-flex xl:hidden h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-english text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150"
+      >
+        <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+        {tSettings("title")}
+      </button>
+      <span className="hidden xl:block" />
+    </div>
+  );
+}
+
+function ReaderPanel({
+  visibleKeys,
+  translationMap,
+  surahId,
+  inSheet = false,
+}: {
+  visibleKeys: string[];
+  translationMap: Record<string, string>;
+  surahId?: number;
+  inSheet?: boolean;
+}) {
+  const { showTranslation, setShowTranslation } = useSettings();
+  const { activeVerseKey, playSurah } = useAudio();
+  const t = useTranslations("surah");
+  const tSettings = useTranslations("settings");
+  const [tab, setTab] = useState<"translation" | "settings">("translation");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("quran-reader-panel-tab");
+      if (saved === "translation" || saved === "settings") setTab(saved);
+    } catch {}
+  }, []);
+  const choose = (v: string) => {
+    const next = v === "settings" ? "settings" : "translation";
+    setTab(next);
+    try {
+      localStorage.setItem("quran-reader-panel-tab", next);
+    } catch {}
+  };
+
+  return (
+    <div className="h-full min-h-0 flex flex-col">
+      <div className={cn("p-2 border-b border-line flex-shrink-0", inSheet && "pe-12")}>
+        <Tabs value={tab} onValueChange={choose}>
+          <TabsList className="w-full grid grid-cols-2">
+            <TabsTrigger value="translation" className="py-1">
+              {tSettings("translation")}
+            </TabsTrigger>
+            <TabsTrigger value="settings" className="py-1">
+              {tSettings("title")}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
+      <div className="flex-1 min-h-0">
+        {tab === "translation" ? (
+          showTranslation ? (
+            <TranslationList
+              verseKeys={visibleKeys}
+              translationMap={translationMap}
+              activeVerseKey={activeVerseKey}
+              emptyLabel={t("loadingPage")}
+              onPlay={(verseKey) => {
+                const vSurahId = Number(verseKey.split(":")[0]) || surahId;
+                if (vSurahId) playSurah(vSurahId, verseKey);
+              }}
+            />
+          ) : (
+            <div className="p-4 space-y-3">
+              <p className="text-[13px] text-ink-3 font-english text-pretty">{tSettings("translationOff")}</p>
+              <ToggleRow
+                title={tSettings("englishTranslation")}
+                hint={tSettings("saheehInternational")}
+                checked={showTranslation}
+                onChange={setShowTranslation}
+              />
+            </div>
+          )
+        ) : (
+          <div className="h-full overflow-y-auto scrollbar-thin p-4 space-y-6">
+            <ReaderSettingsPanel />
+            <Link
+              href="/settings"
+              className="inline-flex text-[13px] text-ink-3 hover:text-ink font-english underline underline-offset-4 decoration-line-strong"
+            >
+              {tSettings("allSettings")}
+            </Link>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function SurahView({
   verses,
@@ -1011,6 +1153,8 @@ export default function SurahView({
 }: SurahViewProps) {
   const { fontSize, readingMode } = useSettings();
   const { saveProgress } = useReadingProgress();
+  const readingNav = useReadingNav();
+  const [visibleKeys, setVisibleKeys] = useState<string[]>([]);
 
   const surahIdNum = surahId ? parseInt(surahId) : undefined;
   const surah = surahIdNum ? surahs.find((s) => s.id === surahIdNum) : undefined;
@@ -1025,96 +1169,96 @@ export default function SurahView({
     return map;
   }, [verses]);
 
-  // Save surah on mount
+  // The shell is the viewport: the page itself never scrolls behind it.
   useEffect(() => {
-    if (surahIdNum) {
-      saveProgress(surahIdNum);
-    }
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (surahIdNum) saveProgress(surahIdNum);
   }, [surahIdNum, saveProgress]);
 
-  // Track scroll position to save verse-level progress (debounced)
-  useEffect(() => {
-    if (readingMode !== "line" || !surahIdNum) return;
+  const panelOpen = readingNav?.readerPanelOpen ?? false;
+  const setPanelOpen = readingNav?.setReaderPanelOpen ?? (() => {});
+  const tSettings = useTranslations("settings");
 
-    let timeout: NodeJS.Timeout;
-    const handleScroll = () => {
-      clearTimeout(timeout);
-      timeout = setTimeout(() => {
-        const viewportTop = window.scrollY + window.innerHeight * 0.3;
-        let closestVerse = 1;
-        for (let i = verses.length; i >= 1; i--) {
-          const el = document.getElementById(`line-${i}`);
-          if (el && el.offsetTop <= viewportTop) {
-            closestVerse = i;
-            break;
-          }
-        }
-        saveProgress(surahIdNum, closestVerse);
-      }, 1000);
-    };
+  const shared = { surahId: surahIdNum, surahName: surah?.name, arabicName: surah?.arabic };
 
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => {
-      clearTimeout(timeout);
-      window.removeEventListener("scroll", handleScroll);
-    };
-  }, [surahIdNum, readingMode, verses.length, saveProgress]);
+  const readingArea =
+    readingMode === "spread" && surahPages ? (
+      <SpreadView
+        key="spread"
+        surahPages={surahPages}
+        showBismillah={showBismillah}
+        fontSize={fontSize}
+        verseTextMap={verseTextMap}
+        onProgress={saveProgress}
+        onVisibleChange={setVisibleKeys}
+        {...shared}
+      />
+    ) : readingMode === "line" ? (
+      <LineView
+        key="line"
+        verses={verses}
+        fontSize={fontSize}
+        translationMap={translationMap}
+        meta={meta}
+        showBismillah={showBismillah}
+        onVisibleChange={setVisibleKeys}
+        onProgress={saveProgress}
+        {...shared}
+      />
+    ) : (
+      <FlowView
+        key="flow"
+        verses={verses}
+        pageMap={pageMap}
+        fontSize={fontSize}
+        translationMap={translationMap}
+        showBismillah={showBismillah}
+        meta={meta}
+        onVisibleChange={setVisibleKeys}
+        {...shared}
+      />
+    );
+
+  const panel = <ReaderPanel visibleKeys={visibleKeys} translationMap={translationMap} surahId={surahIdNum} />;
 
   return (
-    <>
-      {readingMode === "spread" && surahPages ? (
-        <SpreadView
-          surahPages={surahPages}
-          showBismillah={showBismillah}
-          fontSize={fontSize}
-          surahId={surahIdNum}
-          surahName={surah?.name}
-          arabicName={surah?.arabic}
-          verseTextMap={verseTextMap}
-          translationMap={translationMap}
-          onProgress={saveProgress}
-        />
-      ) : readingMode === "line" ? (
-        <div>
-          <div className="hidden xl:block">
-            <FlowIndexRail activeSurahId={surahIdNum} pinned />
-          </div>
-          <div className="min-w-0 xl:px-[18.5rem]">
-            <LineView
-              verses={verses}
-              fontSize={fontSize}
-              translationMap={translationMap}
-              surahId={surahIdNum}
-              surahName={surah?.name}
-              arabicName={surah?.arabic}
-            />
-          </div>
-        </div>
-      ) : (
-        <div className="fixed inset-x-0 top-14 bottom-[calc(4.25rem+var(--player-h,0px))] md:bottom-[var(--player-h,0px)] z-20 overflow-hidden bg-bg">
-          <div className="hidden xl:block">
-            <FlowIndexRail activeSurahId={surahIdNum} pinned />
-          </div>
-          <div className="min-w-0 min-h-0 h-full xl:px-[18.5rem]">
-            <FlowView
-              verses={verses}
-              pageMap={pageMap}
-              fontSize={fontSize}
-              translationMap={translationMap}
-              surahId={surahIdNum}
-              surahName={surah?.name}
-              arabicName={surah?.arabic}
-              showBismillah={showBismillah}
-              meta={meta}
-            />
-          </div>
-        </div>
-      )}
-    </>
+    <div className="fixed inset-x-0 top-14 bottom-16 md:bottom-0 z-20 bg-bg grid grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_19rem] gap-2 lg:gap-3 p-2 lg:p-3">
+      <div className="hidden lg:block min-h-0">
+        <FlowIndexRail activeSurahId={surahIdNum} />
+      </div>
+
+      <section className="min-h-0 min-w-0 flex flex-col gap-2">
+        <ReaderToolbar onOpenPanel={() => setPanelOpen(true)} />
+        <div className="flex-1 min-h-0 relative overflow-hidden">{readingArea}</div>
+        <AudioPlayer docked />
+      </section>
+
+      <aside className="hidden xl:flex min-h-0 flex-col rounded-2xl bg-surface border border-line overflow-hidden">
+        {panel}
+      </aside>
+
+      <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
+        <SheetContent side="bottom" className="h-[75dvh] p-0 xl:hidden">
+          <SheetHeader className="sr-only">
+            <SheetTitle>{tSettings("title")}</SheetTitle>
+            <SheetDescription>{tSettings("subtitle")}</SheetDescription>
+          </SheetHeader>
+          <ReaderPanel visibleKeys={visibleKeys} translationMap={translationMap} surahId={surahIdNum} inSheet />
+        </SheetContent>
+      </Sheet>
+    </div>
   );
 }
 
-function FlowIndexRail({ activeSurahId, pinned = false }: { activeSurahId?: number; pinned?: boolean }) {
+function FlowIndexRail({ activeSurahId }: { activeSurahId?: number }) {
   const tBrowser = useTranslations("browser");
   const [tab, setTab] = useState<"surahs" | "juz">("surahs");
   const [filter, setFilter] = useState("");
@@ -1137,12 +1281,7 @@ function FlowIndexRail({ activeSurahId, pinned = false }: { activeSurahId?: numb
     );
 
   return (
-    <aside className={cn(
-      "flex flex-col rounded-2xl bg-surface border border-line overflow-hidden",
-      pinned
-        ? "fixed z-30 top-[4.25rem] bottom-3 start-3 w-[17rem]"
-        : "sticky top-20 h-[calc(100vh-11.5rem)] w-full max-w-[17rem]"
-    )}>
+    <aside className="h-full flex flex-col rounded-2xl bg-surface border border-line overflow-hidden">
       <div className="p-3 border-b border-line space-y-2.5 flex-shrink-0">
         <Tabs value={tab} onValueChange={(v) => setTab(v as "surahs" | "juz")}>
           <TabsList className="w-full grid grid-cols-2">

@@ -60,7 +60,9 @@
     "backupRestored": "Backup restored, reloading…",
     "backupInvalid": "That file isn't a valid backup",
     "preview": "Preview",
-    "accentHintShort": "Drag to pick any colour."
+    "accentHintShort": "Drag to pick any colour.",
+    "translationOff": "Translation is turned off.",
+    "allSettings": "All settings"
   },
   "search": {
     "placeholder": "Search surahs, verses, or translations...",
