@@ -1,6 +1,6 @@
 import { defaultCache, PAGES_CACHE_NAME } from "@serwist/next/worker";
 import type { PrecacheEntry, RuntimeCaching, SerwistGlobalConfig } from "serwist";
-import { ExpirationPlugin, Serwist, StaleWhileRevalidate } from "serwist";
+import { CacheFirst, ExpirationPlugin, Serwist, StaleWhileRevalidate } from "serwist";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -47,12 +47,29 @@ const quranApiPages: RuntimeCaching = {
   }),
 };
 
+// The printed mushaf's per-page fonts (KFGQPC V2, served by quran.com). They never
+// change, so cache-first; a reader keeps only the pages they actually open.
+const mushafFonts: RuntimeCaching = {
+  matcher: ({ url }) =>
+    url.origin === "https://quran.com" && url.pathname.startsWith("/fonts/quran/"),
+  handler: new CacheFirst({
+    cacheName: "mushaf-fonts",
+    plugins: [
+      new ExpirationPlugin({
+        maxEntries: 620,
+        maxAgeSeconds: 365 * 24 * 60 * 60,
+        maxAgeFrom: "last-used",
+      }),
+    ],
+  }),
+};
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  runtimeCaching: [localePages, quranApiPages, ...defaultCache],
+  runtimeCaching: [localePages, quranApiPages, mushafFonts, ...defaultCache],
   fallbacks: {
     entries: [
       {

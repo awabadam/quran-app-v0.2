@@ -14,6 +14,8 @@ interface VerseCountProps {
   verseText?: string;
   /** Fitted mushaf lines are small, so the mark stays readable without growing past the words. */
   mark?: "reading" | "page";
+  /** Exact mushaf: the page font's own ayah-number glyph replaces the drawn marker. */
+  glyph?: React.ReactNode;
 }
 
 export default function VerseCount({
@@ -23,6 +25,7 @@ export default function VerseCount({
   arabicName,
   verseText,
   mark = "reading",
+  glyph,
 }: VerseCountProps) {
   const { addBookmark, removeBookmark, isBookmarked } = useBookmarks();
   const t = useTranslations("bookmarks");
@@ -60,7 +63,7 @@ export default function VerseCount({
   const markClass = mark === "page" ? "text-[1em]" : "text-[0.9em]";
 
   if (!canBookmark) {
-    return <AyahMarker number={count} className={cn("mx-[0.12em]", markClass)} />;
+    return glyph ? <>{glyph}</> : <AyahMarker number={count} className={cn("mx-[0.12em]", markClass)} />;
   }
 
   return (
@@ -81,7 +84,7 @@ export default function VerseCount({
         bookmarked ? "bg-accent-soft ring-1 ring-inset ring-accent-line" : "hover:bg-ink/5"
       )}
     >
-      <AyahMarker number={count} className={markClass} />
+      {glyph ?? <AyahMarker number={count} className={markClass} />}
       <span className="absolute -inset-x-1.5 -inset-y-2" aria-hidden />
     </span>
   );
