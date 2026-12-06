@@ -48,6 +48,14 @@ interface SurahViewProps {
 
 // ─── Flow View ───────────────────────────────────────────────
 
+/** Arrow keys belong to focused controls (sliders, the colour wheel, tabs, inputs), not page turning. */
+function isControlTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+  return !!target.closest(
+    'input, textarea, select, [contenteditable="true"], [role="slider"], [role="radio"], [role="tab"], [role="listbox"], [role="menu"], [role="dialog"]'
+  );
+}
+
 function FlowView({
   verses,
   pageMap,
@@ -116,7 +124,7 @@ function FlowView({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isControlTarget(e.target)) return;
       const scroller = scrollerRef.current;
       if (!scroller) return;
       if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === "ArrowLeft") {
@@ -596,7 +604,7 @@ function MushafPage({
 
   return (
     <div
-      className={`h-full min-h-0 bg-surface border border-line ${spineClass} flex flex-col py-3.5 px-5 sm:py-4 sm:px-7 lg:py-5 lg:px-8 ${roundedClass}`}
+      className={`@container h-full min-h-0 bg-surface border border-line ${spineClass} flex flex-col py-3.5 px-5 sm:py-4 sm:px-7 lg:py-5 lg:px-8 ${roundedClass}`}
     >
       {/* Page number header */}
       <div className="flex items-center justify-center mb-1.5 flex-shrink-0">
@@ -624,7 +632,8 @@ function MushafPage({
               "justify-center gap-[0.35em] w-fit max-w-full self-center"
         }`}
         style={{
-          fontSize: `clamp(12px, min(2.05vh, var(--mushaf-cqw, 2.15cqw)), ${cappedMax}px)`,
+          // A full mushaf line measures ~20em, so 4.6cqw of the page keeps every line inside it.
+          fontSize: `clamp(11px, min(2.05vh, 4.6cqw), ${cappedMax}px)`,
         }}
       >
         {populatedLines.map(({ lineNum, words }) => (
@@ -841,8 +850,7 @@ function SpreadView({
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
-        return;
+      if (isControlTarget(e.target)) return;
       if (e.key === "ArrowRight" && canGoPrev) goPrev();
       else if (e.key === "ArrowLeft" && canGoNext) goNext();
     };
@@ -872,8 +880,7 @@ function SpreadView({
       )}
       {/* ─── Book Stage ─── */}
       <div
-        className="@container min-w-0 min-h-0 h-full flex flex-col items-center px-1 sm:px-2 py-2"
-        style={{ ["--mushaf-cqw" as string]: isDesktop ? "2.15cqw" : "4.3cqw" }}
+        className="min-w-0 min-h-0 h-full flex flex-col items-center px-1 sm:px-2 py-2"
       >
         {/* Book + Side Edge Page-Flip Controls */}
         <div className="flex-1 min-h-0 w-full flex items-center gap-2.5">
@@ -1071,17 +1078,19 @@ function ReaderPanel({
   const { activeVerseKey, playSurah } = useAudio();
   const t = useTranslations("surah");
   const tSettings = useTranslations("settings");
-  const [tab, setTab] = useState<"translation" | "settings">("translation");
+  const [tab, setTab] = useState<"translation" | "settings">(inSheet ? "settings" : "translation");
 
   useEffect(() => {
+    if (inSheet) return; // opened from a "Settings" button: start on Settings
     try {
       const saved = localStorage.getItem("quran-reader-panel-tab");
       if (saved === "translation" || saved === "settings") setTab(saved);
     } catch {}
-  }, []);
+  }, [inSheet]);
   const choose = (v: string) => {
     const next = v === "settings" ? "settings" : "translation";
     setTab(next);
+    if (inSheet) return;
     try {
       localStorage.setItem("quran-reader-panel-tab", next);
     } catch {}
@@ -1154,7 +1163,12 @@ export default function SurahView({
   const { fontSize, readingMode } = useSettings();
   const { saveProgress } = useReadingProgress();
   const readingNav = useReadingNav();
-  const [visibleKeys, setVisibleKeys] = useState<string[]>([]);
+  const [visibleKeys, setVisibleKeysRaw] = useState<string[]>([]);
+  const setVisibleKeys = useCallback((keys: string[]) => {
+    setVisibleKeysRaw((prev) =>
+      prev.length === keys.length && prev.every((k, i) => k === keys[i]) ? prev : keys
+    );
+  }, []);
 
   const surahIdNum = surahId ? parseInt(surahId) : undefined;
   const surah = surahIdNum ? surahs.find((s) => s.id === surahIdNum) : undefined;
