@@ -1,0 +1,265 @@
+"use client";
+import { useEffect, useState, useMemo, useRef, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useAudio } from "@/context/AudioContext";
+import { useTranslations } from "next-intl";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { isControlTarget } from "./utils";
+import { MushafPage, PageData, useMushafPages } from "./mushaf";
+
+// ─── Spread View (3-pane zero-scroll Book Studio) ────────────
+
+export function SpreadView({
+  surahPages,
+  showBismillah = false,
+  fontSize,
+  surahId,
+  surahName,
+  arabicName,
+  verseTextMap,
+  onProgress,
+  onVisibleChange,
+}: {
+  onVisibleChange?: (verseKeys: string[]) => void;
+  surahPages: [number, number];
+  showBismillah?: boolean;
+  fontSize: number;
+  surahId?: number;
+  surahName?: string;
+  arabicName?: string;
+  verseTextMap?: Record<string, string>;
+  onProgress?: (surahId: number, verseNumber?: number) => void;
+}) {
+  const t = useTranslations("surah");
+  const { activeVerseKey } = useAudio();
+  const [startPage, endPage] = surahPages;
+
+  const [isDesktop, setIsDesktop] = useState(true);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    setIsDesktop(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  // Current spread: first visible page (right page in RTL)
+  const [currentLeft, setCurrentLeft] = useState(startPage);
+  const { getPage, loadPage: fetchPage } = useMushafPages();
+  const touchStartX = useRef<number | null>(null);
+
+  const step = isDesktop ? 2 : 1;
+  const rightPageNum = currentLeft;
+  const leftPageNum =
+    isDesktop && currentLeft + 1 <= endPage ? currentLeft + 1 : null;
+
+  useEffect(() => {
+    fetchPage(rightPageNum);
+    if (leftPageNum) fetchPage(leftPageNum);
+    if (rightPageNum - 1 >= startPage) fetchPage(rightPageNum - 1);
+    if ((leftPageNum || rightPageNum) + 1 <= endPage) {
+      fetchPage((leftPageNum || rightPageNum) + 1);
+    }
+  }, [rightPageNum, leftPageNum, fetchPage, startPage, endPage]);
+
+  const rightPage = getPage(rightPageNum);
+  const leftPage = leftPageNum ? getPage(leftPageNum) : null;
+
+  // Extract ordered unique verse keys visible on the currently open spread for the Right Translation Rail
+  const visibleVerseKeys = useMemo(() => {
+    const keys: string[] = [];
+    const seen = new Set<string>();
+    const collect = (page: PageData | null) => {
+      if (!page || page.loading) return;
+      for (let lineNum = 1; lineNum <= 15; lineNum++) {
+        const words = page.lines.get(lineNum);
+        if (!words) continue;
+        for (const w of words) {
+          if (w.verse_key && !seen.has(w.verse_key)) {
+            seen.add(w.verse_key);
+            keys.push(w.verse_key);
+          }
+        }
+      }
+    };
+    collect(rightPage);
+    collect(leftPage);
+    return keys;
+  }, [rightPage, leftPage]);
+
+  useEffect(() => {
+    onVisibleChange?.(visibleVerseKeys);
+  }, [visibleVerseKeys, onVisibleChange]);
+
+  useEffect(() => {
+    if (!surahId || !onProgress || !rightPage || rightPage.loading) return;
+    for (let lineNum = 1; lineNum <= 15; lineNum++) {
+      const words = rightPage.lines.get(lineNum);
+      if (!words) continue;
+      for (const word of words) {
+        const [sStr, vStr] = (word.verse_key || "").split(":");
+        if (Number(sStr) === surahId && Number(vStr) > 0) {
+          onProgress(surahId, Number(vStr));
+          return;
+        }
+      }
+    }
+  }, [surahId, onProgress, rightPage, rightPageNum]);
+
+  const canGoPrev = currentLeft > startPage;
+  const canGoNext = leftPageNum ? leftPageNum < endPage : rightPageNum < endPage;
+
+  const goNext = useCallback(() => {
+    setCurrentLeft((p) => Math.min(p + step, endPage));
+  }, [step, endPage]);
+
+  const goPrev = useCallback(() => {
+    setCurrentLeft((p) => Math.max(p - step, startPage));
+  }, [step, startPage]);
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isControlTarget(e.target)) return;
+      if (e.key === "ArrowRight" && canGoPrev) goPrev();
+      else if (e.key === "ArrowLeft" && canGoNext) goNext();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [canGoPrev, canGoNext, goPrev, goNext]);
+
+  // Touch swipe navigation (RTL book: swipe right -> next page, swipe left -> previous page)
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(dx) < 50) return;
+    if (dx > 0 && canGoNext) goNext();
+    else if (dx < 0 && canGoPrev) goPrev();
+  };
+
+  return (
+    <div className="h-full min-h-0" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+      {arabicName && (
+        <h1 lang="ar" className="sr-only">
+          {t("surahPrefix")} {arabicName}
+        </h1>
+      )}
+      {/* ─── Book Stage ─── */}
+      <div
+        className="min-w-0 min-h-0 h-full flex flex-col items-center px-1 sm:px-2 py-2"
+      >
+        {/* Book + Side Edge Page-Flip Controls */}
+        <div className="flex-1 min-h-0 w-full flex items-center gap-2.5">
+          {/* Left-edge button (Next page in RTL book) */}
+          <button
+            onClick={goNext}
+            disabled={!canGoNext}
+            title={t("next")}
+            aria-label={t("next")}
+            className="hidden lg:flex w-9 h-16 rounded-xl items-center justify-center flex-shrink-0
+              bg-surface hover:bg-surface-2 border border-line hover:border-line-strong
+              text-ink-3 hover:text-ink transition-colors duration-150
+              disabled:opacity-30 disabled:pointer-events-none"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          {/* The Mushaf Book Spread — grows to fill the space between the side rails */}
+          <div className="h-full min-h-0 flex-1 min-w-0">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`${currentLeft}-${isDesktop ? "2" : "1"}`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                dir="rtl"
+                className="h-full grid grid-cols-1 lg:grid-cols-2 gap-0"
+              >
+                <MushafPage
+                  pageData={rightPage}
+                  position="right"
+                  fontSize={fontSize}
+                  showBismillah={showBismillah && currentLeft === startPage}
+                  surahId={surahId}
+                  surahName={surahName}
+                  arabicName={arabicName}
+                  verseTextMap={verseTextMap}
+                  activeVerseKey={activeVerseKey}
+                />
+
+                {isDesktop &&
+                  (leftPageNum ? (
+                    <MushafPage
+                      pageData={leftPage}
+                      position="left"
+                      fontSize={fontSize}
+                      surahId={surahId}
+                      surahName={surahName}
+                      arabicName={arabicName}
+                      verseTextMap={verseTextMap}
+                      activeVerseKey={activeVerseKey}
+                    />
+                  ) : (
+                    <div className="h-full min-h-0 rounded-l-2xl border border-line border-dashed hidden lg:block" />
+                  ))}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* Right-edge button (Previous page in RTL book) */}
+          <button
+            onClick={goPrev}
+            disabled={!canGoPrev}
+            title={t("previous")}
+            aria-label={t("previous")}
+            className="hidden lg:flex w-9 h-16 rounded-xl items-center justify-center flex-shrink-0
+              bg-surface hover:bg-surface-2 border border-line hover:border-line-strong
+              text-ink-3 hover:text-ink transition-colors duration-150
+              disabled:opacity-30 disabled:pointer-events-none"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Minimal Page Indicator + Focus Mode Toggle + Mobile Flip Buttons */}
+        <div className="flex-shrink-0 flex items-center justify-center gap-4 pt-2">
+          <button
+            onClick={goNext}
+            disabled={!canGoNext}
+            className="lg:hidden inline-flex items-center gap-1 h-8 px-3 rounded-lg text-xs font-english
+              bg-surface border border-line text-ink-2 hover:text-ink transition-colors duration-150 disabled:opacity-30"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+            {t("next")}
+          </button>
+
+          <div className="inline-flex items-center gap-2 h-8 px-3 rounded-full bg-surface border border-line">
+            <span className="text-[11px] text-ink-2 font-english tabular-nums">
+              {rightPageNum}
+              {leftPageNum ? ` – ${leftPageNum}` : ""}
+            </span>
+            <span className="text-[11px] text-ink-3 font-english tabular-nums">
+              / {endPage}
+            </span>
+          </div>
+
+          <button
+            onClick={goPrev}
+            disabled={!canGoPrev}
+            className="lg:hidden inline-flex items-center gap-1 h-8 px-3 rounded-lg text-xs font-english
+              bg-surface border border-line text-ink-2 hover:text-ink transition-colors duration-150 disabled:opacity-30"
+          >
+            {t("previous")}
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+    </div>
+  );
+}
