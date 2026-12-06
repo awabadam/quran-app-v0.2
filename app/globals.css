@@ -3,7 +3,7 @@
 /* ============================================
    DESIGN SYSTEM — Sacred Minimalism
    Semantic tokens. Three reading themes (dark / sepia / light) set via
-   html[data-theme], and a user-chosen accent set via html[data-accent].
+   html[data-theme], and a user-chosen accent (default, or any hue from the colour wheel).
 
    Use the semantic utilities, never raw gray/white/emerald:
      bg-bg  bg-surface  bg-surface-2           page / card / raised-hover
@@ -114,20 +114,12 @@ html[data-theme="light"] {
 }
 
 /* ============================================
-   ACCENTS — chroma + hue; lightness comes from the theme
+   ACCENT — chroma + hue; lightness comes from the theme
    ============================================ */
 
-:root,
-html[data-accent="emerald"] { --accent-c: 0.15; --accent-h: 162; }
-html[data-accent="lapis"]   { --accent-c: 0.14; --accent-h: 258; }
-html[data-accent="garnet"]  { --accent-c: 0.16; --accent-h: 18; }
-html[data-accent="saffron"] { --accent-c: 0.13; --accent-h: 72; }
-html[data-accent="graphite"] { --accent-c: 0; --accent-h: 260; }
-
-/* Graphite: neutral accent sits near ink instead of mid-grey */
-html[data-accent="graphite"] { --accent-l: 0.88; }
-html[data-accent="graphite"][data-theme="sepia"],
-html[data-accent="graphite"][data-theme="light"] { --accent-l: 0.3; }
+/* Default accent (emerald). A custom accent from the colour wheel sets
+   --accent-h / --accent-c inline on <html> (see SettingsContext). */
+:root { --accent-c: 0.15; --accent-h: 162; }
 
 :root {
   --accent: oklch(var(--accent-l) var(--accent-c) var(--accent-h));
@@ -183,7 +175,7 @@ html[data-accent="graphite"][data-theme="light"] { --accent-l: 0.3; }
     font-family: var(--font-Scheherazade_New), 'Scheherazade New', serif;
     font-feature-settings: "liga" 1, "calt" 1;
     letter-spacing: 0;
-    word-spacing: 0.05em;
+    word-spacing: normal;
   }
 
   .font-english {

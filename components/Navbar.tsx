@@ -21,12 +21,10 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import InstallPWA from "@/components/InstallPWA";
 import { Button } from "@/components/ui/button";
 
-// Context so SideMenu and SettingsDrawer can be opened from the navbar
+// Context so the SideMenu can be opened from the navbar
 export const ReadingNavContext = createContext<{
   sideMenuOpen: boolean;
   setSideMenuOpen: (v: boolean) => void;
-  settingsOpen: boolean;
-  setSettingsOpen: (v: boolean) => void;
 } | null>(null);
 
 export function useReadingNav() {
@@ -35,10 +33,9 @@ export function useReadingNav() {
 
 export function ReadingNavProvider({ children }: { children: React.ReactNode }) {
   const [sideMenuOpen, setSideMenuOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   return (
     <ReadingNavContext.Provider
-      value={{ sideMenuOpen, setSideMenuOpen, settingsOpen, setSettingsOpen }}
+      value={{ sideMenuOpen, setSideMenuOpen }}
     >
       {children}
     </ReadingNavContext.Provider>
@@ -73,14 +70,13 @@ export default function Navbar() {
     { href: "/bookmarks", label: t("bookmarks"), Icon: Bookmark },
     { href: "/athkar", label: t("athkar"), Icon: Heart },
     { href: "/about", label: t("about"), Icon: Info },
+    { href: "/settings", label: t("settings"), Icon: SlidersHorizontal },
   ];
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
     return pathname.startsWith(href);
   };
-
-  const openSettings = () => readingNav?.setSettingsOpen(true);
 
   const tabClass =
     "flex flex-1 flex-col items-center justify-center gap-1 h-full min-w-0 transition-colors duration-150";
@@ -182,20 +178,6 @@ export default function Navbar() {
                 </div>
               )}
 
-              {/* Settings holds appearance too, so it is reachable on every page.
-                  On mobile surah pages the bottom bar already carries it. */}
-              {readingNav && (
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  onClick={openSettings}
-                  className={`h-8 w-8 rounded-lg ${isSurahPage ? "hidden md:inline-flex" : ""}`}
-                  title={t("settings")}
-                  aria-label={t("settings")}
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                </Button>
-              )}
               <InstallPWA />
               <LanguageSwitcher />
               <Button
@@ -234,14 +216,10 @@ export default function Navbar() {
                 <span className="text-[11px] font-english">{t("index")}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={openSettings}
-                className={`${tabClass} text-ink-3 active:text-ink`}
-              >
+              <Link href="/settings" className={`${tabClass} text-ink-3 active:text-ink`}>
                 <SlidersHorizontal className="w-5 h-5" strokeWidth={1.75} />
                 <span className="text-[11px] font-english">{t("settings")}</span>
-              </button>
+              </Link>
             </>
           ) : (
             navLinks.map(({ href, label, Icon }) => {

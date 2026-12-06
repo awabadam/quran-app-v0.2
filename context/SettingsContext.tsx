@@ -3,8 +3,35 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 
 export type ReadingMode = "flow" | "line" | "spread";
 export type ReadingTheme = "dark" | "sepia" | "light";
-export const ACCENTS = ["emerald", "lapis", "garnet", "saffron", "graphite"] as const;
-export type AccentColor = (typeof ACCENTS)[number];
+/** "default" = the app's emerald; otherwise a hue (0–360) + chroma (0–0.16) from the colour wheel. */
+export type AccentColor = "default" | { h: number; c: number };
+
+export const DEFAULT_ACCENT = { h: 162, c: 0.15 };
+export const MAX_ACCENT_CHROMA = 0.16;
+
+function applyAccent(accent: AccentColor) {
+  const root = document.documentElement;
+  if (accent === "default") {
+    root.dataset.accent = "default";
+    root.style.removeProperty("--accent-h");
+    root.style.removeProperty("--accent-c");
+  } else {
+    root.dataset.accent = "custom";
+    root.style.setProperty("--accent-h", String(accent.h));
+    root.style.setProperty("--accent-c", String(accent.c));
+  }
+}
+
+function parseAccent(raw: string | null): AccentColor {
+  if (!raw || raw === "default") return "default";
+  try {
+    const v = JSON.parse(raw);
+    if (typeof v?.h === "number" && typeof v?.c === "number") {
+      return { h: ((v.h % 360) + 360) % 360, c: Math.min(Math.max(v.c, 0), MAX_ACCENT_CHROMA) };
+    }
+  } catch {}
+  return "default";
+}
 
 const THEME_COLORS: Record<ReadingTheme, string> = {
   dark: "#131316",
@@ -45,7 +72,7 @@ const DEFAULTS = {
   showTranslation: true,
   autoScroll: true,
   theme: "dark" as ReadingTheme,
-  accent: "emerald" as AccentColor,
+  accent: "default" as AccentColor,
 };
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
@@ -79,11 +106,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       applyTheme("dark");
     }
 
-    const savedAccent = localStorage.getItem("quran-accent") as AccentColor;
-    if (ACCENTS.includes(savedAccent)) {
-      setAccentState(savedAccent);
-      document.documentElement.dataset.accent = savedAccent;
-    }
+    const savedAccent = parseAccent(localStorage.getItem("quran-accent"));
+    setAccentState(savedAccent);
+    applyAccent(savedAccent);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -123,8 +148,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
   const handleSetAccent = useCallback((nextAccent: AccentColor) => {
     setAccentState(nextAccent);
-    localStorage.setItem("quran-accent", nextAccent);
-    document.documentElement.dataset.accent = nextAccent;
+    localStorage.setItem("quran-accent", nextAccent === "default" ? "default" : JSON.stringify(nextAccent));
+    applyAccent(nextAccent);
   }, []);
 
   const resetSettings = useCallback(() => {

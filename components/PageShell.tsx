@@ -41,7 +41,7 @@ export function PageHeader({
           {title}
         </h1>
         {subtitle && (
-          <p className="text-[13px] text-ink-3 font-english mt-2 truncate">
+          <p className="text-[13px] text-ink-3 font-english mt-2 text-pretty">
             {subtitle}
           </p>
         )}

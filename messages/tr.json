@@ -18,7 +18,6 @@
   "hero": {
     "verseOfTheDay": "Günün Ayeti",
     "quickRead": "Sık okunan",
-    "shareWhatsApp": "WhatsApp'ta Paylaş",
     "generating": "Oluşturuluyor...",
     "verseOfTheDayCanvas": "G Ü N Ü N   A Y E T İ"
   },
@@ -37,19 +36,30 @@
     "themeDark": "Koyu",
     "themeSepia": "Sepya",
     "themeLight": "Açık",
-    "autoScroll": "Sesle otomatik kaydır",
+    "autoScroll": "Sesle otomatik kaydırma",
     "autoScrollDesc": "Aktif ayeti takip et",
     "dataBackup": "Veri ve Yedekleme",
-    "export": "Dışa Aktar",
-    "import": "İçe Aktar",
+    "export": "Dışa aktar",
+    "import": "İçe aktar",
     "resetSettings": "Ayarları sıfırla",
     "appearance": "Görünüm",
     "accent": "Vurgu rengi",
-    "accentEmerald": "Zümrüt",
-    "accentLapis": "Lacivert",
-    "accentGarnet": "Lal",
-    "accentSaffron": "Safran",
-    "accentGraphite": "Grafit"
+    "subtitle": "Görünüm, okuma ve ses tek yerde. Değişiklikler otomatik kaydedilir.",
+    "reading": "Okuma",
+    "audio": "Ses",
+    "data": "Veri ve yedekleme",
+    "accentDefault": "Varsayılan",
+    "accentCustom": "Özel",
+    "accentHint": "Herhangi bir renk seçmek için tekerlekte sürükleyin. Parlaklık temaya uyum sağlar, metin okunur kalır.",
+    "autoScrollHint": "Okunan ayeti takip et",
+    "backupHint": "Yer imleri, ilerleme, seriler ve tercihler JSON dosyası olarak.",
+    "reset": "Varsayılana sıfırla",
+    "resetDone": "Ayarlar varsayılana sıfırlandı",
+    "backupDone": "Yedek indirildi",
+    "backupFailed": "Yedek dışa aktarılamadı",
+    "backupRestored": "Yedek geri yüklendi, yenileniyor…",
+    "backupInvalid": "Bu dosya geçerli bir yedek değil",
+    "preview": "Önizleme"
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",
@@ -350,7 +360,7 @@
     "update3": "Zikir sayacında dokunsal geri bildirim (mobil)",
     "update4": "Zikir metinlerinde Arapça ifade iyileştirmesi",
     "update5": "Çevrimdışı destekli PWA olarak yüklenebilir",
-    "update6": "WhatsApp görsel oluşturma ile ayet paylaşımı",
+    "update6": "Ayetleri metin veya görsel olarak paylaşma",
     "credits": "Kaynaklar",
     "quranData": "Kur'an verileri sağlayan",
     "quranApi": "Quran.com API",
@@ -424,5 +434,16 @@
     "previous": "Önceki",
     "reset": "Sıfırla",
     "close": "Kapat"
+  },
+  "share": {
+    "share": "Paylaş",
+    "asText": "Metin olarak",
+    "asImage": "Görsel olarak",
+    "shareText": "Metni paylaş",
+    "shareImage": "Görseli paylaş",
+    "making": "Görsel hazırlanıyor…",
+    "copiedText": "Ayet kopyalandı. İstediğiniz yere yapıştırın.",
+    "downloadedImage": "Görsel indirilenlere kaydedildi",
+    "failed": "Paylaşılamadı. Lütfen tekrar deneyin."
   }
 }

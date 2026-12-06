@@ -6,6 +6,7 @@ import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { useAudio } from "@/context/AudioContext";
 import { surahs, JUZ_START } from "@/lib/surahs";
 import { generateVerseShareImage } from "@/lib/shareImage";
+import { useShareActions } from "./ShareMenu";
 import { getLocaleTafsir, getLocaleTranslation } from "@/lib/translations";
 import { fetchChapterTafsir } from "@/lib/quranText";
 import { useLocale, useTranslations } from "next-intl";
@@ -69,7 +70,6 @@ function FlowView({
   const locale = useLocale();
   const translationLang = getLocaleTranslation(locale).language;
   const [activeVerse, setActiveVerse] = useState<string | null>(null);
-  const [sharingKey, setSharingKey] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
 
@@ -142,50 +142,6 @@ function FlowView({
     }
   }, [activeVerseKey, isPlaying, surahId, autoScroll]);
 
-  const handleShare = async (
-    e: React.MouseEvent,
-    verseKey: string,
-    verseTextUthmani: string
-  ) => {
-    e.stopPropagation();
-    if (sharingKey) return;
-    setSharingKey(verseKey);
-    try {
-      const translation = translationMap[verseKey] || "";
-      const blob = await generateVerseShareImage({
-        verseText: verseTextUthmani,
-        translation,
-        surahName: surahName || "",
-        arabicName: arabicName || "",
-        verseKey,
-      });
-      const file = new File([blob], "verse.png", { type: "image/png" });
-      const shareText = `${verseTextUthmani}${translation ? `\n\n\u201C${translation}\u201D` : ""}\n\n\u2014 ${surahName} ${verseKey}`;
-
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text: shareText });
-      } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `verse-${verseKey}.png`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        window.open(
-          `https://wa.me/?text=${encodeURIComponent(shareText)}`,
-          "_blank"
-        );
-      }
-    } catch (err) {
-      if ((err as Error).name !== "AbortError")
-        console.error("Share failed:", err);
-    } finally {
-      setSharingKey(null);
-    }
-  };
-
   const handleCopy = async (
     e: React.MouseEvent,
     verseKey: string,
@@ -223,7 +179,7 @@ function FlowView({
             <div
               lang="ar"
               dir="rtl"
-              className="font-Scheherazade_New text-ink text-start leading-[2.1] md:text-justify md:[text-align-last:start] md:leading-[2.4]"
+              className="font-Scheherazade_New text-ink text-start leading-[2.1] md:leading-[2.25]"
               style={{ fontSize: `${fontSize}px` }}
             >
               {group.items.map(({ verse, index }) => {
@@ -231,7 +187,6 @@ function FlowView({
                 const translation = translationMap[verseKey] || "";
                 const isActive = activeVerse === verseKey;
                 const isReciting = activeVerseKey === verseKey;
-                const isSharing = sharingKey === verseKey;
                 const isCopied = copiedKey === verseKey;
 
                 return (
@@ -281,13 +236,13 @@ function FlowView({
                                 <span className="w-px h-4 bg-line" />
                               </>
                             )}
-                            <button
-                              onClick={(e) => handleShare(e, verseKey, verse.text_uthmani)}
-                              disabled={isSharing}
-                              className="px-3 py-1.5 rounded-lg text-xs font-english text-ink-2 hover:bg-ink/5 hover:text-ink disabled:opacity-50 transition-colors duration-150"
-                            >
-                              {t("share")}
-                            </button>
+                            <VerseShareButtons
+                              verseKey={verseKey}
+                              verseText={verse.text_uthmani}
+                              translation={translation}
+                              surahName={surahName || ""}
+                              arabicName={arabicName || ""}
+                            />
                             <span className="w-px h-4 bg-line" />
                             <button
                               onClick={(e) => handleCopy(e, verseKey, verse.text_uthmani)}
@@ -476,14 +431,15 @@ function LineView({
             key={verseKey}
             id={`line-${index + 1}`}
             className={cn(
-              "py-6 border-b border-line transition-colors duration-200",
+              showTranslation ? "py-6" : "py-2.5",
+              "border-b border-line transition-colors duration-200",
               isReciting && "bg-accent-soft -mx-3 px-3 rounded-xl border-transparent"
             )}
           >
             <p
               lang="ar"
               dir="rtl"
-              className="font-Scheherazade_New text-start text-ink leading-[2.1] sm:leading-[2.2]"
+              className={cn("font-Scheherazade_New text-start text-ink", showTranslation ? "leading-[2.1] sm:leading-[2.2]" : "leading-[1.9]")}
               style={{ fontSize: `${fontSize}px` }}
             >
               {verse.text_uthmani}{" "}
@@ -605,6 +561,7 @@ function MushafPage({
     .filter((l) => l.words.length > 0);
 
   const isSparsePage = populatedLines.length <= 8;
+  const maxWordsPerLine = Math.max(1, ...populatedLines.map((l) => l.words.length));
   // Scale font size conservatively so 15 lines with full Uthmani diacritics fit without clipping or scrolling
   const cappedMax = Math.min(fontSize, isSparsePage ? 30 : 23);
 
@@ -631,7 +588,11 @@ function MushafPage({
         lang="ar"
         dir="rtl"
         className={`flex-1 min-h-0 flex flex-col font-Scheherazade_New text-ink overflow-visible py-1 ${
-          isSparsePage ? "justify-center gap-3 sm:gap-4" : "justify-between"
+          isSparsePage
+            ? "justify-center gap-3 sm:gap-4"
+            : // Block is as wide as its longest line; every line justifies to that width,
+              // so both edges align without stretching words across the whole page.
+              "justify-center gap-[0.35em] w-fit max-w-full self-center"
         }`}
         style={{
           fontSize: `clamp(12px, min(2.05vh, 3.4vw), ${cappedMax}px)`,
@@ -640,8 +601,12 @@ function MushafPage({
         {populatedLines.map(({ lineNum, words }) => (
           <div
             key={lineNum}
-            className={`w-full flex items-center leading-[1.65] whitespace-nowrap overflow-visible ${
-              isSparsePage ? "justify-center gap-x-2 flex-wrap" : "justify-between"
+            className={`w-full flex items-center gap-x-[0.28em] leading-[1.65] whitespace-nowrap overflow-visible ${
+              isSparsePage
+                ? "justify-center flex-wrap"
+                : words.length >= maxWordsPerLine * 0.6
+                  ? "justify-between"
+                  : "justify-center"
             }`}
           >
             {words.map((word, wi) => {
@@ -879,7 +844,7 @@ function SpreadView({
 
   return (
     <div
-      className="fixed inset-x-0 top-14 bottom-[4.25rem] md:bottom-0 z-30 overflow-hidden bg-bg"
+      className="fixed inset-x-0 top-14 bottom-[calc(4.25rem+var(--player-h,0px))] md:bottom-[var(--player-h,0px)] z-30 overflow-hidden bg-bg"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
@@ -1126,7 +1091,7 @@ export default function SurahView({
           </div>
         </div>
       ) : (
-        <div className="fixed inset-x-0 top-14 bottom-[4.25rem] md:bottom-0 z-20 overflow-hidden bg-bg">
+        <div className="fixed inset-x-0 top-14 bottom-[calc(4.25rem+var(--player-h,0px))] md:bottom-[var(--player-h,0px)] z-20 overflow-hidden bg-bg">
           <div className="hidden xl:block">
             <FlowIndexRail activeSurahId={surahIdNum} pinned />
           </div>
@@ -1264,5 +1229,42 @@ function FlowIndexRail({ activeSurahId, pinned = false }: { activeSurahId?: numb
           })}
       </div>
     </aside>
+  );
+}
+
+// ─── Verse share: "Share text" / "Share image" in the verse popover ───
+
+function VerseShareButtons({
+  verseKey,
+  verseText,
+  translation,
+  surahName,
+  arabicName,
+}: {
+  verseKey: string;
+  verseText: string;
+  translation: string;
+  surahName: string;
+  arabicName: string;
+}) {
+  const tShare = useTranslations("share");
+  const { busy, shareAsText, shareAsImage } = useShareActions({
+    text: `${verseText}${translation ? `\n\n\u201C${translation}\u201D` : ""}\n\n\u2014 ${surahName} ${verseKey}`,
+    title: `${surahName} ${verseKey}`,
+    filename: `verse-${verseKey.replace(":", "-")}.png`,
+    makeImage: () => generateVerseShareImage({ verseText, translation, surahName, arabicName, verseKey }),
+  });
+  const cls =
+    "px-3 py-1.5 rounded-lg text-xs font-english text-ink-2 hover:bg-ink/5 hover:text-ink disabled:opacity-50 transition-colors duration-150";
+  return (
+    <>
+      <button onClick={(e) => { e.stopPropagation(); shareAsText(); }} disabled={!!busy} className={cls}>
+        {tShare("shareText")}
+      </button>
+      <span className="w-px h-4 bg-line" />
+      <button onClick={(e) => { e.stopPropagation(); shareAsImage(); }} disabled={!!busy} className={cls}>
+        {busy === "image" ? tShare("making") : tShare("shareImage")}
+      </button>
+    </>
   );
 }

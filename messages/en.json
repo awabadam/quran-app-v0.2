@@ -18,7 +18,6 @@
   "hero": {
     "verseOfTheDay": "Verse of the Day",
     "quickRead": "Often read",
-    "shareWhatsApp": "Share on WhatsApp",
     "generating": "Generating...",
     "verseOfTheDayCanvas": "V E R S E   O F   T H E   D A Y"
   },
@@ -45,11 +44,22 @@
     "resetSettings": "Reset reading settings",
     "appearance": "Appearance",
     "accent": "Accent",
-    "accentEmerald": "Emerald",
-    "accentLapis": "Lapis",
-    "accentGarnet": "Garnet",
-    "accentSaffron": "Saffron",
-    "accentGraphite": "Graphite"
+    "subtitle": "Appearance, reading and audio in one place. Changes save automatically.",
+    "reading": "Reading",
+    "audio": "Audio",
+    "data": "Data & backup",
+    "accentDefault": "Default",
+    "accentCustom": "Custom",
+    "accentHint": "Drag on the wheel to pick any colour. Brightness adjusts to the theme so text stays readable.",
+    "autoScrollHint": "Follow the verse being recited",
+    "backupHint": "Bookmarks, progress, streaks and preferences as a JSON file.",
+    "reset": "Reset to defaults",
+    "resetDone": "Settings reset to defaults",
+    "backupDone": "Backup downloaded",
+    "backupFailed": "Couldn't export the backup",
+    "backupRestored": "Backup restored, reloading…",
+    "backupInvalid": "That file isn't a valid backup",
+    "preview": "Preview"
   },
   "search": {
     "placeholder": "Search surahs, verses, or translations...",
@@ -350,7 +360,7 @@
     "update3": "Haptic feedback on athkar counter (mobile)",
     "update4": "Improved Arabic phrasing in athkar texts",
     "update5": "Installable as a PWA with offline support",
-    "update6": "Verse sharing with WhatsApp image generation",
+    "update6": "Verse sharing as text or image",
     "credits": "Credits",
     "quranData": "Quran data provided by",
     "quranApi": "Quran.com API",
@@ -424,5 +434,16 @@
     "previous": "Previous",
     "reset": "Reset",
     "close": "Close"
+  },
+  "share": {
+    "share": "Share",
+    "asText": "As text",
+    "asImage": "As image",
+    "shareText": "Share text",
+    "shareImage": "Share image",
+    "making": "Making image…",
+    "copiedText": "Verse copied. Paste it anywhere.",
+    "downloadedImage": "Image saved to your downloads",
+    "failed": "Couldn't share. Please try again."
   }
 }

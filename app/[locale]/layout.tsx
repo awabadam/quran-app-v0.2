@@ -1,7 +1,6 @@
 import "../globals.css";
 import type { Metadata, Viewport } from "next";
 import Navbar, { ReadingNavProvider } from "@/components/Navbar";
-import SettingsDrawer from "@/components/SettingsDrawer";
 import Footer from "@/components/Footer";
 import { Scheherazade_New, Inter } from "next/font/google";
 import { SettingsProvider } from "@/context/SettingsContext";
@@ -90,7 +89,7 @@ export const viewport: Viewport = {
 };
 
 // Applies the saved theme + accent before first paint, so sepia/light readers never see a dark flash.
-const themeBootScript = `try{var d=document.documentElement,t=localStorage.getItem("quran-theme"),a=localStorage.getItem("quran-accent");if(t==="dark"||t==="sepia"||t==="light")d.dataset.theme=t;if(a)d.dataset.accent=a;}catch(e){}`;
+const themeBootScript = `try{var d=document.documentElement,t=localStorage.getItem("quran-theme"),a=localStorage.getItem("quran-accent");if(t==="dark"||t==="sepia"||t==="light")d.dataset.theme=t;if(a&&a!=="default"){var v=JSON.parse(a);if(typeof v.h==="number"&&typeof v.c==="number"){d.dataset.accent="custom";d.style.setProperty("--accent-h",v.h);d.style.setProperty("--accent-c",Math.min(v.c,0.16));}}}catch(e){}`;
 
 type Props = {
   children: React.ReactNode;
@@ -109,7 +108,7 @@ export default async function LocaleLayout({ children, params }: Props) {
   const dir = locale === "ar" ? "rtl" : "ltr";
 
   return (
-    <html lang={locale} dir={dir} data-scroll-behavior="smooth" data-theme="dark" data-accent="emerald" suppressHydrationWarning className={`${inter.variable} ${scheherazade.variable} scrollbar-hide`}>
+    <html lang={locale} dir={dir} data-scroll-behavior="smooth" data-theme="dark" data-accent="default" suppressHydrationWarning className={`${inter.variable} ${scheherazade.variable} scrollbar-hide`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
@@ -128,7 +127,6 @@ export default async function LocaleLayout({ children, params }: Props) {
                 <ReadingNavProvider>
                   <CommandPalette />
                   <Navbar />
-                  <SettingsDrawer />
                   <div className="flex-1">
                     {children}
                   </div>

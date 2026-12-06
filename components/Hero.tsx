@@ -1,10 +1,11 @@
 "use client";
 import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { Play, Share2, Loader2 } from "lucide-react";
+import { Play } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useAudio } from "@/context/AudioContext";
 import { Button } from "@/components/ui/button";
+import ShareMenu from "@/components/ShareMenu";
 import AyahMarker from "@/components/AyahMarker";
 
 interface DailyVerse {
@@ -110,7 +111,6 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
   const tAudio = useTranslations("audio");
   const tVerse = useTranslations("continueReading");
   const { playSurah } = useAudio();
-  const [sharing, setSharing] = useState(false);
   const cleanTranslation =
     dailyVerse?.translations?.[0]?.text?.replace(/<[^>]*>/g, "") || "";
 
@@ -290,44 +290,9 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
     });
   }, [dailyVerse, surahName, cleanTranslation]);
 
-  const handleShare = useCallback(
-    async (e: React.MouseEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setSharing(true);
-      try {
-        const blob = await generateShareImage();
-        const file = new File([blob], "verse-of-the-day.png", {
-          type: "image/png",
-        });
-        const shareText = `${dailyVerse!.text_uthmani}\n\n\u201C${cleanTranslation}\u201D\n\n\u2014 ${surahName} ${dailyVerse!.verse_key}`;
-
-        if (navigator.canShare?.({ files: [file] })) {
-          await navigator.share({ files: [file], text: shareText });
-        } else {
-          // Fallback: download image + open WhatsApp with text
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "verse-of-the-day.png";
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          URL.revokeObjectURL(url);
-          window.open(
-            `https://wa.me/?text=${encodeURIComponent(shareText)}`,
-            "_blank"
-          );
-        }
-      } catch (err) {
-        if ((err as Error).name !== "AbortError")
-          console.error("Share failed:", err);
-      } finally {
-        setSharing(false);
-      }
-    },
-    [dailyVerse, surahName, cleanTranslation, generateShareImage]
-  );
+  const shareBody = dailyVerse
+    ? `${dailyVerse.text_uthmani}\n\n\u201C${cleanTranslation}\u201D\n\n\u2014 ${surahName} ${dailyVerse.verse_key}`
+    : "";
 
   if (!dailyVerse) return null;
 
@@ -378,14 +343,12 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
           <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
           <span>{tAudio("listen")}</span>
         </Button>
-        <Button size="sm" variant="secondary" onClick={handleShare} disabled={sharing}>
-          {sharing ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-          ) : (
-            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-          )}
-          <span>{sharing ? t("generating") : t("shareWhatsApp")}</span>
-        </Button>
+        <ShareMenu
+          text={shareBody}
+          title={t("verseOfTheDay")}
+          makeImage={generateShareImage}
+          filename="verse-of-the-day.png"
+        />
       </div>
     </article>
   );

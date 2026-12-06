@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Play, Pause, SkipBack, SkipForward, Loader2, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
@@ -86,9 +87,23 @@ export default function AudioPlayer() {
     ? `/${displaySurahId}?verse=${activeVerseKey.split(":")[1]}`
     : `/${displaySurahId}`;
 
-  // The bar only exists once a recitation has been started this session
-  // (playing, loading or paused). Closing it stops playback and hides it again.
-  const visible = isLoaded;
+  // Always offered on a surah page (ready to play that surah); elsewhere only
+  // once a recitation has been started. Closing hides it for that surah.
+  const [dismissedSurah, setDismissedSurah] = useState<number | null>(null);
+  const visible = isLoaded || (routeSurahId !== null && dismissedSurah !== routeSurahId);
+  // Fixed-height readers (Pages/Book) stop above the bar via this variable.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--player-h", visible ? "4.5rem" : "0px");
+    return () => {
+      root.style.removeProperty("--player-h");
+    };
+  }, [visible]);
+
+  const handleClose = () => {
+    closePlayer();
+    setDismissedSurah(routeSurahId);
+  };
   const offscreen = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 };
 
   return (
@@ -213,7 +228,7 @@ export default function AudioPlayer() {
                 <Button
                   size="icon"
                   variant="ghost"
-                  onClick={closePlayer}
+                  onClick={handleClose}
                   className="h-8 w-8 rounded-full shrink-0"
                   aria-label={t("close")}
                   title={t("close")}
