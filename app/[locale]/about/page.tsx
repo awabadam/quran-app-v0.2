@@ -1,26 +1,40 @@
 "use client";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { ArrowUpRight } from "lucide-react";
 import { PageShell, PageHeader } from "@/components/PageShell";
 
-function Bullet() {
-  return <span aria-hidden="true" className="size-1 rounded-full bg-ink-4 mt-[0.6em] flex-shrink-0" />;
+const FEATURES = ["feature1", "feature2", "feature3", "feature4", "feature5", "feature6", "feature7"] as const;
+const UPDATES = ["update1", "update2", "update3", "update4", "update5", "update6", "update7"] as const;
+
+function List({ items }: { items: string[] }) {
+  return (
+    <ul className="space-y-2.5">
+      {items.map((item) => (
+        <li key={item} className="flex items-start gap-3 text-ink-2 font-english text-[15px] leading-relaxed text-pretty">
+          <span aria-hidden="true" className="size-1 rounded-full bg-ink-4 mt-[0.7em] shrink-0" />
+          <span>{item}</span>
+        </li>
+      ))}
+    </ul>
+  );
 }
+
+const external = "text-ink underline decoration-line-strong underline-offset-4 hover:decoration-accent transition-colors";
 
 export default function AboutPage() {
   const t = useTranslations("about");
-  const h2 = "text-base font-english font-medium text-ink text-balance mb-3";
+  const h2 = "text-[13px] font-english text-ink-3 mb-4";
   const body = "text-ink-2 font-english text-[15px] leading-relaxed text-pretty";
 
   return (
-    <PageShell size="wide">
+    <PageShell size="wide" className="pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-16">
       <div className="mx-auto max-w-2xl">
         <PageHeader title={t("title")} className="mb-4" />
-        <p className="text-ink-2 font-english text-base md:text-lg leading-relaxed text-pretty mb-12">
+        <p className="text-ink font-english text-lg md:text-xl leading-relaxed text-pretty mb-14 max-w-xl">
           {t("tagline")}
         </p>
 
-        <div className="divide-y divide-line [&>section]:py-8 [&>section:first-child]:pt-0">
+        <div className="space-y-12">
           <section>
             <h2 className={h2}>{t("whatIsThis")}</h2>
             <p className={body}>{t("whatIsThisText")}</p>
@@ -28,73 +42,44 @@ export default function AboutPage() {
 
           <section>
             <h2 className={h2}>{t("features")}</h2>
-            <ul className="space-y-2">
-              {([t("feature1"), t("feature2"), t("feature3"), t("feature4"), t("feature5")] as string[]).map((feature, i) => (
-                <li key={i} className={`flex items-start gap-3 ${body}`}>
-                  <Bullet />
-                  <span>{feature}</span>
-                </li>
-              ))}
-            </ul>
+            <List items={FEATURES.map((k) => t(k))} />
           </section>
 
           <section>
             <h2 className={h2}>
-              {t("whatsNew")}{" "}
-              <span className="ms-1 text-[13px] font-normal text-ink-3 tabular-nums">
-                <bdi>{t("version")}</bdi> · {t("versionDate")}
-              </span>
+              {t("whatsNew")}
+              <span aria-hidden="true" className="mx-2 text-ink-4">·</span>
+              <span className="tabular-nums">{t("versionDate")}</span>
             </h2>
-            <ul className="space-y-2">
-              {([t("update1"), t("update2"), t("update3"), t("update4"), t("update5"), t("update6")] as string[]).map((item, i) => (
-                <li key={i} className={`flex items-start gap-3 ${body}`}>
-                  <Bullet />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+            <List items={UPDATES.map((k) => t(k))} />
           </section>
 
           <section>
             <h2 className={h2}>{t("madeBy")}</h2>
-            <Link
+            <a
               href="https://awab.design"
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center gap-4 p-4 rounded-xl border border-line bg-surface
-                hover:bg-surface-2 hover:border-line-strong transition-colors"
+              className="group inline-flex items-center gap-3 -mx-3 px-3 py-2 rounded-xl hover:bg-ink/[0.04] transition-colors"
             >
-              <div
+              <span className="flex flex-col">
+                <bdi className="text-[15px] font-english font-medium text-ink">Awab Elkhalil</bdi>
+                <span className="text-[13px] font-english text-ink-3">{t("role")}</span>
+              </span>
+              <ArrowUpRight
+                className="size-4 text-ink-3 group-hover:text-ink transition-colors rtl:-scale-x-100"
                 aria-hidden="true"
-                className="size-11 rounded-lg border border-line-strong flex items-center justify-center
-                  text-sm font-medium text-ink-2 font-english flex-shrink-0"
-              >
-                AE
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium font-english text-ink mb-0.5">
-                  <bdi>Awab Elkhalil</bdi>
-                </p>
-                <p className="text-ink-3 font-english text-[13px]">{t("role")}</p>
-              </div>
-              <svg className="w-4 h-4 text-ink-3 group-hover:text-ink transition-colors flex-shrink-0 rtl:-scale-x-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
-            </Link>
+              />
+            </a>
           </section>
 
           <section className={`space-y-1.5 ${body}`}>
             <h2 className={h2}>{t("credits")}</h2>
             <p>
               {t("quranData")}{" "}
-              <Link
-                href="https://quran.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-accent transition-colors"
-              >
+              <a href="https://quran.com" target="_blank" rel="noopener noreferrer" className={external}>
                 <bdi>{t("quranApi")}</bdi>
-              </Link>
+              </a>
             </p>
             <p>
               {t("athkarSource")} <span className="text-ink">{t("hisnAlMuslim")}</span>

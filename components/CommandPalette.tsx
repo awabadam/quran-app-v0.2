@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Loader2, Search, CornerDownLeft } from "lucide-react";
-import { surahs } from "@/lib/surahs";
+import { matchSurahs, parseVerseJump, wantsTextSearch } from "@/components/search/smartQuery";
 import { getLocaleTranslation } from "@/lib/translations";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations, useLocale } from "next-intl";
@@ -23,17 +23,6 @@ interface VerseResult {
 
 const hasArabic = (text: string) => /[\u0600-\u06FF]/.test(text);
 
-function parseDirectVerseJump(query: string) {
-  const match = query.trim().match(/^(\d{1,3})\s*[:\s]\s*(\d{1,3})$/);
-  if (!match) return null;
-  const surahId = Number(match[1]);
-  const verseNum = Number(match[2]);
-  if (surahId < 1 || surahId > 114 || verseNum < 1) return null;
-  const surah = surahs.find((s) => s.id === surahId);
-  if (!surah) return null;
-  return { surah, verseNum, path: `/${surahId}?verse=${verseNum}` };
-}
-
 export default function CommandPalette() {
   const { isSearchOpen, setIsSearchOpen } = useSettings();
   const [query, setQuery] = useState("");
@@ -46,20 +35,11 @@ export default function CommandPalette() {
   const locale = useLocale();
   const searchLang = getLocaleTranslation(locale).language;
 
-  const directJump = useMemo(() => parseDirectVerseJump(query), [query]);
-
-  const filteredSurahs = useMemo(() => {
-    const trimmed = query.trim();
-    if (trimmed === "") return [];
-    return surahs
-      .filter(
-        (surah) =>
-          surah.name.toLowerCase().includes(trimmed.toLowerCase()) ||
-          surah.arabic.includes(trimmed) ||
-          surah.id.toString() === trimmed
-      )
-      .slice(0, 5);
-  }, [query]);
+  // Shared with /search: "2:255", "kahf 10", "٢:٢٥٥" jump to a verse; numbers and
+  // names ("18", "kahf", "الكهف") match surahs; only real words hit verse search.
+  const directJump = useMemo(() => parseVerseJump(query), [query]);
+  const filteredSurahs = useMemo(() => (directJump ? [] : matchSurahs(query, 5)), [query, directJump]);
+  const textSearch = useMemo(() => wantsTextSearch(query), [query]);
 
   const navItems = useMemo(() => {
     const items: { key: string; path: string }[] = [];
@@ -85,7 +65,7 @@ export default function CommandPalette() {
 
   const searchVerses = useCallback(
     async (q: string) => {
-      if (!q || q.length < 3) {
+      if (!wantsTextSearch(q)) {
         setVerseResults([]);
         return;
       }
@@ -118,13 +98,15 @@ export default function CommandPalette() {
 
   useEffect(() => {
     clearTimeout(debounceRef.current);
-    if (query.trim().length >= 3 && !directJump) {
+    if (textSearch) {
+      setSearching(true);
       debounceRef.current = setTimeout(() => searchVerses(query.trim()), 400);
     } else {
       setVerseResults([]);
+      setSearching(false);
     }
     return () => clearTimeout(debounceRef.current);
-  }, [query, directJump, searchVerses]);
+  }, [query, textSearch, searchVerses]);
 
   useEffect(() => {
     if (!isSearchOpen) {
@@ -189,7 +171,7 @@ export default function CommandPalette() {
                 e.preventDefault();
                 if (navItems[activeIndex]) {
                   navigate(navItems[activeIndex].path);
-                } else if (query.trim().length >= 3) {
+                } else if (textSearch) {
                   navigate(`/search?q=${encodeURIComponent(query.trim())}`);
                 }
               }
@@ -204,7 +186,7 @@ export default function CommandPalette() {
           {directJump && (
             <div className="p-1.5">
               <p className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-ink-3 font-english">
-                {t("verses")}
+                {t("goTo")}
               </p>
               <button
                 onClick={() => navigate(directJump.path)}
@@ -217,7 +199,7 @@ export default function CommandPalette() {
               >
                 <div className="flex items-center gap-3">
                   <Badge variant="emerald">
-                    {directJump.surah.id}:{directJump.verseNum}
+                    {directJump.surah.id}:{directJump.verse}
                   </Badge>
                   <div className="flex flex-col text-start">
                     <bdi className="text-sm text-ink font-english">
@@ -317,7 +299,7 @@ export default function CommandPalette() {
           )}
 
           {/* See all results link */}
-          {query.trim().length >= 3 && !directJump && (
+          {textSearch && (
             <button
               onClick={() =>
                 navigate(`/search?q=${encodeURIComponent(query.trim())}`)
@@ -341,7 +323,7 @@ export default function CommandPalette() {
             )}
 
           {/* No results */}
-          {query.trim().length >= 3 && !searching && !hasResults && (
+          {textSearch && !searching && !hasResults && (
             <div className="py-8 text-center">
               <p className="text-sm text-ink-3 font-english">
                 {t("noResults")}
@@ -363,12 +345,12 @@ export default function CommandPalette() {
 
           {/* Typing hint */}
           {query.trim().length > 0 &&
-            query.trim().length < 3 &&
+            !textSearch &&
             !directJump &&
             filteredSurahs.length === 0 && (
               <div className="py-8 text-center">
                 <p className="text-xs text-ink-3 font-english">
-                  {t("typeAtLeast")}
+                  {query.trim().length < 3 ? t("typeAtLeast") : t("noResults")}
                 </p>
               </div>
             )}

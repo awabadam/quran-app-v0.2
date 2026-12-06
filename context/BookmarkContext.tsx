@@ -13,7 +13,8 @@ export interface Bookmark {
 
 interface BookmarkContextType {
   bookmarks: Bookmark[];
-  addBookmark: (bookmark: Omit<Bookmark, "timestamp">) => void;
+  /** `timestamp` is optional: an undo restores the bookmark with its original date. */
+  addBookmark: (bookmark: Omit<Bookmark, "timestamp"> & { timestamp?: number }) => void;
   removeBookmark: (surahId: number, verseNumber: number) => void;
   isBookmarked: (surahId: number, verseNumber: number) => boolean;
 }
@@ -37,13 +38,13 @@ export function BookmarkProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addBookmark = useCallback(
-    (bookmark: Omit<Bookmark, "timestamp">) => {
+    (bookmark: Omit<Bookmark, "timestamp"> & { timestamp?: number }) => {
       setBookmarks((prev) => {
         const exists = prev.some(
           (b) => b.surahId === bookmark.surahId && b.verseNumber === bookmark.verseNumber
         );
         if (exists) return prev;
-        const updated = [...prev, { ...bookmark, timestamp: Date.now() }];
+        const updated = [...prev, { ...bookmark, timestamp: bookmark.timestamp ?? Date.now() }];
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
         return updated;
       });
