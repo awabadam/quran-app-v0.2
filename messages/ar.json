@@ -14,12 +14,17 @@
     "settings": "الإعدادات",
     "index": "الفهرس",
     "appName": "تطبيق القرآن",
-    "translation": "الترجمة"
+    "translation": "الترجمة",
+    "hideIndex": "إخفاء الفهرس",
+    "showIndex": "إظهار الفهرس",
+    "hideTranslation": "إخفاء الترجمة",
+    "showTranslation": "إظهار الترجمة",
+    "showTranslationPanel": "إظهار لوحة الترجمة",
+    "hideTranslationPanel": "إخفاء لوحة الترجمة"
   },
   "hero": {
     "verseOfTheDay": "آية اليوم",
-    "quickRead": "قراءة سريعة",
-    "verseOfTheDayCanvas": "آ ي ة   ا ل ي و م"
+    "quickRead": "قراءة سريعة"
   },
   "settings": {
     "title": "الإعدادات",
@@ -47,7 +52,7 @@
     "accentHint": "اسحب على العجلة لاختيار أي لون. يتكيف السطوع مع السمة ليبقى النص مقروءًا.",
     "autoScrollHint": "متابعة الآية التي تُتلى",
     "backupHint": "المرجعيات والتقدم والسلاسل والتفضيلات في ملف JSON.",
-    "reset": "استعادة الإعدادات الافتراضية",
+    "reset": "استعادة",
     "resetDone": "تمت استعادة الإعدادات الافتراضية",
     "backupDone": "تم تنزيل النسخة الاحتياطية",
     "backupFailed": "تعذر تصدير النسخة الاحتياطية",
@@ -55,7 +60,40 @@
     "backupInvalid": "هذا الملف ليس نسخة احتياطية صالحة",
     "preview": "معاينة",
     "accentHintShort": "اسحب لاختيار أي لون.",
-    "translationOff": "الترجمة متوقفة."
+    "translationOff": "الترجمة متوقفة.",
+    "focus": "تركيز",
+    "exitFocus": "إنهاء التركيز",
+    "tafsir": "التفسير",
+    "showTranslation": "إظهار الترجمة",
+    "defaultForLanguage": "الافتراضي لهذه اللغة",
+    "searchTranslations": "ابحث بالاسم أو اللغة",
+    "searchTafsirs": "ابحث في التفاسير",
+    "noMatches": "لا نتائج",
+    "catalogueError": "تعذّر تحميل القائمة. تحقّق من اتصالك.",
+    "loadingList": "جارٍ تحميل القائمة…",
+    "loadingTranslation": "جارٍ تحميل الترجمة…",
+    "translationFallback": "تعذّر تحميل هذه الترجمة، تُعرض الترجمة الافتراضية",
+    "change": "تغيير",
+    "done": "تم",
+    "tajweed": "ألوان التجويد",
+    "tajweedHint": "أحكام التلاوة ملوّنة في وضعي الصفحات والكتاب",
+    "appearance": "المظهر",
+    "reading": "القراءة",
+    "smaller": "أصغر",
+    "larger": "أكبر",
+    "moreColours": "اختر أي لون",
+    "tajweedShort": "تجويد",
+    "display": "العرض",
+    "textSize": "حجم النص",
+    "maxTextSize": "أقصى حجم للنص",
+    "translationText": "نص الترجمة",
+    "translationTextHint": "تحت كل آية وفي تفاصيل الكلمة",
+    "appSettings": "إعدادات التطبيق",
+    "back": "رجوع",
+    "language": "اللغة",
+    "backup": "نسخ احتياطي",
+    "resetConfirm": "إعادة ضبط كل التفضيلات؟",
+    "cancel": "إلغاء"
   },
   "search": {
     "placeholder": "ابحث عن سور، آيات، أو ترجمات...",
@@ -452,7 +490,13 @@
     "speed": "سرعة التشغيل",
     "speedLabel": "سرعة التشغيل {rate}x",
     "loadFailed": "تعذّر تحميل الصوت. تحقّق من اتصالك وحاول مجددًا.",
-    "recitationFailed": "تعذّر تحميل هذه التلاوة. حاول مجددًا أو اختر قارئًا آخر."
+    "recitationFailed": "تعذّر تحميل هذه التلاوة. حاول مجددًا أو اختر قارئًا آخر.",
+    "more": "خيارات صوت إضافية",
+    "repeat": "تكرار الآية",
+    "repeatOff": "إيقاف",
+    "repeatOnce": "تكرار مرة واحدة",
+    "repeatThrice": "تكرار ٣ مرات",
+    "repeatForever": "تكرار مستمر"
   },
   "share": {
     "share": "مشاركة",
@@ -464,5 +508,53 @@
     "copiedText": "تم نسخ الآية، الصقها أينما شئت.",
     "downloadedImage": "تم حفظ الصورة في التنزيلات",
     "failed": "تعذرت المشاركة، حاول مرة أخرى."
+  },
+  "mushaf": {
+    "juz": "الجزء {n}",
+    "hizb": "الحزب {n}",
+    "quarter": "¼ الحزب {n}",
+    "half": "½ الحزب {n}",
+    "threeQuarters": "¾ الحزب {n}",
+    "sajdah": "سجدة",
+    "tajweedColors": "ألوان التجويد",
+    "pauseSigns": "علامات الوقف",
+    "legend": "دليل الألوان",
+    "playWord": "تشغيل الكلمة",
+    "rules": {
+      "edgham": "حرف لا يُنطق",
+      "mad2": "مدّ طبيعي (حركتان)",
+      "mad246": "مدّ منفصل (٢ / ٤ / ٦)",
+      "mad45": "مدّ متصل (٤ أو ٥)",
+      "mad6": "مدّ لازم (٦ حركات)",
+      "ekhfa": "غنّة / إخفاء",
+      "qalqala": "قلقلة",
+      "tafkhim": "تفخيم"
+    },
+    "waqf": {
+      "lazim": "وقف لازم",
+      "la": "لا تقف",
+      "jaiz": "وقف جائز",
+      "wasl": "الوصل أولى",
+      "waqf": "الوقف أولى",
+      "muanaqa": "قف على أحدهما"
+    }
+  },
+  "shortcuts": {
+    "title": "اختصارات لوحة المفاتيح",
+    "description": "مفاتيح يمكنك استخدامها أثناء القراءة",
+    "reading": "القراءة",
+    "layout": "التخطيط",
+    "general": "عام",
+    "turnPage": "قلب الصفحة (ينتقل إلى السورة التالية)",
+    "modes": "الصفحات، الأسطر، الكتاب",
+    "textSize": "تصغير / تكبير النص",
+    "tajweed": "ألوان التجويد",
+    "index": "الفهرس",
+    "translation": "لوحة الترجمة",
+    "focus": "وضع التركيز",
+    "exitFocus": "الخروج من وضع التركيز",
+    "playPause": "تشغيل / إيقاف التلاوة",
+    "search": "البحث",
+    "shortcuts": "هذه القائمة"
   }
 }

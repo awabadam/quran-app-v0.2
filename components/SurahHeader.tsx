@@ -67,7 +67,7 @@ export function SurahIntro({ meta, className }: { meta: SurahMeta; className?: s
       <Button
         size="sm"
         variant="ghost"
-        className="mt-3"
+        className="mt-3 text-accent hover:text-accent hover:bg-accent-soft"
         onClick={() => playSurah(meta.id)}
         disabled={isThisLoading}
       >

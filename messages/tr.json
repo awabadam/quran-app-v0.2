@@ -14,12 +14,17 @@
     "settings": "Ayarlar",
     "index": "İçindekiler",
     "appName": "Kur'an Uygulaması",
-    "translation": "Çeviri"
+    "translation": "Çeviri",
+    "hideIndex": "Fihristi gizle",
+    "showIndex": "Fihristi göster",
+    "hideTranslation": "Meali gizle",
+    "showTranslation": "Meali göster",
+    "showTranslationPanel": "Meal panelini göster",
+    "hideTranslationPanel": "Meal panelini gizle"
   },
   "hero": {
     "verseOfTheDay": "Günün Ayeti",
-    "quickRead": "Sık okunan",
-    "verseOfTheDayCanvas": "G Ü N Ü N   A Y E T İ"
+    "quickRead": "Sık okunan"
   },
   "settings": {
     "title": "Ayarlar",
@@ -47,7 +52,7 @@
     "accentHint": "Herhangi bir renk seçmek için tekerlekte sürükleyin. Parlaklık temaya uyum sağlar, metin okunur kalır.",
     "autoScrollHint": "Okunan ayeti takip et",
     "backupHint": "Yer imleri, ilerleme, seriler ve tercihler JSON dosyası olarak.",
-    "reset": "Varsayılana sıfırla",
+    "reset": "Sıfırla",
     "resetDone": "Ayarlar varsayılana sıfırlandı",
     "backupDone": "Yedek indirildi",
     "backupFailed": "Yedek dışa aktarılamadı",
@@ -55,7 +60,40 @@
     "backupInvalid": "Bu dosya geçerli bir yedek değil",
     "preview": "Önizleme",
     "accentHintShort": "Herhangi bir renk için sürükleyin.",
-    "translationOff": "Çeviri kapalı."
+    "translationOff": "Çeviri kapalı.",
+    "focus": "Odak",
+    "exitFocus": "Odaktan çık",
+    "tafsir": "Tefsir",
+    "showTranslation": "Meali göster",
+    "defaultForLanguage": "Bu dil için varsayılan",
+    "searchTranslations": "Ada veya dile göre ara",
+    "searchTafsirs": "Tefsirlerde ara",
+    "noMatches": "Sonuç yok",
+    "catalogueError": "Liste yüklenemedi. Bağlantınızı kontrol edin.",
+    "loadingList": "Liste yükleniyor…",
+    "loadingTranslation": "Meal yükleniyor…",
+    "translationFallback": "Bu meal yüklenemedi, varsayılan gösteriliyor",
+    "change": "Değiştir",
+    "done": "Tamam",
+    "tajweed": "Tecvid renkleri",
+    "tajweedHint": "Sayfa ve Kitap görünümünde renkli tecvid kuralları",
+    "appearance": "Görünüm",
+    "reading": "Okuma",
+    "smaller": "Küçült",
+    "larger": "Büyüt",
+    "moreColours": "Herhangi bir renk seç",
+    "tajweedShort": "Tecvid",
+    "display": "Görünüm",
+    "textSize": "Yazı boyutu",
+    "maxTextSize": "En büyük yazı boyutu",
+    "translationText": "Çeviri metni",
+    "translationTextHint": "Her ayetin altında ve kelime ayrıntılarında",
+    "appSettings": "Uygulama ayarları",
+    "back": "Geri",
+    "language": "Dil",
+    "backup": "Yedekleme",
+    "resetConfirm": "Tüm tercihler sıfırlansın mı?",
+    "cancel": "İptal"
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",
@@ -452,7 +490,13 @@
     "speed": "Oynatma hızı",
     "speedLabel": "Oynatma hızı {rate}x",
     "loadFailed": "Ses yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
-    "recitationFailed": "Bu tilavet yüklenemedi. Tekrar deneyin veya başka bir kâri seçin."
+    "recitationFailed": "Bu tilavet yüklenemedi. Tekrar deneyin veya başka bir kâri seçin.",
+    "more": "Diğer ses seçenekleri",
+    "repeat": "Ayeti tekrarla",
+    "repeatOff": "Kapalı",
+    "repeatOnce": "Bir kez tekrarla",
+    "repeatThrice": "3 kez tekrarla",
+    "repeatForever": "Sürekli tekrarla"
   },
   "share": {
     "share": "Paylaş",
@@ -464,5 +508,53 @@
     "copiedText": "Ayet kopyalandı. İstediğiniz yere yapıştırın.",
     "downloadedImage": "Görsel indirilenlere kaydedildi",
     "failed": "Paylaşılamadı. Lütfen tekrar deneyin."
+  },
+  "mushaf": {
+    "juz": "Cüz {n}",
+    "hizb": "Hizb {n}",
+    "quarter": "¼ Hizb {n}",
+    "half": "½ Hizb {n}",
+    "threeQuarters": "¾ Hizb {n}",
+    "sajdah": "Secde",
+    "tajweedColors": "Tecvid renkleri",
+    "pauseSigns": "Vakıf işaretleri",
+    "legend": "Renk anahtarı",
+    "playWord": "Kelimeyi dinle",
+    "rules": {
+      "edgham": "Okunmayan harf",
+      "mad2": "Tabii med (2)",
+      "mad246": "Munfasıl med (2/4/6)",
+      "mad45": "Muttasıl med (4/5)",
+      "mad6": "Lazım med (6)",
+      "ekhfa": "Gunne / ihfa",
+      "qalqala": "Kalkale",
+      "tafkhim": "Tefhim (kalın)"
+    },
+    "waqf": {
+      "lazim": "Durmak gerekli",
+      "la": "Durulmaz",
+      "jaiz": "Durulabilir",
+      "wasl": "Geçmek daha iyi",
+      "waqf": "Durmak daha iyi",
+      "muanaqa": "İkisinden birinde dur"
+    }
+  },
+  "shortcuts": {
+    "title": "Klavye kısayolları",
+    "description": "Okurken kullanabileceğiniz tuşlar",
+    "reading": "Okuma",
+    "layout": "Düzen",
+    "general": "Genel",
+    "turnPage": "Sayfa çevir (sonraki sureye geçer)",
+    "modes": "Sayfalar, Satırlar, Kitap",
+    "textSize": "Metni küçült / büyüt",
+    "tajweed": "Tecvid renkleri",
+    "index": "Fihrist",
+    "translation": "Meal paneli",
+    "focus": "Odak modu",
+    "exitFocus": "Odak modundan çık",
+    "playPause": "Tilaveti oynat / duraklat",
+    "search": "Ara",
+    "shortcuts": "Bu liste"
   }
 }
