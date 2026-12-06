@@ -45,6 +45,8 @@ function applyTheme(theme: ReadingTheme) {
 }
 
 type SettingsContextType = {
+  /** True once the saved preferences have been read (the reader waits for its mode). */
+  ready: boolean;
   fontSize: number;
   setFontSize: (size: number) => void;
   fontFace: string;
@@ -124,6 +126,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [accent, setAccentState] = useState<AccentColor>(DEFAULTS.accent);
   const [translationId, setTranslationIdState] = useState<number | null>(DEFAULTS.translationId);
   const [tafsirId, setTafsirIdState] = useState<number | null>(DEFAULTS.tafsirId);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const savedSize = localStorage.getItem("quran-font-size");
@@ -160,6 +163,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
     setTranslationIdState(parseResourceId(localStorage.getItem("quran-translation-id")));
     setTafsirIdState(parseResourceId(localStorage.getItem("quran-tafsir-id")));
+    setReady(true);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -251,6 +255,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   return (
     <SettingsContext.Provider
       value={{
+        ready,
         fontSize,
         setFontSize: handleSetFontSize,
         fontFace,

@@ -1,5 +1,6 @@
 import SideMenu from "@/components/SideMenu";
 import { Suspense } from "react";
+import { preconnect, preload } from "react-dom";
 import SurahView from "@/components/SurahView";
 import { type SurahMeta } from "@/components/SurahHeader";
 import VerseHighlighter from "./VerseHighlighter";
@@ -124,6 +125,21 @@ export default async function Page(props: {
     const raw = verse.translations?.[0]?.text || "";
     const text = stripHtml(raw).replace(/\s+/g, " ").trim();
     if (text) translationMap[verse.verse_key] = text;
+  }
+
+  // Connect to the mushaf origins while the page loads, and start the surah's first page
+  // font now rather than after hydration (the default view, Pages, needs it first).
+  // Both carry crossorigin: the fetches are CORS without credentials, and a preconnect
+  // only gets reused by a request in the same mode.
+  preconnect("https://api.quran.com", { crossOrigin: "anonymous" });
+  preconnect("https://quran.com", { crossOrigin: "anonymous" });
+  const firstPage = (surahMeta?.chapter?.pages as number[] | undefined)?.[0];
+  if (firstPage) {
+    preload(`https://quran.com/fonts/quran/hafs/v2/ttf/p${firstPage}.ttf`, {
+      as: "font",
+      type: "font/ttf",
+      crossOrigin: "anonymous",
+    });
   }
 
   return (

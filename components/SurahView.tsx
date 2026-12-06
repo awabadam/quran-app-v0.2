@@ -16,13 +16,20 @@ import { cn } from "@/lib/utils";
 import { FlowView } from "./reader/PagesView";
 import { TranslationList } from "./reader/TranslationList";
 import { LineView } from "./reader/LineView";
-import { SpreadView } from "./reader/BookView";
+import dynamic from "next/dynamic";
 import { FlowIndexRail } from "./reader/IndexRail";
 import { useWordHighlight } from "./reader/useWordHighlight";
 import { isControlTarget } from "./reader/utils";
 import { FocusSlotsContext, ReaderBarContext } from "./reader/focusSlots";
 import { ShortcutsDialog } from "./reader/ShortcutsDialog";
 import { useMinWidth } from "./reader/useMinWidth";
+
+// Book (and its page-turn animation library) loads only for readers who use it.
+const SpreadView = dynamic(() => import("./reader/BookView").then((m) => m.SpreadView), { ssr: false });
+// A Book reader's saved mode is known before React runs: start that download right away.
+if (typeof window !== "undefined" && localStorage.getItem("quran-reading-mode") === "spread") {
+  void import("./reader/BookView");
+}
 
 interface SurahViewProps {
   verses: any[];
@@ -323,6 +330,7 @@ export default function SurahView({
   surahPages,
 }: SurahViewProps) {
   const {
+    ready,
     fontSize,
     setFontSize,
     readingMode,
@@ -454,7 +462,9 @@ export default function SurahView({
 
   const shared = { surahId: surahIdNum, surahName: surah?.name, arabicName: surah?.arabic };
 
-  const readingArea =
+  // Nothing mounts until the saved mode is known, so a Book or Lines reader never starts
+  // fetching (and laying out) the default Pages view first.
+  const readingArea = !ready ? null :
     readingMode === "spread" && surahPages ? (
       <SpreadView
         key="spread"

@@ -62,11 +62,20 @@ export function FlowView({
     [startPage, endPage]
   );
 
-  // Load the visible page and its neighbours.
+  // Load the visible page first (its words and font get the bandwidth), then its neighbours.
   useEffect(() => {
-    for (let i = visibleIndex - 1; i <= visibleIndex + 2; i++) {
-      if (i >= 0 && i < pageNumbers.length) loadPage(pageNumbers[i]);
-    }
+    let cancelled = false;
+    const neighbours = () => {
+      if (cancelled) return;
+      for (let i = visibleIndex - 1; i <= visibleIndex + 2; i++) {
+        if (i !== visibleIndex && i >= 0 && i < pageNumbers.length) loadPage(pageNumbers[i]);
+      }
+    };
+    const current = pageNumbers[visibleIndex];
+    if (current) loadPage(current).then(neighbours, neighbours);
+    return () => {
+      cancelled = true;
+    };
   }, [visibleIndex, pageNumbers, loadPage]);
 
   useEffect(() => {
@@ -89,7 +98,15 @@ export function FlowView({
   }, [pageNumbers.length]);
 
   // Arrow keys page through the surah; at either end they step into the next/previous one.
-  const { nextSurah, prevSurah } = useSurahStep(surahId);
+  const { nextSurah, prevSurah, prefetchNext } = useSurahStep(surahId);
+  // On the last page: warm the next surah (its route and the page after this one), so
+  // stepping into it shows words, not a spinner.
+  const onLastPage = visibleIndex === pageNumbers.length - 1;
+  useEffect(() => {
+    if (!onLastPage) return;
+    prefetchNext();
+    if (endPage < 604) loadPage(endPage + 1);
+  }, [onLastPage, prefetchNext, endPage, loadPage]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || isControlTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;

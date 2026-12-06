@@ -30,12 +30,13 @@ const localePages: RuntimeCaching = {
   }),
 };
 
-// Cache Mushaf page word payloads fetched client-side by SpreadView so spread mode works offline.
+// Mushaf page word payloads (Pages and Book). The text never changes (the language is in
+// the URL), so cache-first: a page seen once opens instantly and offline.
 const quranApiPages: RuntimeCaching = {
   matcher: ({ url }) =>
     url.origin === "https://api.quran.com" &&
     url.pathname.startsWith("/api/v4/verses/by_page/"),
-  handler: new StaleWhileRevalidate({
+  handler: new CacheFirst({
     cacheName: "quran-api-pages",
     plugins: [
       new ExpirationPlugin({
@@ -65,12 +66,30 @@ const mushafFonts: RuntimeCaching = {
   }),
 };
 
+// Everything else read from the API (translations, tafsir, recitations, the catalogue):
+// answer from cache at once and refresh behind it, rather than the default network-first
+// rule, which can hold a cached translation for up to 10s on a flaky connection.
+const quranApiReads: RuntimeCaching = {
+  matcher: ({ url, request }) =>
+    request.method === "GET" && url.origin === "https://api.quran.com" && url.pathname.startsWith("/api/v4/"),
+  handler: new StaleWhileRevalidate({
+    cacheName: "quran-api",
+    plugins: [
+      new ExpirationPlugin({
+        maxEntries: 200,
+        maxAgeSeconds: 7 * 24 * 60 * 60,
+        maxAgeFrom: "last-used",
+      }),
+    ],
+  }),
+};
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  runtimeCaching: [localePages, quranApiPages, mushafFonts, ...defaultCache],
+  runtimeCaching: [localePages, quranApiPages, quranApiReads, mushafFonts, ...defaultCache],
   fallbacks: {
     entries: [
       {

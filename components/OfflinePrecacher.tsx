@@ -4,9 +4,18 @@ import { useEffect } from "react";
 
 const PRECACHE_INTERVAL = 7 * 24 * 60 * 60 * 1000; // 1 week
 
+const idle = () =>
+  new Promise<void>((resolve) =>
+    "requestIdleCallback" in window ? requestIdleCallback(() => resolve(), { timeout: 2000 }) : setTimeout(resolve, 200)
+  );
+
 export default function OfflinePrecacher({ locale }: { locale: string }) {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+
+    // Not on data-saver or slow links: this is ~25 MB of pages.
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conn?.saveData || /(^|-)(2g|3g)$/.test(conn?.effectiveType ?? "")) return;
 
     const key = `offline-precached-${locale}`;
     const last = localStorage.getItem(key);
@@ -23,7 +32,9 @@ export default function OfflinePrecacher({ locale }: { locale: string }) {
           const existing = await cache.match(url);
           if (existing) continue;
           try {
-            const res = await fetch(url);
+            // Low priority and only when the browser is idle, so reading always wins.
+            await idle();
+            const res = await fetch(url, { priority: "low" } as RequestInit);
             if (res.ok) await cache.put(url, res);
           } catch {
             // Network error — stop precaching, retry next session
@@ -46,7 +57,7 @@ export default function OfflinePrecacher({ locale }: { locale: string }) {
 
         localStorage.setItem(key, String(Date.now()));
       } catch {}
-    }, 10000);
+    }, 30000);
 
     return () => clearTimeout(timer);
   }, [locale]);

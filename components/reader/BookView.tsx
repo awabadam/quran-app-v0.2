@@ -90,7 +90,11 @@ export function SpreadView({
     []
   );
 
-  const [isDesktop, setIsDesktop] = useState(true);
+  // Read the width up front (Book only mounts on the client), so a phone never starts by
+  // fetching a desktop spread.
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window === "undefined" ? true : window.matchMedia("(min-width: 1024px)").matches
+  );
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
     setIsDesktop(mq.matches);
@@ -106,7 +110,19 @@ export function SpreadView({
   useEffect(() => sessionStorage.removeItem(ARRIVAL_KEY), []);
 
   // Current spread: first visible page (right page in RTL)
-  const [currentLeft, setCurrentLeft] = useState(startPage);
+  // Opens straight on a deep link's spread (?page=end, ?verse=N), so the first fetch is
+  // the right one rather than the surah's opening pages.
+  const [currentLeft, setCurrentLeft] = useState(() => {
+    if (typeof window === "undefined") return startPage;
+    const q = new URLSearchParams(window.location.search);
+    const v = q.get("verse");
+    const target =
+      q.get("page") === "end" ? endPage : v && surahId ? pageMap?.[`${surahId}:${v}`] : undefined;
+    if (!target || target < startPage || target > endPage) return startPage;
+    return window.matchMedia("(min-width: 1024px)").matches
+      ? startPage + Math.floor((target - startPage) / 2) * 2
+      : target;
+  });
   const { getPage, loadPage: fetchPage } = useMushafPages();
 
   const step = isDesktop ? 2 : 1;
@@ -115,16 +131,22 @@ export function SpreadView({
     isDesktop && currentLeft + 1 <= endPage ? currentLeft + 1 : null;
 
   useEffect(() => {
-    fetchPage(rightPageNum);
-    if (leftPageNum) fetchPage(leftPageNum);
-    // Warm the whole spread on either side, so a turn never slides in a loading page.
-    // Past the surah's ends too: the neighbouring surah opens on (or next to) the same page.
-    const span = isDesktop ? 2 : 1;
-    const last = leftPageNum || rightPageNum;
-    for (let i = 1; i <= span; i++) {
-      if (rightPageNum - i >= 1) fetchPage(rightPageNum - i);
-      if (last + i <= 604) fetchPage(last + i);
-    }
+    // The spread on screen first; the spreads either side (also past the surah's ends:
+    // the neighbouring surah opens on or next to the same page) once it's in.
+    let cancelled = false;
+    const neighbours = () => {
+      if (cancelled) return;
+      const span = isDesktop ? 2 : 1;
+      const last = leftPageNum || rightPageNum;
+      for (let i = 1; i <= span; i++) {
+        if (last + i <= 604) fetchPage(last + i);
+        if (rightPageNum - i >= 1) fetchPage(rightPageNum - i);
+      }
+    };
+    Promise.all([fetchPage(rightPageNum), leftPageNum ? fetchPage(leftPageNum) : null]).then(neighbours, neighbours);
+    return () => {
+      cancelled = true;
+    };
   }, [rightPageNum, leftPageNum, fetchPage, isDesktop]);
 
   const rightPage = getPage(rightPageNum);

@@ -79,9 +79,12 @@ export function LineView({
   const tafsir = useActiveResource("tafsirs");
   const translationLang = translationLangProp ?? getLocaleTranslation(locale).language;
   const [tafsirMap, setTafsirMap] = useState<Record<string, string>>({});
+  // The whole chapter's tafsir is large (hundreds of KB for long surahs): fetch it the
+  // first time a reader opens one, not on load.
+  const [wantTafsir, setWantTafsir] = useState(false);
 
   useEffect(() => {
-    if (!surahId) return;
+    if (!surahId || !wantTafsir) return;
     let cancel = false;
     // Never leave the previous tafsir's text under the new one's name.
     setTafsirMap({});
@@ -93,7 +96,7 @@ export function LineView({
     return () => {
       cancel = true;
     };
-  }, [surahId, tafsir.id]);
+  }, [surahId, tafsir.id, wantTafsir]);
 
   useEffect(() => {
     if (!autoScroll || !isPlaying || !activeVerseKey || !surahId) return;
@@ -117,6 +120,9 @@ export function LineView({
             key={verseKey}
             id={`line-${index + 1}`}
             data-verse-key={verseKey}
+            // Off-screen verses skip layout and paint until they near the viewport
+            // (Al-Baqarah is 286 of them); the size hint keeps the scrollbar steady.
+            style={{ contentVisibility: "auto", containIntrinsicSize: `auto ${showTranslation ? 240 : 90}px` }}
             className={cn(
               showTranslation ? "py-6" : "py-2.5",
               "transition-colors duration-200",
@@ -150,8 +156,13 @@ export function LineView({
                 {translation}
               </p>
             )}
-            {interpretation && (
-              <details className="mt-3 max-w-[68ch]">
+            {surahId && (
+              <details
+                className="mt-3 max-w-[68ch]"
+                onToggle={(e) => {
+                  if ((e.currentTarget as HTMLDetailsElement).open) setWantTafsir(true);
+                }}
+              >
                 <summary className="cursor-pointer text-[12px] text-ink-3 hover:text-ink-2 font-english transition-colors duration-150">
                   {tSettings("interpretation")}
                   {tafsir.label && <> · <bdi>{tafsir.label}</bdi></>}
@@ -160,7 +171,9 @@ export function LineView({
                   dir="auto"
                   className="mt-2 text-[13px] leading-relaxed text-ink-3 font-english text-pretty text-start whitespace-pre-line"
                 >
-                  {interpretation}
+                  {interpretation || (Object.keys(tafsirMap).length > 0 ? "—" : (
+                    <span aria-busy="true" className="block h-3 w-2/3 rounded bg-ink/[0.06] animate-pulse motion-reduce:animate-none" />
+                  ))}
                 </p>
               </details>
             )}
