@@ -426,7 +426,7 @@ export default function SurahView({
         showBismillah={showBismillah}
         fontSize={fontSize}
         verseTextMap={verseTextMap}
-        translationMap={translationMap}
+        translationMap={translation.map}
         pageMap={pageMap}
         onProgress={saveProgress}
         onVisibleChange={setVisibleKeys}
