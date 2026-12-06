@@ -144,7 +144,6 @@ html[data-theme="light"] {
     color: var(--ink);
     min-height: 100vh;
     position: relative;
-    transition: background-color 200ms ease, color 200ms ease;
   }
 
   ::selection {

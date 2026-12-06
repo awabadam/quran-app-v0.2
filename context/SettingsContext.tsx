@@ -55,6 +55,25 @@ function applyTheme(theme: ReadingTheme) {
     ?.setAttribute("content", THEME_COLORS[theme]);
 }
 
+/**
+ * Swap the theme with every CSS transition suppressed: otherwise each element
+ * with a colour transition animates on its own, which blocks the main thread
+ * for over a second on slow devices. The style is removed after two frames, once
+ * the new colours have been painted.
+ */
+function applyThemeWithoutTransitions(theme: ReadingTheme) {
+  const style = document.createElement("style");
+  style.textContent =
+    "*,*::before,*::after{transition:none!important}";
+  document.head.appendChild(style);
+  applyTheme(theme);
+  // Force a style recalc so the new colours land before transitions return.
+  void document.body.offsetHeight;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => style.remove());
+  });
+}
+
 type SettingsContextType = {
   /** True once the saved preferences have been read (the reader waits for its mode). */
   ready: boolean;
@@ -264,7 +283,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const handleSetTheme = useCallback((nextTheme: ReadingTheme) => {
     setThemeState(nextTheme);
     localStorage.setItem("quran-theme", nextTheme);
-    applyTheme(nextTheme);
+    applyThemeWithoutTransitions(nextTheme);
   }, []);
 
   const handleSetAccent = useCallback((nextAccent: AccentColor) => {
