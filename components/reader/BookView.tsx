@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useMemo, useRef, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion, type PanInfo, type Variants } from "framer-motion";
 import { useAudio } from "@/context/AudioContext";
 import { useSettings } from "@/context/SettingsContext";
 import { useTranslations } from "next-intl";
@@ -14,6 +14,30 @@ import { LegendButton, MushafLegend } from "./TajweedLegend";
 import { WordPopover, type WordSelection } from "./WordPopover";
 
 // ─── Spread View (3-pane zero-scroll Book Studio) ────────────
+
+// Page turn: a quick, slightly springy slide with a hint of depth, no waiting between
+// spreads (the old one leaves while the new one arrives).
+const TURN_SPRING = { type: "spring", stiffness: 560, damping: 44, mass: 0.7 } as const;
+const SPREAD_TURN: Variants = {
+  enter: (dir: number) => ({ x: dir > 0 ? "-9%" : "9%", rotateY: dir > 0 ? -7 : 7, opacity: 0 }),
+  center: {
+    x: 0,
+    rotateY: 0,
+    opacity: 1,
+    transition: { x: TURN_SPRING, rotateY: TURN_SPRING, opacity: { duration: 0.16, ease: "easeOut" } },
+  },
+  exit: (dir: number) => ({
+    x: dir > 0 ? "9%" : "-9%",
+    rotateY: dir > 0 ? 7 : -7,
+    opacity: 0,
+    transition: { x: TURN_SPRING, rotateY: TURN_SPRING, opacity: { duration: 0.12, ease: "easeIn" } },
+  }),
+};
+const FADE: Variants = {
+  enter: { opacity: 0 },
+  center: { opacity: 1, transition: { duration: 0.12 } },
+  exit: { opacity: 0, transition: { duration: 0.08 } },
+};
 
 export function SpreadView({
   surahPages,
@@ -73,7 +97,6 @@ export function SpreadView({
   // Current spread: first visible page (right page in RTL)
   const [currentLeft, setCurrentLeft] = useState(startPage);
   const { getPage, loadPage: fetchPage } = useMushafPages();
-  const touchStartX = useRef<number | null>(null);
 
   const step = isDesktop ? 2 : 1;
   const rightPageNum = currentLeft;
@@ -83,11 +106,14 @@ export function SpreadView({
   useEffect(() => {
     fetchPage(rightPageNum);
     if (leftPageNum) fetchPage(leftPageNum);
-    if (rightPageNum - 1 >= startPage) fetchPage(rightPageNum - 1);
-    if ((leftPageNum || rightPageNum) + 1 <= endPage) {
-      fetchPage((leftPageNum || rightPageNum) + 1);
+    // Warm the whole spread on either side, so a turn never slides in a loading page.
+    const span = isDesktop ? 2 : 1;
+    const last = leftPageNum || rightPageNum;
+    for (let i = 1; i <= span; i++) {
+      if (rightPageNum - i >= startPage) fetchPage(rightPageNum - i);
+      if (last + i <= endPage) fetchPage(last + i);
     }
-  }, [rightPageNum, leftPageNum, fetchPage, startPage, endPage]);
+  }, [rightPageNum, leftPageNum, fetchPage, startPage, endPage, isDesktop]);
 
   const rightPage = getPage(rightPageNum);
   const leftPage = leftPageNum ? getPage(leftPageNum) : null;
@@ -212,21 +238,29 @@ export function SpreadView({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [canGoPrev, canGoNext, goPrev, goNext]);
 
-  // Touch swipe navigation (RTL book: swipe right -> next page, swipe left -> previous page)
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0].clientX;
-  };
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX.current === null) return;
-    const dx = e.changedTouches[0].clientX - touchStartX.current;
-    touchStartX.current = null;
-    if (Math.abs(dx) < 50) return;
-    if (dx > 0 && canGoNext) goNext();
-    else if (dx < 0 && canGoPrev) goPrev();
+  // ─── Page turns ───
+  // Which way the last turn went: 1 = forward. This is an RTL book, so later pages sit to
+  // the left: a forward turn brings the new spread in from the left and sends the old one
+  // off to the right. Kept per change (not per render) so an exit never flips direction.
+  const turn = useRef({ left: currentLeft, dir: 1 });
+  if (turn.current.left !== currentLeft) {
+    turn.current = { left: currentLeft, dir: currentLeft > turn.current.left ? 1 : -1 };
+  }
+  const direction = turn.current.dir;
+  const reduceMotion = useReducedMotion();
+
+  // Drag the spread with a finger or the mouse; a short flick or a pull past ~70px turns
+  // it (right = forward, as in the printed book), otherwise it springs back.
+  const dragged = useRef(false);
+  const onDragEnd = (_: unknown, { offset, velocity }: PanInfo) => {
+    if ((offset.x > 70 || velocity.x > 500) && canGoNext) goNext();
+    else if ((offset.x < -70 || velocity.x < -500) && canGoPrev) goPrev();
+    // Let the click that ends a drag through to nothing.
+    setTimeout(() => (dragged.current = false), 0);
   };
 
   return (
-    <div className="h-full min-h-0" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+    <div className="h-full min-h-0">
       {arabicName && (
         <h1 lang="ar" className="sr-only">
           {t("surahPrefix")} {arabicName}
@@ -252,16 +286,34 @@ export function SpreadView({
           </button>
 
           {/* The Mushaf Book Spread — grows to fill the space between the side rails */}
-          <div className="h-full min-h-0 flex-1 min-w-0">
-            <AnimatePresence mode="wait">
+          <div className="relative h-full min-h-0 flex-1 min-w-0 overflow-hidden [perspective:1800px]">
+            <AnimatePresence initial={false} mode="popLayout" custom={direction}>
               <motion.div
                 key={`${currentLeft}-${isDesktop ? "2" : "1"}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
+                custom={direction}
+                variants={reduceMotion ? FADE : SPREAD_TURN}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                drag="x"
+                dragDirectionLock
+                dragConstraints={{ left: 0, right: 0 }}
+                // Rubber-band where there is no page to turn to.
+                dragElastic={{ left: canGoPrev ? 0.6 : 0.06, right: canGoNext ? 0.6 : 0.06 }}
+                dragMomentum={false}
+                onDragStart={() => {
+                  dragged.current = true;
+                  setSelected(null);
+                }}
+                onDragEnd={onDragEnd}
+                onClickCapture={(e) => {
+                  if (dragged.current) {
+                    e.stopPropagation();
+                    e.preventDefault();
+                  }
+                }}
                 dir="rtl"
-                className="h-full grid grid-cols-1 lg:grid-cols-2 gap-0"
+                className="h-full grid grid-cols-1 lg:grid-cols-2 gap-0 cursor-grab active:cursor-grabbing will-change-transform"
               >
                 <MushafPage
                   pageData={rightPage}
