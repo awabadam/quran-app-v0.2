@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useMemo, useRef, useCallback } from "react";
+import { memo, useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { useSettings } from "@/context/SettingsContext";
 import { useAudio } from "@/context/AudioContext";
 import { getLocaleTranslation } from "@/lib/translations";
@@ -15,7 +15,11 @@ import { WordPopover, type WordSelection } from "./WordPopover";
 
 // ─── Flow View ───────────────────────────────────────────────
 
-export function FlowView({
+/** Pages either side of the visible one that render their content. */
+const RENDER_WINDOW = 2;
+
+/** Memoized: SurahView re-renders when the visible verses change; the props here are stable. */
+export const FlowView = memo(function FlowView({
   surahPages,
   pageMap,
   fontSize,
@@ -175,6 +179,14 @@ export function FlowView({
     if (!targetVerse) return;
     if (revealVerse(targetVerse, true)) setTargetVerse(null);
   }, [targetVerse, version, revealVerse]);
+  // A page that was already loaded only gets its words once it enters the render
+  // window, without a version change: finish the reveal then.
+  useEffect(() => {
+    if (!targetVerse) return;
+    if (!document.getElementById(`verse-${targetVerse.split(":")[1]}`)) return;
+    revealVerse(targetVerse, true);
+    setTargetVerse(null);
+  }, [targetVerse, visibleIndex, revealVerse]);
 
   // Follow the recitation (if auto-scroll is on).
   useEffect(() => {
@@ -231,6 +243,21 @@ export function FlowView({
         className="h-full overflow-y-auto snap-y snap-mandatory overscroll-y-contain scrollbar-hide"
       >
         {pageNumbers.map((pageNum, gi) => {
+          // Only pages near the one in view carry their words (a long surah is ~50
+          // pages, thousands of word spans). The rest stay as empty full-height
+          // sections, so the scroll height, snapping, the visibility observer and
+          // deep-link targets are unchanged.
+          if (Math.abs(gi - visibleIndex) > RENDER_WINDOW) {
+            return (
+              <section
+                key={pageNum}
+                id={`flow-page-${pageNum}`}
+                data-flow-index={gi}
+                data-margin-bounds
+                className="h-full snap-start overflow-y-auto scrollbar-hide"
+              />
+            );
+          }
           const page = getPage(pageNum);
           const fit = fits[pageNum];
           return (
@@ -312,4 +339,4 @@ export function FlowView({
       />
     </>
   );
-}
+});

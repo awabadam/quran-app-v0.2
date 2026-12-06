@@ -113,6 +113,53 @@ export function useActiveWord(): ActiveWord {
   return useSyncExternalStore(subscribeActiveWord, getActiveWord, () => null);
 }
 
+/* Playback-time store: currentTime changes ~4×/s while playing, so it lives outside the
+   context value (which would otherwise re-render every useAudio() consumer each tick).
+   Only the seek slider / time label subscribe, via useAudioTime(). */
+export type AudioTime = { currentTime: number; duration: number };
+const INITIAL_AUDIO_TIME: AudioTime = { currentTime: 0, duration: 0 };
+let audioTimeSnapshot: AudioTime = INITIAL_AUDIO_TIME;
+const audioTimeListeners = new Set<() => void>();
+
+function setAudioTime(patch: Partial<AudioTime>) {
+  const next = { ...audioTimeSnapshot, ...patch };
+  if (
+    next.currentTime === audioTimeSnapshot.currentTime &&
+    next.duration === audioTimeSnapshot.duration
+  ) {
+    return;
+  }
+  audioTimeSnapshot = next;
+  audioTimeListeners.forEach((l) => l());
+}
+
+function subscribeAudioTime(listener: () => void): () => void {
+  audioTimeListeners.add(listener);
+  return () => {
+    audioTimeListeners.delete(listener);
+  };
+}
+
+function getAudioTime(): AudioTime {
+  return audioTimeSnapshot;
+}
+
+function getServerAudioTime(): AudioTime {
+  return INITIAL_AUDIO_TIME;
+}
+
+/** Playback position and length in seconds. Re-renders on every timeupdate: use only where the time is shown. */
+export function useAudioTime(): AudioTime {
+  return useSyncExternalStore(subscribeAudioTime, getAudioTime, getServerAudioTime);
+}
+
+function findVerseKeyAt(list: VerseTimestamp[], seconds: number): string | null {
+  if (list.length === 0) return null;
+  const ms = seconds * 1000;
+  const found = list.find((ts) => ms >= ts.timestamp_from && ms < ts.timestamp_to);
+  return found ? found.verse_key : null;
+}
+
 interface AudioContextType {
   reciterId: number;
   setReciterId: (id: number) => void;
@@ -121,8 +168,6 @@ interface AudioContextType {
   isLoading: boolean;
   /** Error code; the player maps it to a translated message (audio.loadFailed / audio.recitationFailed). */
   error: "loadFailed" | "recitationFailed" | null;
-  currentTime: number;
-  duration: number;
   playbackRate: number;
   setPlaybackRate: (rate: number) => void;
   /** Verse repeat: "1" = each verse plays once more (2×), "3" = three more (4×), "inf" = until changed. Persisted. */
@@ -151,11 +196,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<"loadFailed" | "recitationFailed" | null>(null);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
+  const [activeVerseKey, setActiveVerseKey] = useState<string | null>(null);
   const [playbackRate, setPlaybackRateState] = useState(1);
   const [repeatMode, setRepeatModeState] = useState<RepeatMode>("off");
-  const [timestamps, setTimestamps] = useState<VerseTimestamp[]>([]);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const cacheRef = useRef<Map<string, CachedRecitation>>(new Map());
@@ -165,7 +208,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const playbackRateRef = useRef(playbackRate);
   const isPlayingRef = useRef(isPlaying);
   const repeatModeRef = useRef<RepeatMode>(repeatMode);
-  const timestampsRef = useRef<VerseTimestamp[]>(timestamps);
+  const timestampsRef = useRef<VerseTimestamp[]>([]);
+  const activeVerseKeyRef = useRef<string | null>(null);
   const wordsRef = useRef<WordSegment[]>([]);
   const loopVerseRef = useRef<{ key: string; remaining: number } | null>(null);
   const loadAndPlayRef = useRef<
@@ -177,7 +221,14 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   playbackRateRef.current = playbackRate;
   isPlayingRef.current = isPlaying;
   repeatModeRef.current = repeatMode;
-  timestampsRef.current = timestamps;
+
+  /** Recompute the verse under `seconds`; state changes only when the verse does. */
+  const syncActiveVerse = useCallback((seconds: number) => {
+    const key = findVerseKeyAt(timestampsRef.current, seconds);
+    if (key === activeVerseKeyRef.current) return;
+    activeVerseKeyRef.current = key;
+    setActiveVerseKey(key);
+  }, []);
 
   useEffect(() => {
     const savedReciter = Number(localStorage.getItem(RECITER_STORAGE_KEY));
@@ -251,12 +302,13 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     };
 
     const handleTimeUpdate = () => {
-      setCurrentTime(audio.currentTime);
+      setAudioTime({ currentTime: audio.currentTime });
+      syncActiveVerse(audio.currentTime);
       syncWord();
       checkVerseLoop();
     };
 
-    const handleLoadedMetadata = () => setDuration(audio.duration || 0);
+    const handleLoadedMetadata = () => setAudioTime({ duration: audio.duration || 0 });
     const handlePlay = () => {
       setIsPlaying(true);
       startWordLoop();
@@ -315,7 +367,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       audio.removeEventListener("ended", handleEnded);
       audio.removeEventListener("error", handleError);
     };
-  }, []);
+  }, [syncActiveVerse]);
 
   // Global Spacebar shortcut to play/pause when audio is loaded and user isn't typing
   useEffect(() => {
@@ -402,7 +454,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         const rec = await fetchRecitation(targetReciterId, targetSurahId);
         if (reqId !== requestIdRef.current) return;
 
-        setTimestamps(rec.timestamps);
+        timestampsRef.current = rec.timestamps;
         wordsRef.current = rec.words;
 
         const targetTs = startVerseKey
@@ -416,7 +468,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         }
         audio.playbackRate = playbackRateRef.current;
         audio.currentTime = startSeconds;
-        setCurrentTime(startSeconds);
+        setAudioTime({ currentTime: startSeconds });
+        syncActiveVerse(startSeconds);
 
         if (autoPlay) {
           await audio.play();
@@ -432,7 +485,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [fetchRecitation]
+    [fetchRecitation, syncActiveVerse]
   );
 
   loadAndPlayRef.current = loadAndPlay;
@@ -457,18 +510,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     },
     [loadAndPlay]
   );
-
-  const activeVerseKey = useMemo(() => {
-    if (!surahId || timestamps.length === 0) return null;
-    const ms = currentTime * 1000;
-    const found = timestamps.find(
-      (ts) => ms >= ts.timestamp_from && ms < ts.timestamp_to
-    );
-    return found ? found.verse_key : null;
-  }, [surahId, timestamps, currentTime]);
-
-  const activeVerseKeyRef = useRef(activeVerseKey);
-  activeVerseKeyRef.current = activeVerseKey;
 
   const setReciterId = useCallback(
     (newReciterId: number) => {
@@ -519,30 +560,34 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     loopVerseRef.current = null;
     const clamped = Math.max(0, Math.min(seconds, audio.duration || seconds));
     audio.currentTime = clamped;
-    setCurrentTime(clamped);
+    setAudioTime({ currentTime: clamped });
+    syncActiveVerse(clamped);
+  }, [syncActiveVerse]);
+
+  /** Index of the verse playing now (read from the audio element, not render state). */
+  const currentVerseIndex = useCallback(() => {
+    const list = timestampsRef.current;
+    const ms = (audioRef.current?.currentTime ?? 0) * 1000;
+    return list.findIndex((ts) => ms >= ts.timestamp_from && ms < ts.timestamp_to);
   }, []);
 
   const nextVerse = useCallback(() => {
-    if (timestamps.length === 0) return;
+    const list = timestampsRef.current;
+    if (list.length === 0) return;
     loopVerseRef.current = null;
-    const ms = currentTime * 1000;
-    const idx = timestamps.findIndex(
-      (ts) => ms >= ts.timestamp_from && ms < ts.timestamp_to
-    );
-    const nextIdx = idx >= 0 ? Math.min(idx + 1, timestamps.length - 1) : 0;
-    seekTo(timestamps[nextIdx].timestamp_from / 1000);
-  }, [timestamps, currentTime, seekTo]);
+    const idx = currentVerseIndex();
+    const nextIdx = idx >= 0 ? Math.min(idx + 1, list.length - 1) : 0;
+    seekTo(list[nextIdx].timestamp_from / 1000);
+  }, [currentVerseIndex, seekTo]);
 
   const prevVerse = useCallback(() => {
-    if (timestamps.length === 0) return;
+    const list = timestampsRef.current;
+    if (list.length === 0) return;
     loopVerseRef.current = null;
-    const ms = currentTime * 1000;
-    const idx = timestamps.findIndex(
-      (ts) => ms >= ts.timestamp_from && ms < ts.timestamp_to
-    );
+    const idx = currentVerseIndex();
     const prevIdx = idx > 0 ? idx - 1 : 0;
-    seekTo(timestamps[prevIdx].timestamp_from / 1000);
-  }, [timestamps, currentTime, seekTo]);
+    seekTo(list[prevIdx].timestamp_from / 1000);
+  }, [currentVerseIndex, seekTo]);
 
   const closePlayer = useCallback(() => {
     const audio = audioRef.current;
@@ -557,40 +602,57 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     setSurahId(null);
     setIsPlaying(false);
     setIsLoading(false);
-    setCurrentTime(0);
-    setDuration(0);
-    setTimestamps([]);
+    setAudioTime({ currentTime: 0, duration: 0 });
+    timestampsRef.current = [];
+    activeVerseKeyRef.current = null;
+    setActiveVerseKey(null);
     setError(null);
   }, []);
 
-  return (
-    <AudioContext.Provider
-      value={{
-        reciterId,
-        setReciterId,
-        surahId,
-        isPlaying,
-        isLoading,
-        error,
-        currentTime,
-        duration,
-        playbackRate,
-        setPlaybackRate,
-        repeatMode,
-        setRepeatMode,
-        cycleRepeatMode,
-        activeVerseKey,
-        playSurah,
-        togglePlay,
-        seekTo,
-        nextVerse,
-        prevVerse,
-        closePlayer,
-      }}
-    >
-      {children}
-    </AudioContext.Provider>
+  const value = useMemo<AudioContextType>(
+    () => ({
+      reciterId,
+      setReciterId,
+      surahId,
+      isPlaying,
+      isLoading,
+      error,
+      playbackRate,
+      setPlaybackRate,
+      repeatMode,
+      setRepeatMode,
+      cycleRepeatMode,
+      activeVerseKey,
+      playSurah,
+      togglePlay,
+      seekTo,
+      nextVerse,
+      prevVerse,
+      closePlayer,
+    }),
+    [
+      reciterId,
+      setReciterId,
+      surahId,
+      isPlaying,
+      isLoading,
+      error,
+      playbackRate,
+      setPlaybackRate,
+      repeatMode,
+      setRepeatMode,
+      cycleRepeatMode,
+      activeVerseKey,
+      playSurah,
+      togglePlay,
+      seekTo,
+      nextVerse,
+      prevVerse,
+      closePlayer,
+    ]
   );
+
+  return <AudioContext.Provider value={value}>{children}</AudioContext.Provider>;
 }
 
 export function useAudio() {

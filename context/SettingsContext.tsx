@@ -5,6 +5,7 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useMemo,
 } from "react";
 
 export type ReadingMode = "flow" | "line" | "spread";
@@ -53,6 +54,25 @@ function applyTheme(theme: ReadingTheme) {
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", THEME_COLORS[theme]);
+}
+
+/**
+ * Swap the theme with every CSS transition suppressed: otherwise each element
+ * with a colour transition animates on its own, which blocks the main thread
+ * for over a second on slow devices. The style is removed after two frames, once
+ * the new colours have been painted.
+ */
+function applyThemeWithoutTransitions(theme: ReadingTheme) {
+  const style = document.createElement("style");
+  style.textContent =
+    "*,*::before,*::after{transition:none!important}";
+  document.head.appendChild(style);
+  applyTheme(theme);
+  // Force a style recalc so the new colours land before transitions return.
+  void document.body.offsetHeight;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => style.remove());
+  });
 }
 
 type SettingsContextType = {
@@ -264,7 +284,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const handleSetTheme = useCallback((nextTheme: ReadingTheme) => {
     setThemeState(nextTheme);
     localStorage.setItem("quran-theme", nextTheme);
-    applyTheme(nextTheme);
+    applyThemeWithoutTransitions(nextTheme);
   }, []);
 
   const handleSetAccent = useCallback((nextAccent: AccentColor) => {
@@ -314,43 +334,75 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     handleSetTafsirId,
   ]);
 
+  const value = useMemo<SettingsContextType>(
+    () => ({
+      ready,
+      fontSize,
+      setFontSize: handleSetFontSize,
+      fontFace,
+      setFontFace,
+      isSearchOpen,
+      setIsSearchOpen,
+      readingMode,
+      setReadingMode: handleSetReadingMode,
+      showTranslation,
+      setShowTranslation: handleSetShowTranslation,
+      autoScroll,
+      setAutoScroll: handleSetAutoScroll,
+      showTajweed,
+      setShowTajweed: handleSetShowTajweed,
+      focusMode,
+      setFocusMode: handleSetFocusMode,
+      showIndexPanel,
+      setShowIndexPanel: handleSetShowIndexPanel,
+      showTranslationPanel,
+      setShowTranslationPanel: handleSetShowTranslationPanel,
+      theme,
+      setTheme: handleSetTheme,
+      accent,
+      setAccent: handleSetAccent,
+      translationId,
+      setTranslationId: handleSetTranslationId,
+      tafsirId,
+      setTafsirId: handleSetTafsirId,
+      resetSettings,
+    }),
+    [
+      ready,
+      fontSize,
+      handleSetFontSize,
+      fontFace,
+      setFontFace,
+      isSearchOpen,
+      setIsSearchOpen,
+      readingMode,
+      handleSetReadingMode,
+      showTranslation,
+      handleSetShowTranslation,
+      autoScroll,
+      handleSetAutoScroll,
+      showTajweed,
+      handleSetShowTajweed,
+      focusMode,
+      handleSetFocusMode,
+      showIndexPanel,
+      handleSetShowIndexPanel,
+      showTranslationPanel,
+      handleSetShowTranslationPanel,
+      theme,
+      handleSetTheme,
+      accent,
+      handleSetAccent,
+      translationId,
+      handleSetTranslationId,
+      tafsirId,
+      handleSetTafsirId,
+      resetSettings,
+    ],
+  );
+
   return (
-    <SettingsContext.Provider
-      value={{
-        ready,
-        fontSize,
-        setFontSize: handleSetFontSize,
-        fontFace,
-        setFontFace,
-        isSearchOpen,
-        setIsSearchOpen,
-        readingMode,
-        setReadingMode: handleSetReadingMode,
-        showTranslation,
-        setShowTranslation: handleSetShowTranslation,
-        autoScroll,
-        setAutoScroll: handleSetAutoScroll,
-        showTajweed,
-        setShowTajweed: handleSetShowTajweed,
-        focusMode,
-        setFocusMode: handleSetFocusMode,
-        showIndexPanel,
-        setShowIndexPanel: handleSetShowIndexPanel,
-        showTranslationPanel,
-        setShowTranslationPanel: handleSetShowTranslationPanel,
-        theme,
-        setTheme: handleSetTheme,
-        accent,
-        setAccent: handleSetAccent,
-        translationId,
-        setTranslationId: handleSetTranslationId,
-        tafsirId,
-        setTafsirId: handleSetTafsirId,
-        resetSettings,
-      }}
-    >
-      {children}
-    </SettingsContext.Provider>
+    <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>
   );
 }
 
