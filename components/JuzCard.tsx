@@ -23,7 +23,7 @@ export default function JuzCard({
   return (
     <Link
       href={`/${firstSurahId}?verse=${firstVerse}`}
-      className="flex items-center gap-3 border-t border-line px-3 py-3 hover:bg-surface-2 transition-colors duration-150"
+      className="flex min-h-12 items-center gap-3 rounded-lg px-3 py-2 transition-colors duration-150 hover:bg-ink/[0.04] md:py-2.5"
     >
       <span className="w-7 shrink-0 text-xs tabular-nums text-ink-3 font-english">
         {juzNumber}

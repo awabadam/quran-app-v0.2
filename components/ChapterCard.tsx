@@ -9,6 +9,8 @@ interface ChapterCardProps {
   enName: string;
   verses: number;
   place: string;
+  /** Verse the reader last reached in this surah, if it is the one they're reading. */
+  readingVerse?: number;
 }
 
 export default function ChapterCard({
@@ -17,13 +19,16 @@ export default function ChapterCard({
   enName,
   verses,
   place,
+  readingVerse,
 }: ChapterCardProps) {
   const t = useTranslations("surah");
+  const tHome = useTranslations("home");
 
   return (
+    // Phones: one line, 48px tall. md+: name over a quiet meta line.
     <Link
-      href={`/${id}`}
-      className="group flex items-center gap-3 border-t border-line px-3 py-3 hover:bg-surface-2 transition-colors duration-150"
+      href={readingVerse ? `/${id}?verse=${readingVerse}` : `/${id}`}
+      className="group flex min-h-12 items-center gap-3 rounded-lg px-3 py-1.5 transition-colors duration-150 hover:bg-ink/[0.04] md:py-2.5"
     >
       <span className="w-7 shrink-0 text-xs tabular-nums text-ink-3 font-english">
         {id}
@@ -35,12 +40,21 @@ export default function ChapterCard({
         >
           {enName}
         </p>
-        <p className="mt-0.5 truncate text-xs text-ink-3 font-english">
+        <p className="mt-0.5 hidden truncate text-xs text-ink-3 font-english md:block">
           {place === "makkah" ? t("meccan") : t("medinan")}
           <span className="mx-1.5 text-ink-4" aria-hidden="true">·</span>
           <span className="tabular-nums">{verses}</span> {t("ayahs")}
         </p>
       </div>
+      {readingVerse !== undefined && (
+        <span
+          className="shrink-0 text-xs tabular-nums text-accent font-english"
+          title={tHome("rowProgress", { verse: readingVerse, total: verses })}
+        >
+          <span aria-hidden="true">{readingVerse}/{verses}</span>
+          <span className="sr-only">{tHome("rowProgress", { verse: readingVerse, total: verses })}</span>
+        </span>
+      )}
       <span
         lang="ar"
         dir="rtl"
