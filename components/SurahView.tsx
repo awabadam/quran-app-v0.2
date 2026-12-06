@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useSettings, type ReadingMode } from "@/context/SettingsContext";
 import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { useAudio } from "@/context/AudioContext";
-import { surahs, JUZ_START } from "@/lib/surahs";
+import { surahs, JUZ_START, VERSE_COUNTS } from "@/lib/surahs";
 import { generateVerseShareImage } from "@/lib/shareImage";
 import { useShareActions } from "./ShareMenu";
 import { getLocaleTafsir, getLocaleTranslation } from "@/lib/translations";
@@ -240,7 +240,7 @@ function FlowView({
                 <div className="@container flex-1 flex flex-col justify-center">
                   {page && !page.loading && page.lines.size > 0 ? (
                     <MushafLines
-                      lines={page.lines}
+                      page={page}
                       variant="flow"
                       activeVerseKey={activeVerseKey}
                       selectedVerseKey={selectedKey}
@@ -252,7 +252,7 @@ function FlowView({
                         const r = el.getBoundingClientRect();
                         setSelected(selectedKey === verseKey ? null : { verseKey, rect: r });
                       }}
-                      style={{ fontSize: `min(${fontSize}px, 4.6cqw)` }}
+                      style={{ fontSize: `min(${fontSize}px, ${page.exactFont ? "5.6cqw" : "4.6cqw"})` }}
                     />
                   ) : (
                     <div className="flex-1 min-h-[50vh] flex items-center justify-center">
@@ -602,6 +602,8 @@ interface WordData {
   verse_key: string;
   verse_number?: number;
   translation?: { text: string };
+  /** KFGQPC V2 glyph for this word, drawn with the page's own font. */
+  code_v2?: string;
 }
 
 interface PageData {
@@ -609,6 +611,8 @@ interface PageData {
   lines: Map<number, WordData[]>;
   loading: boolean;
   failed?: boolean;
+  /** The page's printed-mushaf font loaded; otherwise words fall back to Scheherazade. */
+  exactFont?: boolean;
 }
 
 // One cache for every mode, so switching Pages <-> Book never refetches a page.
@@ -626,17 +630,43 @@ function subscribeMushaf(l: () => void) {
   };
 }
 
+const mushafFontFamily = (page: number) => `qcf-v2-p${page}`;
+
+/**
+ * Each printed page has its own KFGQPC V2 font in which every word is one pre-shaped
+ * glyph, so lines come out exactly as wide as in the printed mushaf.
+ */
+function loadMushafFont(pageNum: number): Promise<boolean> {
+  if (typeof document === "undefined" || !("fonts" in document)) return Promise.resolve(false);
+  const family = mushafFontFamily(pageNum);
+  for (const face of Array.from(document.fonts)) {
+    if (face.family === family && face.status === "loaded") return Promise.resolve(true);
+  }
+  const face = new FontFace(family, `url(https://quran.com/fonts/quran/hafs/v2/woff2/p${pageNum}.woff2)`, {
+    display: "block",
+  });
+  return face
+    .load()
+    .then((loaded) => {
+      document.fonts.add(loaded);
+      return true;
+    })
+    .catch(() => false);
+}
+
 async function loadMushafPage(pageNum: number) {
   const cached = mushafPages.get(pageNum);
   if (cached && !cached.failed) return;
   mushafPages.set(pageNum, { pageNumber: pageNum, lines: new Map(), loading: true });
   notifyMushaf();
   try {
+    const fontReady = loadMushafFont(pageNum);
     const res = await fetch(
-      `https://api.quran.com/api/v4/verses/by_page/${pageNum}?words=true&per_page=50&word_fields=text_uthmani`
+      `https://api.quran.com/api/v4/verses/by_page/${pageNum}?words=true&per_page=50&word_fields=text_uthmani,code_v2`
     );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    const exactFont = await fontReady;
     const lines = new Map<number, WordData[]>();
     for (const verse of data.verses || []) {
       for (const word of verse.words || []) {
@@ -651,10 +681,11 @@ async function loadMushafPage(pageNum: number) {
           text: word.text,
           verse_key: verse.verse_key,
           translation: word.translation,
+          code_v2: word.code_v2,
         });
       }
     }
-    mushafPages.set(pageNum, { pageNumber: pageNum, lines, loading: false });
+    mushafPages.set(pageNum, { pageNumber: pageNum, lines, loading: false, exactFont });
   } catch (err) {
     console.error(`Failed to fetch page ${pageNum}:`, err);
     mushafPages.set(pageNum, { pageNumber: pageNum, lines: new Map(), loading: false, failed: true });
@@ -676,7 +707,7 @@ function useMushafPages() {
  *   flow: Pages — natural height, surah headings where a surah starts mid-page.
  */
 function MushafLines({
-  lines,
+  page,
   variant,
   activeVerseKey,
   selectedVerseKey,
@@ -687,7 +718,7 @@ function MushafLines({
   onWordClick,
   style,
 }: {
-  lines: Map<number, WordData[]>;
+  page: PageData;
   variant: "fit" | "flow";
   activeVerseKey?: string | null;
   selectedVerseKey?: string | null;
@@ -698,12 +729,24 @@ function MushafLines({
   onWordClick?: (verseKey: string, el: HTMLElement) => void;
   style?: React.CSSProperties;
 }) {
+  const { lines, pageNumber } = page;
+  const exact = !!page.exactFont;
   const populatedLines = Array.from({ length: 15 }, (_, i) => i + 1)
     .map((lineNum) => ({ lineNum, words: lines.get(lineNum) || [] }))
     .filter((l) => l.words.length > 0);
   const isSparsePage = populatedLines.length <= 8;
-  const maxWordsPerLine = Math.max(1, ...populatedLines.map((l) => l.words.length));
   const flow = variant === "flow";
+
+  // A line is short only where a surah ends on it (the printed mushaf sets every other
+  // line full width): centre those, justify the rest.
+  const closesSurah = (li: number) => {
+    const words = populatedLines[li].words;
+    const lastEnd = [...words].reverse().find((w) => w.char_type_name === "end");
+    if (!lastEnd) return false;
+    const [sid, vno] = lastEnd.verse_key.split(":").map(Number);
+    if (vno !== VERSE_COUNTS[sid - 1]) return false;
+    return words[words.length - 1] === lastEnd;
+  };
   const seenVerse = new Set<string>();
 
   return (
@@ -711,13 +754,14 @@ function MushafLines({
       lang="ar"
       dir="rtl"
       className={cn(
-        "flex flex-col font-Scheherazade_New text-ink overflow-visible",
+        "flex flex-col text-ink overflow-visible",
+        !exact && "font-Scheherazade_New",
         flow ? "py-2" : "flex-1 min-h-0 py-1",
         isSparsePage
           ? cn("justify-center", flow ? "gap-[0.6em]" : "gap-3 sm:gap-4")
           : cn("w-fit max-w-full self-center", flow ? "gap-[0.55em]" : "justify-center gap-[0.35em]")
       )}
-      style={style}
+      style={exact ? { ...style, fontFamily: `"${mushafFontFamily(pageNumber)}", "Scheherazade New", serif` } : style}
     >
       {populatedLines.map(({ lineNum, words }, li) => {
         const first = words.find((w) => w.char_type_name === "word");
@@ -740,14 +784,13 @@ function MushafLines({
             )}
             <div
               className={cn(
-                "w-full flex items-center gap-x-[0.28em] whitespace-nowrap overflow-visible",
+                "w-full flex items-center whitespace-nowrap overflow-visible",
+                // V2 glyphs carry their own spacing; the gap is only a floor between words.
+                exact ? "gap-x-[0.12em]" : "gap-x-[0.28em]",
                 flow ? "leading-[2]" : "leading-[1.65]",
                 otherSurah && "text-ink-3",
-                isSparsePage
-                  ? "justify-center flex-wrap"
-                  : li === populatedLines.length - 1 && words.length < maxWordsPerLine * 0.5
-                    ? "justify-center"
-                    : "justify-between"
+                isSparsePage || closesSurah(li) ? "justify-center" : "justify-between",
+                isSparsePage && "flex-wrap"
               )}
             >
               {words.map((word, wi) => {
@@ -770,6 +813,7 @@ function MushafLines({
                         surahName={matchedSurah?.name}
                         arabicName={matchedSurah?.arabic}
                         verseText={verseTextMap?.[word.verse_key]}
+                        glyph={exact && word.code_v2 ? <span className="leading-none">{word.code_v2}</span> : undefined}
                       />
                     </span>
                   );
@@ -792,7 +836,7 @@ function MushafLines({
                       isReciting ? "bg-accent-soft" : isSelected ? "bg-ink/10" : ""
                     )}
                   >
-                    {word.text}
+                    {exact && word.code_v2 ? word.code_v2 : word.text}
                   </span>
                 );
               })}
@@ -872,15 +916,16 @@ function MushafPage({
       )}
 
       <MushafLines
-        lines={lines}
+        page={pageData}
         variant="fit"
         activeVerseKey={activeVerseKey}
         surahId={surahId}
         surahName={surahName}
         arabicName={arabicName}
         verseTextMap={verseTextMap}
-        // A full mushaf line measures ~20em, so 4.6cqw of the page keeps every line inside it.
-        style={{ fontSize: `clamp(11px, min(2.05vh, 4.6cqw), ${cappedMax}px)` }}
+        // A full line is ~17.5em in the exact V2 font (~20em in the fallback), so these
+        // fractions of the page width keep every line inside it.
+        style={{ fontSize: `clamp(11px, min(2.05vh, ${pageData.exactFont ? "5.9cqw" : "4.6cqw"}), ${cappedMax}px)` }}
       />
     </div>
   );
