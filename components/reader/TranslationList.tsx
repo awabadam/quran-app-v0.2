@@ -46,7 +46,7 @@ export function TranslationList({
                 )}
               >
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span dir="ltr" className="text-[11px] text-ink-3 font-english tabular-nums">
+                  <span dir="ltr" className="text-[11px] text-accent font-english tabular-nums">
                     {verseKey}
                   </span>
                   {onPlay && (

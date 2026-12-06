@@ -70,7 +70,12 @@ export function FlowIndexRail({ activeSurahId }: { activeSurahId?: number }) {
                 className={itemClass(isCurrent)}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-6 text-center text-[11px] font-english tabular-nums text-ink-3 flex-shrink-0">
+                  <span
+                    className={cn(
+                      "w-6 text-center text-[11px] font-english tabular-nums flex-shrink-0",
+                      isCurrent ? "text-accent font-medium" : "text-ink-3"
+                    )}
+                  >
                     {chapter.id}
                   </span>
                   <span

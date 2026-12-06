@@ -6,7 +6,7 @@ import { useAudio } from "@/context/AudioContext";
 import { surahs } from "@/lib/surahs";
 import { useTranslations } from "next-intl";
 import { fetchChapterTranslation, useActiveResource, type ChapterTranslation } from "@/lib/translationCatalog";
-import { BookOpen, FileText, List, Rows3, Languages, Maximize2, Minimize2 } from "lucide-react";
+import { BookOpen, FileText, List, Rows3, Languages, Maximize2, Minimize2, Palette } from "lucide-react";
 import AudioPlayer from "@/components/AudioPlayer";
 import { useReadingNav } from "@/components/Navbar";
 import { ToggleRow } from "@/components/settings/SettingsControls";
@@ -92,7 +92,7 @@ const MODE_OPTIONS: { mode: ReadingMode; Icon: typeof FileText }[] = [
 ];
 
 function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
-  const { readingMode, setReadingMode, focusMode, setFocusMode } = useSettings();
+  const { readingMode, setReadingMode, focusMode, setFocusMode, showTajweed, setShowTajweed } = useSettings();
   const readingNav = useReadingNav();
   const tSettings = useTranslations("settings");
   const tNav = useTranslations("nav");
@@ -142,7 +142,7 @@ function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
               onClick={() => setReadingMode(mode)}
               className={cn(
                 "h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md text-xs font-english transition-colors duration-150",
-                active ? "bg-ink/10 text-ink font-medium" : "text-ink-3 hover:text-ink"
+                active ? "bg-accent-soft text-accent font-medium" : "text-ink-3 hover:text-ink"
               )}
             >
               <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -153,6 +153,21 @@ function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
       </div>
 
       <div className="flex items-center gap-1">
+        {readingMode !== "line" && (
+          <button
+            type="button"
+            onClick={() => setShowTajweed(!showTajweed)}
+            aria-pressed={showTajweed}
+            title={tSettings("tajweed")}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 px-2 md:px-2.5 rounded-lg text-xs font-english transition-colors duration-150",
+              showTajweed ? "bg-accent-soft text-accent" : "text-ink-2 hover:text-ink hover:bg-ink/5"
+            )}
+          >
+            <Palette className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden md:inline">{tSettings("tajweedShort")}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenPanel}
@@ -322,6 +337,7 @@ export default function SurahView({
         fontSize={fontSize}
         verseTextMap={verseTextMap}
         translationMap={translationMap}
+        pageMap={pageMap}
         onProgress={saveProgress}
         onVisibleChange={setVisibleKeys}
         {...shared}

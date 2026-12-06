@@ -75,7 +75,8 @@
     "reading": "Reading",
     "smaller": "Smaller",
     "larger": "Larger",
-    "moreColours": "Pick any colour"
+    "moreColours": "Pick any colour",
+    "tajweedShort": "Tajweed"
   },
   "search": {
     "placeholder": "Search surahs, verses, or translations...",

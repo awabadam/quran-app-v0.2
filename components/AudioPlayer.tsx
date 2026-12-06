@@ -275,7 +275,7 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
             variant="ghost"
             onClick={handlePlayPause}
             disabled={isLoading}
-            className="h-8 w-8 rounded-full shrink-0 text-ink"
+            className="h-8 w-8 rounded-full shrink-0 text-accent hover:text-accent hover:bg-accent-soft"
             aria-label={isPlaying ? t("pause") : t("listen")}
           >
             {isLoading ? (

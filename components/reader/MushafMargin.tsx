@@ -71,7 +71,7 @@ export function MarginMark({
             <span
               aria-hidden="true"
               className={cn(
-                "font-Scheherazade_New leading-none text-ink-4",
+                "font-Scheherazade_New leading-none text-accent",
                 m.kind === "sajdah" ? "text-[22px]" : "text-[15px]"
               )}
             >
@@ -95,7 +95,7 @@ export function PageMarksInline({ marks, className }: { marks: PageMark[]; class
         <span key={`${m.kind}-${m.verseKey}`} className="inline-flex items-center gap-1 whitespace-nowrap">
           <span
             aria-hidden="true"
-            className={cn("font-Scheherazade_New leading-none text-ink-4", m.kind === "sajdah" ? "text-[19px]" : "text-[13px]")}
+            className={cn("font-Scheherazade_New leading-none text-accent", m.kind === "sajdah" ? "text-[19px]" : "text-[13px]")}
           >
             {m.kind === "sajdah" ? SAJDAH_GLYPH : RUB_GLYPH}
           </span>

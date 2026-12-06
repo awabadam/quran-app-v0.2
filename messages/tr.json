@@ -75,7 +75,8 @@
     "reading": "Okuma",
     "smaller": "Küçült",
     "larger": "Büyüt",
-    "moreColours": "Herhangi bir renk seç"
+    "moreColours": "Herhangi bir renk seç",
+    "tajweedShort": "Tecvid"
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",

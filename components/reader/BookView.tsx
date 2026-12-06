@@ -22,6 +22,7 @@ export function SpreadView({
   arabicName,
   verseTextMap,
   translationMap,
+  pageMap,
   onProgress,
   onVisibleChange,
 }: {
@@ -34,11 +35,13 @@ export function SpreadView({
   arabicName?: string;
   verseTextMap?: Record<string, string>;
   translationMap?: Record<string, string>;
+  /** verse key → mushaf page, for deep links and following the recitation. */
+  pageMap?: Record<string, number>;
   onProgress?: (surahId: number, verseNumber?: number) => void;
 }) {
   const t = useTranslations("surah");
-  const { activeVerseKey } = useAudio();
-  const { showTajweed } = useSettings();
+  const { activeVerseKey, isPlaying } = useAudio();
+  const { showTajweed, autoScroll } = useSettings();
   const [startPage, endPage] = surahPages;
   const [selected, setSelected] = useState<WordSelection | null>(null);
   const [fits, setFits] = useState<Record<string, MarginFit>>({});
@@ -125,6 +128,53 @@ export function SpreadView({
       }
     }
   }, [surahId, onProgress, rightPage, rightPageNum]);
+
+  // First page of the spread that shows `page` (spreads start on the surah's first page).
+  const spreadStartFor = useCallback(
+    (page: number) => (isDesktop ? startPage + Math.floor((page - startPage) / 2) * 2 : page),
+    [isDesktop, startPage]
+  );
+  const spreadShows = useCallback(
+    (page: number) => page === rightPageNum || page === leftPageNum,
+    [rightPageNum, leftPageNum]
+  );
+
+  // Deep link (?verse=N): open on the spread holding that verse and flash it.
+  const [targetVerse, setTargetVerse] = useState<string | null>(null);
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (deepLinked.current) return;
+    const v = new URLSearchParams(window.location.search).get("verse");
+    if (!v || !surahId || !pageMap) return;
+    deepLinked.current = true;
+    const key = `${surahId}:${v}`;
+    const page = pageMap?.[key];
+    if (page && page >= startPage && page <= endPage) setCurrentLeft(spreadStartFor(page));
+    setTargetVerse(key);
+  }, [surahId, pageMap, startPage, endPage, spreadStartFor]);
+  useEffect(() => {
+    if (!targetVerse) return;
+    const els = document.querySelectorAll<HTMLElement>(`[data-verse-key="${targetVerse}"]`);
+    if (!els.length) return;
+    els.forEach((el) => el.classList.add("verse-highlight"));
+    setTargetVerse(null);
+    const timer = setTimeout(() => els.forEach((el) => el.classList.remove("verse-highlight")), 2000);
+    return () => clearTimeout(timer);
+  }, [targetVerse, rightPage, leftPage]);
+
+  // Follow the recitation (if auto-scroll is on): turn to the spread holding the verse.
+  // Only when the verse changes, so turning pages by hand during playback sticks.
+  const followedKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!autoScroll || !isPlaying || !activeVerseKey || !surahId) return;
+    if (followedKey.current === activeVerseKey) return;
+    if (Number(activeVerseKey.split(":")[0]) !== surahId) return;
+    followedKey.current = activeVerseKey;
+    const page = pageMap?.[activeVerseKey];
+    if (!page || page < startPage || page > endPage || spreadShows(page)) return;
+    setSelected(null);
+    setCurrentLeft(spreadStartFor(page));
+  }, [activeVerseKey, isPlaying, autoScroll, surahId, pageMap, startPage, endPage, spreadShows, spreadStartFor]);
 
   // Notes for pages whose margin can't hold the labels go under the spread; same for the legend.
   const marksInline = [

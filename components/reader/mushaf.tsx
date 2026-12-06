@@ -88,31 +88,59 @@ export function tajweedFontFamily(page: number, theme: ReadingTheme) {
 }
 
 // The palettes' base ink is a fixed colour, not currentColor, so it is set to the theme's
-// --ink (and the ayah-marker ornament to its quieter inks) to sit with the rest of the UI.
-const PALETTES: Record<ReadingTheme, { base: number; ink: string; ink3: string; ink4: string }> = {
-  light: { base: 0, ink: "#141619", ink3: "#606369", ink4: "#898c92" },
-  dark: { base: 1, ink: "#edeef0", ink3: "#909296", ink4: "#616367" },
-  sepia: { base: 2, ink: "#2b1f15", ink3: "#6d5d4e", ink4: "#928373" },
+// --ink; the ayah-marker ornament (entries 10/11) takes the user's accent. Palette rules
+// can't read CSS variables, so the resolved colours are written in and rebuilt whenever
+// the theme or accent changes.
+const PALETTES: Record<ReadingTheme, { base: number; ink: string }> = {
+  light: { base: 0, ink: "#141619" },
+  dark: { base: 1, ink: "#edeef0" },
+  sepia: { base: 2, ink: "#2b1f15" },
 };
 
-function addTajweedPalettes(family: string) {
+const tajweedFamilies = new Set<string>();
+let paletteSerial = 0;
+let watchingTheme = false;
+
+function resolvedAccent(): string {
+  const probe = document.createElement("span");
+  probe.style.color = "var(--accent)";
+  probe.style.display = "none";
+  document.body.appendChild(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color || "currentColor";
+}
+
+function renderTajweedPalettes() {
+  if (!tajweedFamilies.size) return;
   let style = document.getElementById("qcf-tajweed-palettes") as HTMLStyleElement | null;
   if (!style) {
     style = document.createElement("style");
     style.id = "qcf-tajweed-palettes";
-    style.textContent = (Object.keys(PALETTES) as ReadingTheme[])
-      .map((theme) => `html[data-theme="${theme}"] .qcf-tajweed{font-palette:--tj-${theme}}`)
-      .join("\n");
     document.head.appendChild(style);
   }
-  const css = (Object.entries(PALETTES) as [ReadingTheme, (typeof PALETTES)["light"]][])
-    .map(
-      ([theme, p]) =>
-        `@font-palette-values --tj-${theme}{font-family:"${family}";base-palette:${p.base};` +
-        `override-colors:0 ${p.ink},13 ${p.ink},14 ${p.ink},10 ${p.ink3},11 ${p.ink4},12 transparent}`
-    )
-    .join("\n");
-  style.appendChild(document.createTextNode(`\n${css}`));
+  const theme = (document.documentElement.dataset.theme as ReadingTheme) || "dark";
+  const p = PALETTES[theme] ?? PALETTES.dark;
+  const accent = resolvedAccent();
+  // A fresh name each time makes the browser re-resolve the palette.
+  const name = `--tj-${++paletteSerial}`;
+  const families = [...tajweedFamilies].map((f) => `"${f}"`).join(",");
+  style.textContent =
+    `.qcf-tajweed{font-palette:${name}}\n` +
+    `@font-palette-values ${name}{font-family:${families};base-palette:${p.base};` +
+    `override-colors:0 ${p.ink},14 ${p.ink},10 ${accent},11 ${accent},13 ${accent},12 transparent}`;
+}
+
+function addTajweedPalettes(family: string) {
+  tajweedFamilies.add(family);
+  if (!watchingTheme) {
+    watchingTheme = true;
+    new MutationObserver(renderTajweedPalettes).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme", "data-accent", "style"],
+    });
+  }
+  renderTajweedPalettes();
 }
 
 function loadFontFace(family: string, url: string, onLoaded?: () => void): Promise<boolean> {
@@ -488,7 +516,7 @@ export function MushafLines({
                 "relative w-full flex items-center whitespace-nowrap overflow-visible",
                 // V2 glyphs carry their own spacing; the gap is only a floor between words.
                 exact ? "gap-x-[0.12em]" : "gap-x-[0.28em]",
-                flow ? "leading-[2]" : "leading-[1.65]",
+                flow ? "leading-[1.7]" : "leading-[1.65]",
                 // The tajweed palette ignores `color`, so other surahs dim by opacity.
                 otherSurah && (face?.tajweed ? "opacity-55" : "text-ink-3"),
                 isSparsePage || closesSurah(li) ? "justify-center" : "justify-between",
@@ -518,7 +546,7 @@ export function MushafLines({
                         surahName={matchedSurah?.name}
                         arabicName={matchedSurah?.arabic}
                         verseText={verseTextMap?.[word.verse_key]}
-                        glyph={exact && word.code_v2 ? <span className="leading-none">{word.code_v2}</span> : undefined}
+                        glyph={exact && word.code_v2 ? <span className="leading-none text-accent">{word.code_v2}</span> : undefined}
                       />
                     </span>
                   );
