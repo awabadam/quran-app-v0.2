@@ -1,6 +1,9 @@
 "use client";
 
+import { useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { Download, Upload, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
 import {
   useSettings,
   DEFAULT_ACCENT,
@@ -23,8 +26,8 @@ import {
 } from "@/components/ui/select";
 
 /*
- * The individual settings controls. Used by the /settings page (roomy) and the
- * reader's side panel / mobile sheet (compact), so both always match.
+ * Settings controls. They all live in one place: the settings popover / sheet
+ * opened from the audio player (and the header / tab bar), see SettingsButton.
  */
 
 const THEME_SWATCHES: { id: ReadingTheme; bg: string; ink: string; key: string }[] = [
@@ -364,8 +367,102 @@ export function ReciterSelect() {
   );
 }
 
-/** Everything a reader needs while reading, stacked for a narrow panel or sheet. */
-export function ReaderSettingsPanel() {
+const BACKUP_KEYS = [
+  "quran-bookmarks",
+  "readingProgress",
+  "athkar-streaks",
+  "quran-font-size",
+  "quran-reading-mode",
+  "quran-show-translation",
+  "quran-auto-scroll",
+  "quran-reciter-id",
+  "quran-playback-rate",
+  "quran-theme",
+  "quran-accent",
+] as const;
+
+const smallButton =
+  "h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-english transition-colors duration-150";
+
+/** Export / import a JSON backup of bookmarks, progress and preferences; reset preferences. */
+export function DataControls() {
+  const { resetSettings } = useSettings();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const t = useTranslations("settings");
+
+  const handleExport = () => {
+    try {
+      const payload: Record<string, string> = {};
+      for (const key of BACKUP_KEYS) {
+        const val = localStorage.getItem(key);
+        if (val !== null) payload[key] = val;
+      }
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `quran-app-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(t("backupDone"));
+    } catch {
+      toast.error(t("backupFailed"));
+    }
+  };
+
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (typeof parsed !== "object" || parsed === null) throw new Error("Invalid backup format");
+      for (const key of BACKUP_KEYS) {
+        if (typeof parsed[key] === "string") localStorage.setItem(key, parsed[key]);
+      }
+      toast.success(t("backupRestored"));
+      setTimeout(() => window.location.reload(), 600);
+    } catch {
+      toast.error(t("backupInvalid"));
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  return (
+    <Field label={t("data")}>
+      <p className="text-[12px] text-ink-3 font-english text-pretty">{t("backupHint")}</p>
+      <div className="flex flex-wrap gap-1.5">
+        <button onClick={handleExport} className={cn(smallButton, "bg-surface-2 border border-line text-ink-2 hover:text-ink")}>
+          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+          {t("export")}
+        </button>
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          className={cn(smallButton, "bg-surface-2 border border-line text-ink-2 hover:text-ink")}
+        >
+          <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+          {t("import")}
+        </button>
+        <input ref={fileInputRef} type="file" accept="application/json" onChange={handleImport} className="hidden" />
+        <button
+          onClick={() => {
+            resetSettings();
+            toast(t("resetDone"));
+          }}
+          className={cn(smallButton, "text-ink-3 hover:text-ink hover:bg-ink/5")}
+        >
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          {t("reset")}
+        </button>
+      </div>
+    </Field>
+  );
+}
+
+/** Every setting, stacked for a popover or bottom sheet. */
+export function SettingsContent() {
   const t = useTranslations("settings");
   return (
     <div className="space-y-6">
@@ -376,8 +473,12 @@ export function ReaderSettingsPanel() {
         <AccentPicker compact />
       </Field>
       <FontSizeControl showPreview={false} />
+      <LayoutPicker />
       <ReadingToggles />
       <ReciterSelect />
+      <div className="pt-5 border-t border-line">
+        <DataControls />
+      </div>
     </div>
   );
 }

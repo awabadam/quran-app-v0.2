@@ -12,6 +12,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import SettingsButton from "@/components/settings/SettingsButton";
 import {
   Select,
   SelectContent,
@@ -245,6 +246,7 @@ export default function AudioPlayer({ docked = false }: AudioPlayerProps) {
       >
         {playbackRate}x
       </button>
+      <SettingsButton side="top" className={ghostShape} />
     </>
   );
 

@@ -20,7 +20,7 @@ import {
   Play,
   Rows3,
   Search,
-  SlidersHorizontal,
+  Languages,
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -29,7 +29,7 @@ import { Input } from "@/components/ui/input";
 import VerseCount from "./VerseCount";
 import AudioPlayer from "./AudioPlayer";
 import { useReadingNav } from "./Navbar";
-import { ReaderSettingsPanel, ToggleRow } from "./settings/SettingsControls";
+import { ToggleRow } from "./settings/SettingsControls";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { BismillahMark } from "./Bismillah";
 import { SurahIntro, SurahFooterNav, type SurahMeta } from "./SurahHeader";
@@ -1058,14 +1058,15 @@ function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
         onClick={onOpenPanel}
         className="hidden md:inline-flex xl:hidden h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-english text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150"
       >
-        <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-        {tSettings("title")}
+        <Languages className="w-3.5 h-3.5" aria-hidden="true" />
+        {tSettings("translation")}
       </button>
       <span className="hidden xl:block" />
     </div>
   );
 }
 
+/** Translation of the verses in view. Desktop: right column. Smaller screens: a sheet. */
 function ReaderPanel({
   visibleKeys,
   translationMap,
@@ -1081,72 +1082,38 @@ function ReaderPanel({
   const { activeVerseKey, playSurah } = useAudio();
   const t = useTranslations("surah");
   const tSettings = useTranslations("settings");
-  const [tab, setTab] = useState<"translation" | "settings">(inSheet ? "settings" : "translation");
-
-  useEffect(() => {
-    if (inSheet) return; // opened from a "Settings" button: start on Settings
-    try {
-      const saved = localStorage.getItem("quran-reader-panel-tab");
-      if (saved === "translation" || saved === "settings") setTab(saved);
-    } catch {}
-  }, [inSheet]);
-  const choose = (v: string) => {
-    const next = v === "settings" ? "settings" : "translation";
-    setTab(next);
-    if (inSheet) return;
-    try {
-      localStorage.setItem("quran-reader-panel-tab", next);
-    } catch {}
-  };
 
   return (
     <div className="h-full min-h-0 flex flex-col">
-      <div className={cn("p-2 border-b border-line flex-shrink-0", inSheet && "pe-12")}>
-        <Tabs value={tab} onValueChange={choose}>
-          <TabsList className="w-full grid grid-cols-2">
-            <TabsTrigger value="translation" className="py-1">
-              {tSettings("translation")}
-            </TabsTrigger>
-            <TabsTrigger value="settings" className="py-1">
-              {tSettings("title")}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+      <div className={cn("h-12 px-4 border-b border-line flex-shrink-0 flex items-center justify-between gap-2", inSheet && "pe-12")}>
+        <span className="flex items-center gap-2 min-w-0 text-xs font-medium text-ink-2 font-english">
+          <Languages className="w-3.5 h-3.5 text-ink-3 flex-shrink-0" aria-hidden="true" />
+          <span className="truncate">{tSettings("translation")}</span>
+        </span>
+        <span className="text-[11px] text-ink-3 font-english truncate">{tSettings("saheehInternational")}</span>
       </div>
 
       <div className="flex-1 min-h-0">
-        {tab === "translation" ? (
-          showTranslation ? (
-            <TranslationList
-              verseKeys={visibleKeys}
-              translationMap={translationMap}
-              activeVerseKey={activeVerseKey}
-              emptyLabel={t("loadingPage")}
-              onPlay={(verseKey) => {
-                const vSurahId = Number(verseKey.split(":")[0]) || surahId;
-                if (vSurahId) playSurah(vSurahId, verseKey);
-              }}
-            />
-          ) : (
-            <div className="p-4 space-y-3">
-              <p className="text-[13px] text-ink-3 font-english text-pretty">{tSettings("translationOff")}</p>
-              <ToggleRow
-                title={tSettings("englishTranslation")}
-                hint={tSettings("saheehInternational")}
-                checked={showTranslation}
-                onChange={setShowTranslation}
-              />
-            </div>
-          )
+        {showTranslation ? (
+          <TranslationList
+            verseKeys={visibleKeys}
+            translationMap={translationMap}
+            activeVerseKey={activeVerseKey}
+            emptyLabel={t("loadingPage")}
+            onPlay={(verseKey) => {
+              const vSurahId = Number(verseKey.split(":")[0]) || surahId;
+              if (vSurahId) playSurah(vSurahId, verseKey);
+            }}
+          />
         ) : (
-          <div className="h-full overflow-y-auto scrollbar-thin p-4 space-y-6">
-            <ReaderSettingsPanel />
-            <Link
-              href="/settings"
-              className="inline-flex text-[13px] text-ink-3 hover:text-ink font-english underline underline-offset-4 decoration-line-strong"
-            >
-              {tSettings("allSettings")}
-            </Link>
+          <div className="p-4 space-y-3">
+            <p className="text-[13px] text-ink-3 font-english text-pretty">{tSettings("translationOff")}</p>
+            <ToggleRow
+              title={tSettings("englishTranslation")}
+              hint={tSettings("saheehInternational")}
+              checked={showTranslation}
+              onChange={setShowTranslation}
+            />
           </div>
         )}
       </div>
@@ -1265,8 +1232,8 @@ export default function SurahView({
       <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
         <SheetContent side="bottom" className="h-[75dvh] p-0 xl:hidden">
           <SheetHeader className="sr-only">
-            <SheetTitle>{tSettings("title")}</SheetTitle>
-            <SheetDescription>{tSettings("subtitle")}</SheetDescription>
+            <SheetTitle>{tSettings("translation")}</SheetTitle>
+            <SheetDescription>{tSettings("saheehInternational")}</SheetDescription>
           </SheetHeader>
           <ReaderPanel visibleKeys={visibleKeys} translationMap={translationMap} surahId={surahIdNum} inSheet />
         </SheetContent>

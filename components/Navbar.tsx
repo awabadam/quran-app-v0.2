@@ -9,14 +9,16 @@ import {
   Heart,
   Info,
   Search,
-  SlidersHorizontal,
   List,
+  Languages,
+  Settings2,
 } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
 import { surahs } from "@/lib/surahs";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import InstallPWA from "@/components/InstallPWA";
 import { Button } from "@/components/ui/button";
+import SettingsButton, { SettingsSheet } from "@/components/settings/SettingsButton";
 
 // Reader chrome that the navbar / mobile tab bar can open: the surah index
 // sheet (SideMenu) and, on small screens, the reader panel sheet
@@ -26,6 +28,8 @@ export const ReadingNavContext = createContext<{
   setSideMenuOpen: (v: boolean) => void;
   readerPanelOpen: boolean;
   setReaderPanelOpen: (v: boolean) => void;
+  settingsOpen: boolean;
+  setSettingsOpen: (v: boolean) => void;
 } | null>(null);
 
 export function useReadingNav() {
@@ -35,9 +39,10 @@ export function useReadingNav() {
 export function ReadingNavProvider({ children }: { children: React.ReactNode }) {
   const [sideMenuOpen, setSideMenuOpen] = useState(false);
   const [readerPanelOpen, setReaderPanelOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   return (
     <ReadingNavContext.Provider
-      value={{ sideMenuOpen, setSideMenuOpen, readerPanelOpen, setReaderPanelOpen }}
+      value={{ sideMenuOpen, setSideMenuOpen, readerPanelOpen, setReaderPanelOpen, settingsOpen, setSettingsOpen }}
     >
       {children}
     </ReadingNavContext.Provider>
@@ -63,7 +68,6 @@ export default function Navbar() {
     { href: "/bookmarks", label: t("bookmarks"), Icon: Bookmark },
     { href: "/athkar", label: t("athkar"), Icon: Heart },
     { href: "/about", label: t("about"), Icon: Info },
-    { href: "/settings", label: t("settings"), Icon: SlidersHorizontal },
   ];
 
   const isActive = (href: string) => {
@@ -129,6 +133,8 @@ export default function Navbar() {
             <div className="flex items-center justify-end gap-1.5 sm:gap-2">
               <InstallPWA />
               <LanguageSwitcher />
+              {/* Settings also sit on the audio player; this keeps them one tap away everywhere. */}
+              <SettingsButton side="bottom" className="hidden md:inline-flex" />
               <Button
                 size="sm"
                 variant="secondary"
@@ -147,8 +153,8 @@ export default function Navbar() {
       </header>
 
       {/* Mobile bottom tab bar (fixed 4rem tall + safe area). On surah pages it
-          drives the reader shell: Index opens the surah index sheet, Settings
-          opens the reader panel sheet (Translation + Settings). */}
+          drives the reader shell: Index opens the surah index sheet, Translation
+          opens the translation sheet. Settings open as a sheet everywhere. */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-bg/90 backdrop-blur-xl border-t border-line safe-area-bottom">
         <div className="flex items-stretch h-16 px-2">
           {isSurahPage && readingNav ? (
@@ -176,7 +182,18 @@ export default function Navbar() {
                 aria-expanded={readingNav.readerPanelOpen}
                 className={`${tabClass} text-ink-3 active:text-ink`}
               >
-                <SlidersHorizontal className="w-5 h-5" strokeWidth={1.75} />
+                <Languages className="w-5 h-5" strokeWidth={1.75} />
+                <span className="text-[11px] font-english">{t("translation")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => readingNav.setSettingsOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={readingNav.settingsOpen}
+                className={`${tabClass} text-ink-3 active:text-ink`}
+              >
+                <Settings2 className="w-5 h-5" strokeWidth={1.75} />
                 <span className="text-[11px] font-english">{t("settings")}</span>
               </button>
             </>
@@ -196,8 +213,21 @@ export default function Navbar() {
               );
             })
           )}
+          {!(isSurahPage && readingNav) && readingNav && (
+            <button
+              type="button"
+              onClick={() => readingNav.setSettingsOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={readingNav.settingsOpen}
+              className={`${tabClass} text-ink-3 active:text-ink`}
+            >
+              <Settings2 className="w-5 h-5" strokeWidth={1.75} />
+              <span className="text-[11px] font-english">{t("settings")}</span>
+            </button>
+          )}
         </div>
       </nav>
+      <SettingsSheet />
     </>
   );
 }

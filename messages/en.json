@@ -13,7 +13,8 @@
     "search": "Search",
     "settings": "Settings",
     "index": "Index",
-    "appName": "Quran App"
+    "appName": "Quran App",
+    "translation": "Translation"
   },
   "hero": {
     "verseOfTheDay": "Verse of the Day",
