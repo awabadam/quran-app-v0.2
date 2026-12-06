@@ -4,7 +4,7 @@ import { useSettings, type ReadingMode } from "@/context/SettingsContext";
 import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { useAudio } from "@/context/AudioContext";
 import { surahs } from "@/lib/surahs";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { fetchChapterTranslation, useActiveResource, type ChapterTranslation } from "@/lib/translationCatalog";
 import { BookOpen, FileText, List, Rows3, Languages, Maximize2, Minimize2, Palette } from "lucide-react";
 import AudioPlayer from "@/components/AudioPlayer";
@@ -19,6 +19,7 @@ import { LineView } from "./reader/LineView";
 import { SpreadView } from "./reader/BookView";
 import { FlowIndexRail } from "./reader/IndexRail";
 import { useWordHighlight } from "./reader/useWordHighlight";
+import { FocusSlotsContext } from "./reader/focusSlots";
 
 interface SurahViewProps {
   verses: any[];
@@ -274,6 +275,24 @@ export default function SurahView({
   surahPages,
 }: SurahViewProps) {
   const { fontSize, readingMode, focusMode, setFocusMode } = useSettings();
+  const locale = useLocale();
+
+  // Focus mode on wide screens: side columns for the key, page info and player.
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1280px)");
+    setWide(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setWide(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const sideColumns = focusMode && wide && readingMode !== "line";
+  const [leftSlot, setLeftSlot] = useState<HTMLElement | null>(null);
+  const [rightSlot, setRightSlot] = useState<HTMLElement | null>(null);
+  const focusSlots = useMemo(
+    () => (sideColumns ? { left: leftSlot, right: rightSlot } : { left: null, right: null }),
+    [sideColumns, leftSlot, rightSlot]
+  );
   useWordHighlight();
 
   // Esc leaves focus mode (unless a dialog/popover is handling it).
@@ -372,28 +391,50 @@ export default function SurahView({
 
   const panel = <ReaderPanel visibleKeys={visibleKeys} translation={translation} surahId={surahIdNum} />;
 
+  const localeDir = locale === "ar" ? "rtl" : "ltr";
+
   return (
+    <FocusSlotsContext.Provider value={focusSlots}>
     <div
+      // Side columns are placed physically (key left, controls right) in every locale.
+      dir={sideColumns ? "ltr" : undefined}
       className={cn(
         "fixed inset-x-0 z-20 bg-bg grid grid-cols-1 gap-2 lg:gap-3 p-2 lg:p-3",
         // Focus mode: nothing but the page, the exit button and a minimal player
-        // (the navbar and tab bar hide themselves too).
+        // (the navbar and tab bar hide themselves too). On wide screens the empty
+        // sides hold the tajweed key, the page counter and the player.
         focusMode
-          ? "inset-y-0 lg:px-[max(0.75rem,calc((100vw-64rem)/2))]"
+          ? sideColumns
+            ? "inset-y-0 grid-cols-[minmax(13rem,1fr)_minmax(0,64rem)_minmax(13rem,1fr)] gap-x-6"
+            : "inset-y-0 lg:px-[max(0.75rem,calc((100vw-64rem)/2))]"
           : "top-14 bottom-16 md:bottom-0 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_19rem]"
       )}
     >
+      {sideColumns && (
+        // Hugs the page (physical right edge of the left column) in every locale.
+        <div className="min-h-0 flex flex-col justify-center items-end overflow-y-auto scrollbar-thin py-6">
+          <div ref={setLeftSlot} dir={localeDir} />
+        </div>
+      )}
       {!focusMode && (
         <div className="hidden lg:block min-h-0">
           <FlowIndexRail activeSurahId={surahIdNum} />
         </div>
       )}
 
-      <section className="relative min-h-0 min-w-0 flex flex-col gap-2">
+      <section dir={sideColumns ? localeDir : undefined} className="relative min-h-0 min-w-0 flex flex-col gap-2">
         <ReaderToolbar onOpenPanel={() => setPanelOpen(true)} />
         <div className="flex-1 min-h-0 relative overflow-hidden">{readingArea}</div>
-        <AudioPlayer docked minimal={focusMode} />
+        {!sideColumns && <AudioPlayer docked minimal={focusMode} />}
       </section>
+
+      {sideColumns && (
+        // Hugs the page (physical left edge of the right column) in every locale.
+        <div className="min-h-0 flex flex-col justify-center items-start gap-5 overflow-y-auto scrollbar-thin py-6">
+          <div ref={setRightSlot} dir={localeDir} className="empty:hidden" />
+          <AudioPlayer docked minimal />
+        </div>
+      )}
 
       {!focusMode && (
         <aside className="hidden xl:flex min-h-0 flex-col rounded-2xl bg-surface border border-line overflow-hidden">
@@ -411,5 +452,6 @@ export default function SurahView({
         </SheetContent>
       </Sheet>
     </div>
+    </FocusSlotsContext.Provider>
   );
 }

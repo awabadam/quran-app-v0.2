@@ -5,7 +5,9 @@ import { useAudio } from "@/context/AudioContext";
 import { useSettings } from "@/context/SettingsContext";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { FocusSlot, useFocusSlots } from "./focusSlots";
 import { isControlTarget } from "./utils";
+import { cn } from "@/lib/utils";
 import { MushafPage, PageData, useMushafPages, type MarginFit } from "./mushaf";
 import { PageMarksInline } from "./MushafMargin";
 import { LegendButton, MushafLegend } from "./TajweedLegend";
@@ -41,6 +43,8 @@ export function SpreadView({
 }) {
   const t = useTranslations("surah");
   const { activeVerseKey, isPlaying } = useAudio();
+  // Focus mode on wide screens: the key and page info move to the side columns.
+  const sideSlots = !!useFocusSlots().right;
   const { showTajweed, autoScroll } = useSettings();
   const [startPage, endPage] = surahPages;
   const [selected, setSelected] = useState<WordSelection | null>(null);
@@ -181,6 +185,7 @@ export function SpreadView({
     ...(fits.right && fits.right.marks !== "label" ? rightPage?.marks ?? [] : []),
     ...(leftPageNum && fits.left && fits.left.marks !== "label" ? leftPage?.marks ?? [] : []),
   ];
+  const spreadMarks = [...(rightPage?.marks ?? []), ...(leftPageNum ? leftPage?.marks ?? [] : [])];
   const legendHidden = !(leftPageNum ? fits.left?.legend : fits.right?.legend);
 
   const canGoPrev = currentLeft > startPage;
@@ -273,7 +278,7 @@ export function SpreadView({
                   selectedWordId={selected?.word.id}
                   onWordClick={onWordClick}
                   // Single page (mobile): its one margin carries the legend too.
-                  legend={showTajweed && !leftPageNum ? <MushafLegend waqf={false} /> : undefined}
+                  legend={showTajweed && !leftPageNum && !sideSlots ? <MushafLegend waqf={false} /> : undefined}
                   onMarginFit={(f) => reportFit("right", f)}
                 />
 
@@ -291,7 +296,7 @@ export function SpreadView({
                       selectedVerseKey={selected?.word.verse_key}
                       selectedWordId={selected?.word.id}
                       onWordClick={onWordClick}
-                      legend={showTajweed ? <MushafLegend waqf={false} /> : undefined}
+                      legend={showTajweed && !sideSlots ? <MushafLegend waqf={false} /> : undefined}
                       onMarginFit={(f) => reportFit("left", f)}
                     />
                   ) : (
@@ -316,8 +321,28 @@ export function SpreadView({
           </button>
         </div>
 
+        {sideSlots && (
+          <>
+            <FocusSlot side="left">
+              <MushafLegend />
+            </FocusSlot>
+            <FocusSlot side="right">
+              <div className="flex flex-col items-start gap-3 font-english">
+                <span className="text-[13px] text-ink-2 tabular-nums" dir="ltr">
+                  {rightPageNum}
+                  {leftPageNum ? ` – ${leftPageNum}` : ""}
+                  <span className="text-ink-3"> / {endPage}</span>
+                </span>
+                {spreadMarks.length > 0 && (
+                  <PageMarksInline marks={spreadMarks} className="flex-col items-start gap-2 text-[12px] text-ink-2" />
+                )}
+              </div>
+            </FocusSlot>
+          </>
+        )}
+
         {/* Minimal Page Indicator + Focus Mode Toggle + Mobile Flip Buttons */}
-        <div className="flex-shrink-0 flex items-center justify-center gap-4 pt-2">
+        <div className={cn("flex-shrink-0 flex items-center justify-center gap-4 pt-2", sideSlots && "hidden")}>
           <button
             onClick={goNext}
             disabled={!canGoNext}
