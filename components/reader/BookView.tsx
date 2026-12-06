@@ -2,10 +2,14 @@
 import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAudio } from "@/context/AudioContext";
+import { useSettings } from "@/context/SettingsContext";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { isControlTarget } from "./utils";
-import { MushafPage, PageData, useMushafPages } from "./mushaf";
+import { MushafPage, PageData, useMushafPages, type MarginFit } from "./mushaf";
+import { PageMarksInline } from "./MushafMargin";
+import { LegendButton, MushafLegend } from "./TajweedLegend";
+import { WordPopover, type WordSelection } from "./WordPopover";
 
 // ─── Spread View (3-pane zero-scroll Book Studio) ────────────
 
@@ -17,6 +21,7 @@ export function SpreadView({
   surahName,
   arabicName,
   verseTextMap,
+  translationMap,
   onProgress,
   onVisibleChange,
 }: {
@@ -28,11 +33,26 @@ export function SpreadView({
   surahName?: string;
   arabicName?: string;
   verseTextMap?: Record<string, string>;
+  translationMap?: Record<string, string>;
   onProgress?: (surahId: number, verseNumber?: number) => void;
 }) {
   const t = useTranslations("surah");
   const { activeVerseKey } = useAudio();
+  const { showTajweed } = useSettings();
   const [startPage, endPage] = surahPages;
+  const [selected, setSelected] = useState<WordSelection | null>(null);
+  const [fits, setFits] = useState<Record<string, MarginFit>>({});
+  const reportFit = useCallback((side: string, next: MarginFit) => {
+    setFits((all) => {
+      const prev = all[side];
+      return prev && prev.marks === next.marks && prev.legend === next.legend ? all : { ...all, [side]: next };
+    });
+  }, []);
+  const onWordClick = useCallback(
+    (word: WordSelection["word"], el: HTMLElement) =>
+      setSelected((cur) => (cur?.word.id === word.id ? null : { word, rect: el.getBoundingClientRect() })),
+    []
+  );
 
   const [isDesktop, setIsDesktop] = useState(true);
   useEffect(() => {
@@ -106,14 +126,23 @@ export function SpreadView({
     }
   }, [surahId, onProgress, rightPage, rightPageNum]);
 
+  // Notes for pages whose margin can't hold the labels go under the spread; same for the legend.
+  const marksInline = [
+    ...(fits.right && fits.right.marks !== "label" ? rightPage?.marks ?? [] : []),
+    ...(leftPageNum && fits.left && fits.left.marks !== "label" ? leftPage?.marks ?? [] : []),
+  ];
+  const legendHidden = !(leftPageNum ? fits.left?.legend : fits.right?.legend);
+
   const canGoPrev = currentLeft > startPage;
   const canGoNext = leftPageNum ? leftPageNum < endPage : rightPageNum < endPage;
 
   const goNext = useCallback(() => {
+    setSelected(null);
     setCurrentLeft((p) => Math.min(p + step, endPage));
   }, [step, endPage]);
 
   const goPrev = useCallback(() => {
+    setSelected(null);
     setCurrentLeft((p) => Math.max(p - step, startPage));
   }, [step, startPage]);
 
@@ -190,6 +219,12 @@ export function SpreadView({
                   arabicName={arabicName}
                   verseTextMap={verseTextMap}
                   activeVerseKey={activeVerseKey}
+                  selectedVerseKey={selected?.word.verse_key}
+                  selectedWordId={selected?.word.id}
+                  onWordClick={onWordClick}
+                  // Single page (mobile): its one margin carries the legend too.
+                  legend={showTajweed && !leftPageNum ? <MushafLegend waqf={false} /> : undefined}
+                  onMarginFit={(f) => reportFit("right", f)}
                 />
 
                 {isDesktop &&
@@ -203,6 +238,11 @@ export function SpreadView({
                       arabicName={arabicName}
                       verseTextMap={verseTextMap}
                       activeVerseKey={activeVerseKey}
+                      selectedVerseKey={selected?.word.verse_key}
+                      selectedWordId={selected?.word.id}
+                      onWordClick={onWordClick}
+                      legend={showTajweed ? <MushafLegend waqf={false} /> : undefined}
+                      onMarginFit={(f) => reportFit("left", f)}
                     />
                   ) : (
                     <div className="h-full min-h-0 rounded-l-2xl border border-line border-dashed hidden lg:block" />
@@ -238,6 +278,11 @@ export function SpreadView({
             {t("next")}
           </button>
 
+          {/* The spread's notes, where the page margins are too narrow for their labels. */}
+          {marksInline.length > 0 && (
+            <PageMarksInline marks={marksInline} className="hidden sm:inline-flex text-[11px] font-english" />
+          )}
+
           <div className="inline-flex items-center gap-2 h-8 px-3 rounded-full bg-surface border border-line">
             <span className="text-[11px] text-ink-2 font-english tabular-nums">
               {rightPageNum}
@@ -257,8 +302,19 @@ export function SpreadView({
             {t("previous")}
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
+
+          {showTajweed && legendHidden && <LegendButton />}
         </div>
       </div>
+
+      <WordPopover
+        translationMap={translationMap}
+        selection={selected}
+        onClose={() => setSelected(null)}
+        surahName={surahName}
+        arabicName={arabicName}
+        verseTextMap={verseTextMap}
+      />
 
     </div>
   );

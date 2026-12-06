@@ -18,8 +18,7 @@
   },
   "hero": {
     "verseOfTheDay": "Verse of the Day",
-    "quickRead": "Often read",
-    "verseOfTheDayCanvas": "V E R S E   O F   T H E   D A Y"
+    "quickRead": "Often read"
   },
   "settings": {
     "title": "Settings",
@@ -47,7 +46,7 @@
     "accentHint": "Drag on the wheel to pick any colour. Brightness adjusts to the theme so text stays readable.",
     "autoScrollHint": "Follow the verse being recited",
     "backupHint": "Bookmarks, progress, streaks and preferences as a JSON file.",
-    "reset": "Reset to defaults",
+    "reset": "Reset",
     "resetDone": "Settings reset to defaults",
     "backupDone": "Backup downloaded",
     "backupFailed": "Couldn't export the backup",
@@ -57,7 +56,26 @@
     "accentHintShort": "Drag to pick any colour.",
     "translationOff": "Translation is turned off.",
     "focus": "Focus",
-    "exitFocus": "Exit focus"
+    "exitFocus": "Exit focus",
+    "tafsir": "Tafsir",
+    "showTranslation": "Show translation",
+    "defaultForLanguage": "Default for this language",
+    "searchTranslations": "Search by name or language",
+    "searchTafsirs": "Search tafsirs",
+    "noMatches": "No matches",
+    "catalogueError": "Couldn't load the list. Check your connection.",
+    "loadingList": "Loading list…",
+    "loadingTranslation": "Loading translation…",
+    "translationFallback": "Couldn't load that translation, showing the default",
+    "change": "Change",
+    "done": "Done",
+    "tajweed": "Tajweed colours",
+    "tajweedHint": "Colour-coded recitation rules in Pages and Book",
+    "appearance": "Appearance",
+    "reading": "Reading",
+    "smaller": "Smaller",
+    "larger": "Larger",
+    "moreColours": "Pick any colour"
   },
   "search": {
     "placeholder": "Search surahs, verses, or translations...",
@@ -466,5 +484,35 @@
     "copiedText": "Verse copied. Paste it anywhere.",
     "downloadedImage": "Image saved to your downloads",
     "failed": "Couldn't share. Please try again."
+  },
+  "mushaf": {
+    "juz": "Juz {n}",
+    "hizb": "Hizb {n}",
+    "quarter": "¼ Hizb {n}",
+    "half": "½ Hizb {n}",
+    "threeQuarters": "¾ Hizb {n}",
+    "sajdah": "Sajdah",
+    "tajweedColors": "Tajweed colours",
+    "pauseSigns": "Pause signs",
+    "legend": "Colour key",
+    "playWord": "Play word",
+    "rules": {
+      "edgham": "Silent letter",
+      "mad2": "Normal madd (2)",
+      "mad246": "Separated madd (2/4/6)",
+      "mad45": "Connected madd (4/5)",
+      "mad6": "Necessary madd (6)",
+      "ekhfa": "Ghunna / ikhfa",
+      "qalqala": "Qalqala (echo)",
+      "tafkhim": "Tafkhim (heavy)"
+    },
+    "waqf": {
+      "lazim": "Must stop",
+      "la": "Don’t stop",
+      "jaiz": "Stop or continue",
+      "wasl": "Better to continue",
+      "waqf": "Better to stop",
+      "muanaqa": "Stop at one of the pair"
+    }
   }
 }

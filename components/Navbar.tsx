@@ -50,7 +50,7 @@ export function ReadingNavProvider({ children }: { children: React.ReactNode }) 
 }
 
 export default function Navbar() {
-  const { setIsSearchOpen } = useSettings();
+  const { setIsSearchOpen, focusMode } = useSettings();
   const pathname = usePathname();
   const readingNav = useReadingNav();
   const t = useTranslations("nav");
@@ -69,6 +69,9 @@ export default function Navbar() {
     { href: "/athkar", label: t("athkar"), Icon: Heart },
     { href: "/about", label: t("about"), Icon: Info },
   ];
+
+  // Reader focus mode: the reader owns the whole screen.
+  if (isSurahPage && focusMode) return <SettingsSheet />;
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";

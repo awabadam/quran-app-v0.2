@@ -69,10 +69,10 @@ export default function SettingsButton({
         // From the header, clear its bottom border rather than sitting on it.
         sideOffset={side === "bottom" ? 14 : 10}
         collisionPadding={12}
-        className="w-[22rem] p-0 overflow-hidden"
+        className="w-[min(40rem,calc(100vw-2rem))] p-0 overflow-hidden"
         aria-label={t("title")}
       >
-        <div className="max-h-[min(40rem,calc(100dvh-9rem))] overflow-y-auto scrollbar-thin p-4">
+        <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto scrollbar-thin p-4">
           <SettingsContent />
         </div>
       </PopoverContent>
@@ -87,7 +87,7 @@ export function SettingsSheet() {
   if (!readingNav) return null;
   return (
     <Sheet open={readingNav.settingsOpen} onOpenChange={readingNav.setSettingsOpen}>
-      <SheetContent side="bottom" className="h-[85dvh] p-0 md:hidden flex flex-col">
+      <SheetContent side="bottom" className="max-h-[85dvh] p-0 md:hidden flex flex-col">
         <SheetHeader className="px-4 pt-4 pb-3 border-b border-line text-start">
           <SheetTitle className="text-sm font-medium text-ink font-english">{t("title")}</SheetTitle>
           <SheetDescription className="sr-only">{t("subtitle")}</SheetDescription>

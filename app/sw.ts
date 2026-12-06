@@ -47,8 +47,9 @@ const quranApiPages: RuntimeCaching = {
   }),
 };
 
-// The printed mushaf's per-page fonts (KFGQPC V2, served by quran.com). They never
-// change, so cache-first; a reader keeps only the pages they actually open.
+// The printed mushaf's per-page fonts (KFGQPC V2, and the V4 tajweed set under
+// /fonts/quran/hafs/v4/, served by quran.com). They never change, so cache-first; a
+// reader keeps only the pages they actually open, in up to both sets.
 const mushafFonts: RuntimeCaching = {
   matcher: ({ url }) =>
     url.origin === "https://quran.com" && url.pathname.startsWith("/fonts/quran/"),
@@ -56,7 +57,7 @@ const mushafFonts: RuntimeCaching = {
     cacheName: "mushaf-fonts",
     plugins: [
       new ExpirationPlugin({
-        maxEntries: 620,
+        maxEntries: 1240,
         maxAgeSeconds: 365 * 24 * 60 * 60,
         maxAgeFrom: "last-used",
       }),

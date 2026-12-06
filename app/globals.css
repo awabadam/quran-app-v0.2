@@ -237,5 +237,16 @@ html[data-theme="light"] {
   100% { background-color: transparent; }
 }
 
+/* Word being recited (set by components/reader/useWordHighlight.ts on mushaf word spans).
+   Unlayered so it outranks the verse-level bg-accent-soft utility on the same span. */
+[data-reciting-word] {
+  color: var(--accent);
+  background-color: color-mix(in oklch, var(--accent) 22%, transparent);
+  border-radius: 0.25rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-verse-key][data-word-pos] { transition: none; }
+}
+
 ::-webkit-scrollbar { width: 0; display: none; }
 

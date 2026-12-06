@@ -1,10 +1,14 @@
 "use client";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { surahs, VERSE_COUNTS } from "@/lib/surahs";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import VerseCount from "@/components/VerseCount";
 import { BismillahMark } from "@/components/Bismillah";
+import { useSettings, type ReadingTheme } from "@/context/SettingsContext";
 import { cn } from "@/lib/utils";
+import { MarginMark, type PageMark } from "./MushafMargin";
+
+export type { PageMark } from "./MushafMargin";
 
 // ─── Mushaf Page (15-line faithful layout) ────────────────────
 
@@ -17,8 +21,14 @@ export interface WordData {
   text: string;
   verse_key: string;
   verse_number?: number;
-  translation?: { text: string };
-  /** KFGQPC V2 glyph for this word, drawn with the page's own font. */
+  /** Plain Uthmani text of the word (search, copy, sajdah/rub detection). */
+  text_uthmani?: string;
+  /** Word-by-word gloss in the reader's language (English for Arabic). */
+  translation?: { text: string | null };
+  transliteration?: { text: string | null };
+  /** Relative to https://audio.qurancdn.com/, e.g. "wbw/002_001_001.mp3". */
+  audio_url?: string | null;
+  /** KFGQPC V2 glyph for this word, drawn with the page's own font (V4 tajweed uses the same codes). */
   code_v2?: string;
 }
 
@@ -27,7 +37,11 @@ export interface PageData {
   lines: Map<number, WordData[]>;
   loading: boolean;
   failed?: boolean;
-  /** The page's printed-mushaf font loaded; otherwise words fall back to Scheherazade. */
+  /** Language of the word glosses. */
+  lang?: string;
+  /** Juz / hizb / quarter starts and sajdah verses, by printed line. */
+  marks?: PageMark[];
+  /** Kept for callers: some printed-mushaf font for this page was ready at load time. */
   exactFont?: boolean;
 }
 
@@ -46,45 +60,208 @@ export function subscribeMushaf(l: () => void) {
   };
 }
 
+// ─── Fonts ─────────────────────────────────────────────────────
+// V2: one font per printed page, every word a single pre-shaped glyph, so lines come
+// out exactly as wide as in the printed mushaf.
+// V4 tajweed: the same glyph codes, coloured. COLRv1 with three embedded palettes
+// (0 light, 1 dark, 2 sepia, matching quran.com), picked per theme with
+// @font-palette-values. Browsers without COLRv1 (and Firefox in dark mode, as quran.com
+// does) get the OT-SVG build baked for the theme.
+
+const FONT_BASE = "https://quran.com/fonts/quran/hafs";
+type FontStatus = "loading" | "ready" | "failed";
+const fontStatus = new Map<string, FontStatus>();
+const fontLoads = new Map<string, Promise<boolean>>();
+
 export const mushafFontFamily = (page: number) => `qcf-v2-p${page}`;
 
-/**
- * Each printed page has its own KFGQPC V2 font in which every word is one pre-shaped
- * glyph, so lines come out exactly as wide as in the printed mushaf.
- */
-export function loadMushafFont(pageNum: number): Promise<boolean> {
-  if (typeof document === "undefined" || !("fonts" in document)) return Promise.resolve(false);
-  const family = mushafFontFamily(pageNum);
-  for (const face of Array.from(document.fonts)) {
-    if (face.family === family && face.status === "loaded") return Promise.resolve(true);
+function tajweedTech(theme: ReadingTheme): string {
+  if (typeof window === "undefined") return "colrv1";
+  const colr = typeof CSS !== "undefined" && CSS.supports?.("font-tech(color-COLRv1)");
+  const firefox = /firefox/i.test(navigator.userAgent);
+  return !colr || (firefox && theme === "dark") ? `ot-svg/${theme}` : "colrv1";
+}
+
+export function tajweedFontFamily(page: number, theme: ReadingTheme) {
+  const tech = tajweedTech(theme);
+  return tech === "colrv1" ? `qcf-v4-p${page}` : `qcf-v4-${theme}-p${page}`;
+}
+
+// The palettes' base ink is a fixed colour, not currentColor, so it is set to the theme's
+// --ink (and the ayah-marker ornament to its quieter inks) to sit with the rest of the UI.
+const PALETTES: Record<ReadingTheme, { base: number; ink: string; ink3: string; ink4: string }> = {
+  light: { base: 0, ink: "#141619", ink3: "#606369", ink4: "#898c92" },
+  dark: { base: 1, ink: "#edeef0", ink3: "#909296", ink4: "#616367" },
+  sepia: { base: 2, ink: "#2b1f15", ink3: "#6d5d4e", ink4: "#928373" },
+};
+
+function addTajweedPalettes(family: string) {
+  let style = document.getElementById("qcf-tajweed-palettes") as HTMLStyleElement | null;
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "qcf-tajweed-palettes";
+    style.textContent = (Object.keys(PALETTES) as ReadingTheme[])
+      .map((theme) => `html[data-theme="${theme}"] .qcf-tajweed{font-palette:--tj-${theme}}`)
+      .join("\n");
+    document.head.appendChild(style);
   }
-  const face = new FontFace(family, `url(https://quran.com/fonts/quran/hafs/v2/woff2/p${pageNum}.woff2)`, {
-    display: "block",
-  });
-  return face
+  const css = (Object.entries(PALETTES) as [ReadingTheme, (typeof PALETTES)["light"]][])
+    .map(
+      ([theme, p]) =>
+        `@font-palette-values --tj-${theme}{font-family:"${family}";base-palette:${p.base};` +
+        `override-colors:0 ${p.ink},13 ${p.ink},14 ${p.ink},10 ${p.ink3},11 ${p.ink4},12 transparent}`
+    )
+    .join("\n");
+  style.appendChild(document.createTextNode(`\n${css}`));
+}
+
+function loadFontFace(family: string, url: string, onLoaded?: () => void): Promise<boolean> {
+  if (typeof document === "undefined" || !("fonts" in document)) return Promise.resolve(false);
+  const pending = fontLoads.get(family);
+  if (pending) return pending;
+  fontStatus.set(family, "loading");
+  const load = new FontFace(family, `url(${url})`, { display: "block" })
     .load()
     .then((loaded) => {
       document.fonts.add(loaded);
+      onLoaded?.();
+      fontStatus.set(family, "ready");
       return true;
     })
-    .catch(() => false);
+    .catch(() => {
+      fontStatus.set(family, "failed");
+      fontLoads.delete(family);
+      return false;
+    });
+  fontLoads.set(family, load);
+  return load;
 }
 
-export async function loadMushafPage(pageNum: number) {
+/** The page's KFGQPC V2 font. */
+export function loadMushafFont(pageNum: number): Promise<boolean> {
+  // TTF, not woff2/woff: quran.com's compressed V2 builds have broken ayah-marker
+  // outlines (stray teardrop fills). The TTF is served brotli-compressed (~110 KB).
+  return loadFontFace(mushafFontFamily(pageNum), `${FONT_BASE}/v2/ttf/p${pageNum}.ttf`);
+}
+
+/** The page's KFGQPC V4 tajweed font for this theme's rendering tech. */
+export function loadTajweedFont(pageNum: number, theme: ReadingTheme): Promise<boolean> {
+  const family = tajweedFontFamily(pageNum, theme);
+  const tech = tajweedTech(theme);
+  return loadFontFace(family, `${FONT_BASE}/v4/${tech}/woff2/p${pageNum}.woff2`, () => {
+    if (tech === "colrv1") addTajweedPalettes(family);
+  });
+}
+
+const isReady = (family: string) => fontStatus.get(family) === "ready";
+
+/** Which face a page draws with right now; starts loading the one it should use. */
+function useMushafFace(pageNum: number) {
+  const { showTajweed, theme } = useSettings();
+  useSyncExternalStore(subscribeMushaf, () => mushafVersion, () => 0);
+  const v4 = tajweedFontFamily(pageNum, theme);
+  const v2 = mushafFontFamily(pageNum);
+  const v4Failed = fontStatus.get(v4) === "failed";
+
+  useEffect(() => {
+    if (showTajweed && !isReady(v4) && fontStatus.get(v4) !== "failed") {
+      loadTajweedFont(pageNum, theme).then(notifyMushaf);
+    }
+    // V2 stays the fallback while V4 loads, and if it fails.
+    if ((!showTajweed || v4Failed) && !isReady(v2)) loadMushafFont(pageNum).then(notifyMushaf);
+  }, [showTajweed, theme, pageNum, v4, v2, v4Failed]);
+
+  if (showTajweed && isReady(v4)) return { family: v4, tajweed: true };
+  if (isReady(v2)) return { family: v2, tajweed: false };
+  return null;
+}
+
+// ─── Page data ─────────────────────────────────────────────────
+
+/** Word glosses exist in English and Turkish; Arabic readers get the English gloss. */
+export const wordLanguage = (locale: string) => (locale === "tr" ? "tr" : "en");
+
+const RUB = "۞";
+const SAJDAH = "۩";
+
+interface ApiWord extends WordData {
+  text_uthmani?: string;
+}
+interface ApiVerse {
+  verse_key: string;
+  juz_number: number;
+  hizb_number: number;
+  rub_el_hizb_number: number;
+  sajdah_number: number | null;
+  words: ApiWord[];
+}
+
+/** Marks come from the printed text itself: ۞ opens each quarter, ۩ closes a sajdah verse. */
+function pageMarks(verses: ApiVerse[], pageNum: number): PageMark[] {
+  const marks: PageMark[] = [];
+  for (const verse of verses) {
+    const first = verse.words.find((w) => w.char_type_name === "word");
+    const opensQuarter = first?.text_uthmani?.startsWith(RUB) || verse.verse_key === "1:1";
+    if (first && opensQuarter && first.page_number === pageNum) {
+      const quarter = (verse.rub_el_hizb_number - 1) % 4;
+      const kind = quarter === 0 ? ((verse.hizb_number - 1) % 2 === 0 ? "juz" : "hizb") : "rub";
+      marks.push({
+        line: first.line_number,
+        kind,
+        juz: verse.juz_number,
+        hizb: verse.hizb_number,
+        quarter,
+        verseKey: verse.verse_key,
+      });
+    }
+    if (verse.sajdah_number) {
+      const at =
+        verse.words.find((w) => w.text_uthmani?.includes(SAJDAH)) ??
+        verse.words.find((w) => w.char_type_name === "end");
+      if (at && at.page_number === pageNum) {
+        marks.push({
+          line: at.line_number,
+          kind: "sajdah",
+          juz: verse.juz_number,
+          hizb: verse.hizb_number,
+          quarter: 0,
+          verseKey: verse.verse_key,
+        });
+      }
+    }
+  }
+  return marks;
+}
+
+export async function loadMushafPage(
+  pageNum: number,
+  opts: { lang?: string; tajweed?: boolean; theme?: ReadingTheme } = {}
+) {
+  const lang = opts.lang ?? "en";
   const cached = mushafPages.get(pageNum);
-  if (cached && !cached.failed) return;
-  mushafPages.set(pageNum, { pageNumber: pageNum, lines: new Map(), loading: true });
-  notifyMushaf();
+  if (cached && !cached.failed && (cached.loading || cached.lang === lang)) return;
+  // A page cached in another language keeps showing while the new glosses load.
+  const refresh = !!cached && !cached.failed && !cached.loading;
+  if (!refresh) {
+    mushafPages.set(pageNum, { pageNumber: pageNum, lines: new Map(), loading: true, lang });
+    notifyMushaf();
+  }
   try {
-    const fontReady = loadMushafFont(pageNum);
+    const fontReady =
+      opts.tajweed && opts.theme
+        ? loadTajweedFont(pageNum, opts.theme).then((ok) => ok || loadMushafFont(pageNum))
+        : loadMushafFont(pageNum);
     const res = await fetch(
-      `https://api.quran.com/api/v4/verses/by_page/${pageNum}?words=true&per_page=50&word_fields=text_uthmani,code_v2`
+      `https://api.quran.com/api/v4/verses/by_page/${pageNum}?words=true&per_page=50` +
+        `&word_fields=text_uthmani,code_v2&fields=juz_number,hizb_number,rub_el_hizb_number,sajdah_number` +
+        `&language=${lang}`
     );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const exactFont = await fontReady;
+    const verses: ApiVerse[] = data.verses || [];
     const lines = new Map<number, WordData[]>();
-    for (const verse of data.verses || []) {
+    for (const verse of verses) {
       for (const word of verse.words || []) {
         if (word.page_number !== pageNum) continue;
         if (!lines.has(word.line_number)) lines.set(word.line_number, []);
@@ -95,25 +272,84 @@ export async function loadMushafPage(pageNum: number) {
           page_number: word.page_number,
           char_type_name: word.char_type_name,
           text: word.text,
+          text_uthmani: word.text_uthmani,
           verse_key: verse.verse_key,
           translation: word.translation,
+          transliteration: word.transliteration,
+          audio_url: word.audio_url,
           code_v2: word.code_v2,
         });
       }
     }
-    mushafPages.set(pageNum, { pageNumber: pageNum, lines, loading: false, exactFont });
+    mushafPages.set(pageNum, {
+      pageNumber: pageNum,
+      lines,
+      loading: false,
+      lang,
+      marks: pageMarks(verses, pageNum),
+      exactFont,
+    });
   } catch (err) {
     console.error(`Failed to fetch page ${pageNum}:`, err);
-    mushafPages.set(pageNum, { pageNumber: pageNum, lines: new Map(), loading: false, failed: true });
+    if (!refresh) {
+      mushafPages.set(pageNum, { pageNumber: pageNum, lines: new Map(), loading: false, failed: true });
+    }
   }
   notifyMushaf();
 }
 
 export function useMushafPages() {
   const version = useSyncExternalStore(subscribeMushaf, () => mushafVersion, () => 0);
+  const lang = wordLanguage(useLocale());
+  const { showTajweed, theme } = useSettings();
   const getPage = useCallback((n: number): PageData | null => mushafPages.get(n) ?? null, []);
-  return { version, getPage, loadPage: loadMushafPage };
+  const loadPage = useCallback(
+    // Tajweed/theme only choose which font a first load waits for; cached pages never refetch.
+    (n: number) => loadMushafPage(n, { lang, tajweed: showTajweed, theme }),
+    [lang, showTajweed, theme]
+  );
+  return { version, getPage, loadPage };
 }
+
+// ─── Side space ────────────────────────────────────────────────
+
+/**
+ * Free horizontal space between the lines block and the nearest `[data-margin-bounds]`
+ * ancestor (the Pages section, the Book page), so margin notes show only where they fit.
+ */
+function useSideSpace(ref: React.RefObject<HTMLDivElement | null>) {
+  const [space, setSpace] = useState({ left: 0, right: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const bounds = el?.closest<HTMLElement>("[data-margin-bounds]");
+    if (!el || !bounds) return;
+    const measure = () => {
+      const a = el.getBoundingClientRect();
+      const b = bounds.getBoundingClientRect();
+      const left = Math.max(0, Math.round(a.left - b.left));
+      const right = Math.max(0, Math.round(b.right - a.right));
+      setSpace((s) => (s.left === left && s.right === right ? s : { left, right }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(bounds);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return space;
+}
+
+/** Space a margin needs: a full label, or just the ornament. */
+const LABEL_SPACE = 84;
+const GLYPH_SPACE = 28;
+const LEGEND_SPACE = 156;
+
+export interface MarginFit {
+  marks: "label" | "glyph" | null;
+  legend: boolean;
+}
+
+// ─── Lines ─────────────────────────────────────────────────────
 
 /**
  * The printed mushaf's own line breaks. The block is as wide as its longest line and
@@ -121,37 +357,80 @@ export function useMushafPages() {
  * words across the page; only a short closing line is centred.
  *   fit:  Book — fills the page height, font sized by the caller.
  *   flow: Pages — natural height, surah headings where a surah starts mid-page.
+ * Margin notes (juz/hizb/sajdah) hang off `marksSide`, the legend off `legendSide`,
+ * each only where the space beside the block allows.
  */
 export function MushafLines({
   page,
   variant,
   activeVerseKey,
   selectedVerseKey,
+  selectedWordId,
   surahId,
   surahName,
   arabicName,
   verseTextMap,
   onWordClick,
+  marksSide,
+  legend,
+  legendSide,
+  onMarginFit,
   style,
 }: {
   page: PageData;
   variant: "fit" | "flow";
   activeVerseKey?: string | null;
   selectedVerseKey?: string | null;
+  selectedWordId?: number | null;
   surahId?: number;
   surahName?: string;
   arabicName?: string;
   verseTextMap?: Record<string, string>;
-  onWordClick?: (verseKey: string, el: HTMLElement) => void;
+  onWordClick?: (word: WordData, el: HTMLElement) => void;
+  marksSide?: "left" | "right";
+  legend?: React.ReactNode;
+  legendSide?: "left" | "right";
+  /** Reports what the margins could hold, so the caller can show the rest elsewhere. */
+  onMarginFit?: (fit: MarginFit) => void;
   style?: React.CSSProperties;
 }) {
   const { lines, pageNumber } = page;
-  const exact = !!page.exactFont;
+  const face = useMushafFace(pageNumber);
+  const exact = !!face;
+  const blockRef = useRef<HTMLDivElement>(null);
+  const space = useSideSpace(blockRef);
   const populatedLines = Array.from({ length: 15 }, (_, i) => i + 1)
     .map((lineNum) => ({ lineNum, words: lines.get(lineNum) || [] }))
     .filter((l) => l.words.length > 0);
   const isSparsePage = populatedLines.length <= 8;
   const flow = variant === "flow";
+
+  const marksRoom = marksSide ? space[marksSide] : 0;
+  const markMode = marksRoom >= LABEL_SPACE ? "label" : marksRoom >= GLYPH_SPACE ? "glyph" : null;
+  const marksByLine = new Map<number, PageMark[]>();
+  for (const m of page.marks ?? []) {
+    if (!marksByLine.has(m.line)) marksByLine.set(m.line, []);
+    marksByLine.get(m.line)!.push(m);
+  }
+  // The legend heads its margin in Pages (a page runs past the fold) and sits at the foot
+  // of a Book page; it moves to the other end if margin notes already use that one.
+  const lastLine = populatedLines[populatedLines.length - 1]?.lineNum ?? 15;
+  const firstLine = populatedLines[0]?.lineNum ?? 1;
+  const sharesSide = !!markMode && legendSide === marksSide;
+  const notesNear = (from: number, to: number) =>
+    sharesSide && (page.marks ?? []).some((m) => m.line >= from && m.line <= to);
+  const legendRoom = legendSide ? space[legendSide] : 0;
+  const ends = [
+    { at: "top" as const, free: !notesNear(firstLine, firstLine + 6) },
+    { at: "bottom" as const, free: !notesNear(lastLine - 6, lastLine) },
+  ];
+  if (!flow) ends.reverse();
+  const legendAt = !legend || legendRoom < LEGEND_SPACE ? null : (ends.find((e) => e.free)?.at ?? null);
+
+  const legendShown = !!legendAt;
+  useEffect(() => {
+    onMarginFit?.({ marks: markMode, legend: legendShown });
+  }, [onMarginFit, markMode, legendShown]);
 
   // A line is short only where a surah ends on it (the printed mushaf sets every other
   // line full width): centre those, justify the rest.
@@ -167,17 +446,21 @@ export function MushafLines({
 
   return (
     <div
+      ref={blockRef}
       lang="ar"
       dir="rtl"
       className={cn(
-        "flex flex-col text-ink overflow-visible",
+        "relative flex flex-col text-ink overflow-visible w-fit max-w-full self-center",
         !exact && "font-Scheherazade_New",
+        face?.tajweed && "qcf-tajweed",
         flow ? "py-2" : "flex-1 min-h-0 py-1",
         isSparsePage
           ? cn("justify-center", flow ? "gap-[0.6em]" : "gap-3 sm:gap-4")
-          : cn("w-fit max-w-full self-center", flow ? "gap-[0.55em]" : "justify-center gap-[0.35em]")
+          : flow
+            ? "gap-[0.55em]"
+            : "justify-center gap-[0.35em]"
       )}
-      style={exact ? { ...style, fontFamily: `"${mushafFontFamily(pageNumber)}", "Scheherazade New", serif` } : style}
+      style={exact ? { ...style, fontFamily: `"${face!.family}", "Scheherazade New", serif` } : style}
     >
       {populatedLines.map(({ lineNum, words }, li) => {
         const first = words.find((w) => w.char_type_name === "word");
@@ -186,12 +469,13 @@ export function MushafLines({
         const startSurah = startsSurah ? surahs.find((x) => x.id === startSurahId) : undefined;
         const lineSurahId = first ? Number(first.verse_key.split(":")[0]) : surahId;
         const otherSurah = flow && surahId && lineSurahId !== surahId;
+        const lineMarks = markMode ? marksByLine.get(lineNum) : undefined;
         return (
           <div key={lineNum} className="contents">
             {startsSurah && (li > 0 || startSurahId !== surahId) && (
               <div className={cn("flex flex-col items-center gap-2 self-stretch", li > 0 && "mt-[0.9em]")}>
                 {startSurahId !== surahId && startSurah && (
-                  <span className="text-[0.9em] text-ink-2">{`سورة ${startSurah.arabic}`}</span>
+                  <span className="text-[0.9em] text-ink-2 font-Scheherazade_New">{`سورة ${startSurah.arabic}`}</span>
                 )}
                 {startSurahId !== 1 && startSurahId !== 9 && (
                   <BismillahMark className="h-[1.3em] w-auto text-ink-2" />
@@ -199,16 +483,21 @@ export function MushafLines({
               </div>
             )}
             <div
+              data-line={lineNum}
               className={cn(
-                "w-full flex items-center whitespace-nowrap overflow-visible",
+                "relative w-full flex items-center whitespace-nowrap overflow-visible",
                 // V2 glyphs carry their own spacing; the gap is only a floor between words.
                 exact ? "gap-x-[0.12em]" : "gap-x-[0.28em]",
                 flow ? "leading-[2]" : "leading-[1.65]",
-                otherSurah && "text-ink-3",
+                // The tajweed palette ignores `color`, so other surahs dim by opacity.
+                otherSurah && (face?.tajweed ? "opacity-55" : "text-ink-3"),
                 isSparsePage || closesSurah(li) ? "justify-center" : "justify-between",
                 isSparsePage && "flex-wrap"
               )}
             >
+              {lineMarks && marksSide && (
+                <MarginMark marks={lineMarks} side={marksSide} compact={markMode === "glyph"} />
+              )}
               {words.map((word, wi) => {
                 const isReciting = activeVerseKey === word.verse_key;
                 const isSelected = selectedVerseKey === word.verse_key;
@@ -240,20 +529,27 @@ export function MushafLines({
                     ? `verse-${wordVerseStr}`
                     : undefined;
                 if (anchorId) seenVerse.add(word.verse_key);
+                const isWord = selectedWordId === word.id;
                 return (
                   <span
                     key={`${word.id}-${wi}`}
                     id={anchorId}
                     data-verse-key={word.verse_key}
                     data-word-pos={word.position}
-                    onClick={onWordClick ? (e) => onWordClick(word.verse_key, e.currentTarget) : undefined}
+                    onClick={onWordClick ? (e) => onWordClick(word, e.currentTarget) : undefined}
                     className={cn(
                       "inline-block overflow-visible rounded-sm transition-colors duration-200",
                       onWordClick && "cursor-pointer",
-                      isReciting ? "bg-accent-soft" : isSelected ? "bg-ink/10" : ""
+                      isWord
+                        ? "bg-ink/15"
+                        : isReciting
+                          ? "bg-accent-soft"
+                          : isSelected
+                            ? "bg-ink/[0.07]"
+                            : ""
                     )}
                   >
-                    {exact && word.code_v2 ? word.code_v2 : word.text}
+                    {exact && word.code_v2 ? word.code_v2 : word.text_uthmani || word.text}
                   </span>
                 );
               })}
@@ -261,6 +557,17 @@ export function MushafLines({
           </div>
         );
       })}
+      {legendAt && legendSide && (
+        <div
+          className={cn(
+            "absolute w-32",
+            legendAt === "bottom" ? "bottom-2" : "top-2",
+            legendSide === "left" ? "right-[calc(100%+1.5rem)]" : "left-[calc(100%+1.5rem)]"
+          )}
+        >
+          {legend}
+        </div>
+      )}
     </div>
   );
 }
@@ -275,6 +582,11 @@ export function MushafPage({
   arabicName,
   verseTextMap,
   activeVerseKey,
+  selectedVerseKey,
+  selectedWordId,
+  onWordClick,
+  legend,
+  onMarginFit,
 }: {
   pageData: PageData | null;
   position: "right" | "left";
@@ -285,6 +597,12 @@ export function MushafPage({
   arabicName?: string;
   verseTextMap?: Record<string, string>;
   activeVerseKey?: string | null;
+  selectedVerseKey?: string | null;
+  selectedWordId?: number | null;
+  onWordClick?: (word: WordData, el: HTMLElement) => void;
+  /** Shown in this page's outer margin when it fits. */
+  legend?: React.ReactNode;
+  onMarginFit?: (fit: MarginFit) => void;
 }) {
   const t = useTranslations("surah");
   const roundedClass =
@@ -316,6 +634,7 @@ export function MushafPage({
 
   return (
     <div
+      data-margin-bounds
       className={`@container h-full min-h-0 bg-surface border border-line ${spineClass} flex flex-col py-3.5 px-5 sm:py-4 sm:px-7 lg:py-5 lg:px-8 ${roundedClass}`}
     >
       {/* Page number header */}
@@ -336,11 +655,19 @@ export function MushafPage({
         page={pageData}
         variant="fit"
         activeVerseKey={activeVerseKey}
+        selectedVerseKey={selectedVerseKey}
+        selectedWordId={selectedWordId}
+        onWordClick={onWordClick}
         surahId={surahId}
         surahName={surahName}
         arabicName={arabicName}
         verseTextMap={verseTextMap}
-        // A full line is ~17.5em in the exact V2 font (~20em in the fallback), so these
+        // Notes and legend go in the outer margin: right of the right page, left of the left.
+        marksSide={position}
+        legend={legend}
+        legendSide={position}
+        onMarginFit={onMarginFit}
+        // A full line is ~17.5em in the exact fonts (~20em in the fallback), so these
         // fractions of the page width keep every line inside it.
         style={{ fontSize: `clamp(11px, min(2.05vh, ${pageData.exactFont ? "5.9cqw" : "4.6cqw"}), ${cappedMax}px)` }}
       />

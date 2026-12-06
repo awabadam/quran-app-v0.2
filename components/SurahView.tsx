@@ -5,6 +5,7 @@ import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { useAudio } from "@/context/AudioContext";
 import { surahs } from "@/lib/surahs";
 import { useTranslations } from "next-intl";
+import { fetchChapterTranslation, useActiveResource, type ChapterTranslation } from "@/lib/translationCatalog";
 import { BookOpen, FileText, List, Rows3, Languages, Maximize2, Minimize2 } from "lucide-react";
 import AudioPlayer from "@/components/AudioPlayer";
 import { useReadingNav } from "@/components/Navbar";
@@ -30,6 +31,53 @@ interface SurahViewProps {
   surahPages?: [number, number];
 }
 
+/** The translation actually on screen: its text, name and script direction travel together. */
+interface ShownTranslation {
+  map: Record<string, string>;
+  label: string;
+  lang?: string;
+  dir: "rtl" | "ltr";
+  /** A chosen translation is still loading (the default is shown meanwhile). */
+  loading: boolean;
+  /** The chosen translation failed to load; the default is shown instead. */
+  failed: boolean;
+}
+
+/**
+ * The server renders the locale default; when the reader picked another
+ * translation, fetch it for this surah and swap it in. On error, keep the default.
+ */
+function useShownTranslation(surahId: number | undefined, serverMap: Record<string, string>): ShownTranslation {
+  const active = useActiveResource("translations");
+  const key = !active.isDefault && surahId ? `${active.id}:${surahId}` : null;
+  const [result, setResult] = useState<{ key: string; data?: ChapterTranslation; failed?: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!key || !surahId) return;
+    let cancel = false;
+    fetchChapterTranslation(surahId, active.id, active.lang)
+      .then((data) => !cancel && setResult({ key, data }))
+      .catch(() => !cancel && setResult({ key, failed: true }));
+    return () => {
+      cancel = true;
+    };
+    // active.lang is only a hint for direction detection; don't refetch when the catalogue arrives.
+  }, [key]);
+
+  const current = key && result?.key === key ? result : null;
+  if (current?.data) {
+    return { map: current.data.map, label: active.label, lang: active.lang, dir: current.data.dir, loading: false, failed: false };
+  }
+  return {
+    map: serverMap,
+    label: active.defaultLabel,
+    lang: active.defaultLang,
+    dir: "ltr",
+    loading: !!key && !current,
+    failed: !!current?.failed,
+  };
+}
+
 // ─── Reader Shell ─────────────────────────────────────────────
 // One layout for every mode. Pages / Lines / Book only swap the reading area;
 // the index, toolbar, docked player and Translation/Settings panel never move.
@@ -48,6 +96,23 @@ function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
   const readingNav = useReadingNav();
   const tSettings = useTranslations("settings");
   const tNav = useTranslations("nav");
+
+  if (focusMode) {
+    return (
+      <div className="absolute top-2 end-2 z-10">
+        <button
+          type="button"
+          onClick={() => setFocusMode(false)}
+          aria-pressed
+          title={tSettings("exitFocus")}
+          aria-label={tSettings("exitFocus")}
+          className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-ink-3 hover:text-ink hover:bg-ink/5 transition-colors duration-150"
+        >
+          <Minimize2 className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-shrink-0 flex items-center justify-between gap-2">
@@ -105,7 +170,7 @@ function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
           aria-pressed={focusMode}
           title={focusMode ? tSettings("exitFocus") : tSettings("focus")}
           className={cn(
-            "hidden lg:inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-english transition-colors duration-150",
+            "inline-flex h-8 items-center gap-1.5 px-2 md:px-2.5 rounded-lg text-xs font-english transition-colors duration-150",
             focusMode ? "bg-ink/10 text-ink" : "text-ink-2 hover:text-ink hover:bg-ink/5"
           )}
         >
@@ -114,7 +179,7 @@ function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
           ) : (
             <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
           )}
-          {focusMode ? tSettings("exitFocus") : tSettings("focus")}
+          <span className="hidden md:inline">{focusMode ? tSettings("exitFocus") : tSettings("focus")}</span>
         </button>
       </div>
     </div>
@@ -124,12 +189,12 @@ function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
 /** Translation of the verses in view. Desktop: right column. Smaller screens: a sheet. */
 function ReaderPanel({
   visibleKeys,
-  translationMap,
+  translation,
   surahId,
   inSheet = false,
 }: {
   visibleKeys: string[];
-  translationMap: Record<string, string>;
+  translation: ShownTranslation;
   surahId?: number;
   inSheet?: boolean;
 }) {
@@ -145,14 +210,22 @@ function ReaderPanel({
           <Languages className="w-3.5 h-3.5 text-ink-3 flex-shrink-0" aria-hidden="true" />
           <span className="truncate">{tSettings("translation")}</span>
         </span>
-        <span className="text-[11px] text-ink-3 font-english truncate">{tSettings("saheehInternational")}</span>
+        <span
+          className={cn("text-[11px] text-ink-3 font-english truncate", translation.loading && "animate-pulse")}
+          title={translation.failed ? tSettings("translationFallback") : undefined}
+          aria-live="polite"
+        >
+          {translation.loading ? tSettings("loadingTranslation") : <bdi>{translation.label}</bdi>}
+        </span>
       </div>
 
       <div className="flex-1 min-h-0">
         {showTranslation ? (
           <TranslationList
             verseKeys={visibleKeys}
-            translationMap={translationMap}
+            translationMap={translation.map}
+            lang={translation.lang}
+            dir={translation.dir}
             activeVerseKey={activeVerseKey}
             emptyLabel={t("loadingPage")}
             onPlay={(verseKey) => {
@@ -164,8 +237,8 @@ function ReaderPanel({
           <div className="p-4 space-y-3">
             <p className="text-[13px] text-ink-3 font-english text-pretty">{tSettings("translationOff")}</p>
             <ToggleRow
-              title={tSettings("englishTranslation")}
-              hint={tSettings("saheehInternational")}
+              title={tSettings("showTranslation")}
+              hint={translation.label}
               checked={showTranslation}
               onChange={setShowTranslation}
             />
@@ -208,6 +281,7 @@ export default function SurahView({
 
   const surahIdNum = surahId ? parseInt(surahId) : undefined;
   const surah = surahIdNum ? surahs.find((s) => s.id === surahIdNum) : undefined;
+  const translation = useShownTranslation(surahIdNum, translationMap);
 
   const verseTextMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -247,6 +321,7 @@ export default function SurahView({
         showBismillah={showBismillah}
         fontSize={fontSize}
         verseTextMap={verseTextMap}
+        translationMap={translationMap}
         onProgress={saveProgress}
         onVisibleChange={setVisibleKeys}
         {...shared}
@@ -256,7 +331,9 @@ export default function SurahView({
         key="line"
         verses={verses}
         fontSize={fontSize}
-        translationMap={translationMap}
+        translationMap={translation.map}
+        translationLang={translation.lang}
+        translationDir={translation.dir}
         meta={meta}
         showBismillah={showBismillah}
         onVisibleChange={setVisibleKeys}
@@ -269,7 +346,7 @@ export default function SurahView({
         surahPages={surahPages ?? [pageMap[`${surahId}:1`] || 1, pageMap[`${surahId}:1`] || 1]}
         pageMap={pageMap}
         fontSize={fontSize}
-        translationMap={translationMap}
+        translationMap={translation.map}
         verseTextMap={verseTextMap}
         meta={meta}
         onVisibleChange={setVisibleKeys}
@@ -277,16 +354,17 @@ export default function SurahView({
       />
     );
 
-  const panel = <ReaderPanel visibleKeys={visibleKeys} translationMap={translationMap} surahId={surahIdNum} />;
+  const panel = <ReaderPanel visibleKeys={visibleKeys} translation={translation} surahId={surahIdNum} />;
 
   return (
     <div
       className={cn(
-        "fixed inset-x-0 top-14 bottom-16 md:bottom-0 z-20 bg-bg grid grid-cols-1 gap-2 lg:gap-3 p-2 lg:p-3",
-        // Focus mode: only the page, toolbar and player; the panels step aside.
+        "fixed inset-x-0 z-20 bg-bg grid grid-cols-1 gap-2 lg:gap-3 p-2 lg:p-3",
+        // Focus mode: nothing but the page, the exit button and a minimal player
+        // (the navbar and tab bar hide themselves too).
         focusMode
-          ? "lg:grid-cols-[minmax(0,1fr)] lg:px-[max(0.75rem,calc((100vw-64rem)/2))]"
-          : "lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_19rem]"
+          ? "inset-y-0 lg:px-[max(0.75rem,calc((100vw-64rem)/2))]"
+          : "top-14 bottom-16 md:bottom-0 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_19rem]"
       )}
     >
       {!focusMode && (
@@ -295,10 +373,10 @@ export default function SurahView({
         </div>
       )}
 
-      <section className="min-h-0 min-w-0 flex flex-col gap-2">
+      <section className="relative min-h-0 min-w-0 flex flex-col gap-2">
         <ReaderToolbar onOpenPanel={() => setPanelOpen(true)} />
         <div className="flex-1 min-h-0 relative overflow-hidden">{readingArea}</div>
-        <AudioPlayer docked />
+        <AudioPlayer docked minimal={focusMode} />
       </section>
 
       {!focusMode && (
@@ -311,9 +389,9 @@ export default function SurahView({
         <SheetContent side="bottom" className={cn("h-[75dvh] p-0", !focusMode && "xl:hidden")}>
           <SheetHeader className="sr-only">
             <SheetTitle>{tSettings("translation")}</SheetTitle>
-            <SheetDescription>{tSettings("saheehInternational")}</SheetDescription>
+            <SheetDescription>{translation.label}</SheetDescription>
           </SheetHeader>
-          <ReaderPanel visibleKeys={visibleKeys} translationMap={translationMap} surahId={surahIdNum} inSheet />
+          <ReaderPanel visibleKeys={visibleKeys} translation={translation} surahId={surahIdNum} inSheet />
         </SheetContent>
       </Sheet>
     </div>

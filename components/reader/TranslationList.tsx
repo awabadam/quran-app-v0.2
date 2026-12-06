@@ -11,16 +11,21 @@ export function TranslationList({
   activeVerseKey,
   onPlay,
   emptyLabel,
+  lang,
+  dir = "ltr",
 }: {
   verseKeys: string[];
   translationMap: Record<string, string>;
   activeVerseKey?: string | null;
   onPlay?: (verseKey: string) => void;
   emptyLabel?: string;
+  /** Language / direction of the translation shown (defaults: the locale's translation, LTR). */
+  lang?: string;
+  dir?: "rtl" | "ltr";
 }) {
   const tAudio = useTranslations("audio");
   const locale = useLocale();
-  const translationLang = getLocaleTranslation(locale).language;
+  const translationLang = lang ?? getLocaleTranslation(locale).language;
 
   return (
     <div className="h-full flex flex-col min-h-0">
@@ -58,8 +63,11 @@ export function TranslationList({
                 </div>
                 <p
                   lang={translationLang}
-                  dir="ltr"
-                  className="text-[13px] text-ink-2 font-english leading-relaxed text-pretty text-start"
+                  dir={dir}
+                  className={cn(
+                    "text-[13px] text-ink-2 font-english leading-relaxed text-pretty text-start",
+                    dir === "rtl" && "tracking-normal text-[15px] leading-loose"
+                  )}
                 >
                   {text}
                 </p>

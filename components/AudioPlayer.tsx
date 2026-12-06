@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
 import { useAudio } from "@/context/AudioContext";
 import { useReadingProgress } from "@/context/ReadingProgressContext";
-import { RECITERS } from "@/lib/reciters";
+import { RECITERS, reciterLabel } from "@/lib/reciters";
 import { surahs } from "@/lib/surahs";
 import { Link, usePathname } from "@/i18n/navigation";
 import { Slider } from "@/components/ui/slider";
@@ -49,9 +49,11 @@ interface AudioPlayerProps {
    * which render their own docked player).
    */
   docked?: boolean;
+  /** Focus mode: a small pill (prev / play / next, verse, hairline progress). */
+  minimal?: boolean;
 }
 
-export default function AudioPlayer({ docked = false }: AudioPlayerProps) {
+export default function AudioPlayer({ docked = false, minimal = false }: AudioPlayerProps) {
   const {
     surahId,
     reciterId,
@@ -228,7 +230,7 @@ export default function AudioPlayer({ docked = false }: AudioPlayerProps) {
         <SelectContent side="top" align="end">
           {RECITERS.map((reciter) => (
             <SelectItem key={reciter.id} value={String(reciter.id)}>
-              {isArabicLocale ? reciter.arabicName : reciter.name}
+              {reciterLabel(reciter, isArabicLocale)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -249,6 +251,67 @@ export default function AudioPlayer({ docked = false }: AudioPlayerProps) {
       <SettingsButton side="top" className={ghostShape} />
     </>
   );
+
+  if (docked && minimal) {
+    const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+    return (
+      <div role="region" aria-label={t("listen")} className="relative flex justify-center">
+        {errorBubble}
+        <div
+          dir="ltr"
+          className="relative inline-flex items-center gap-0.5 h-10 ps-1 pe-3 rounded-full border border-line bg-surface overflow-hidden"
+        >
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={prevVerse}
+            className="h-8 w-8 rounded-full shrink-0 text-ink-3"
+            aria-label={t("previousVerse")}
+          >
+            <SkipBack className="w-3.5 h-3.5" />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={handlePlayPause}
+            disabled={isLoading}
+            className="h-8 w-8 rounded-full shrink-0 text-ink"
+            aria-label={isPlaying ? t("pause") : t("listen")}
+          >
+            {isLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" />
+            ) : isPlaying ? (
+              <Pause className="w-4 h-4 fill-current" />
+            ) : (
+              <Play className="w-4 h-4 fill-current translate-x-px" />
+            )}
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={nextVerse}
+            className="h-8 w-8 rounded-full shrink-0 text-ink-3"
+            aria-label={t("nextVerse")}
+          >
+            <SkipForward className="w-3.5 h-3.5" />
+          </Button>
+          <span className="ms-1 text-[11px] text-ink-3 font-english tabular-nums">
+            {activeVerseKey ?? surah.name}
+          </span>
+          <span
+            role="progressbar"
+            aria-label={t("seek")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progress)}
+            className="absolute inset-x-0 bottom-0 h-px bg-line"
+          >
+            <span className="block h-full bg-accent" style={{ width: `${progress}%` }} />
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   if (docked) {
     return (

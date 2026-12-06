@@ -67,6 +67,12 @@ type SettingsContextType = {
   setTheme: (theme: ReadingTheme) => void;
   accent: AccentColor;
   setAccent: (accent: AccentColor) => void;
+  /** api.quran.com translation resource id; null = the locale's default. */
+  translationId: number | null;
+  setTranslationId: (id: number | null) => void;
+  /** api.quran.com tafsir resource id; null = the locale's default. */
+  tafsirId: number | null;
+  setTafsirId: (id: number | null) => void;
   resetSettings: () => void;
 };
 
@@ -81,7 +87,20 @@ const DEFAULTS = {
   focusMode: false,
   theme: "dark" as ReadingTheme,
   accent: "default" as AccentColor,
+  translationId: null as number | null,
+  tafsirId: null as number | null,
 };
+
+function parseResourceId(raw: string | null): number | null {
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+function storeResourceId(key: string, id: number | null) {
+  if (id === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, String(id));
+}
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [fontSize, setFontSize] = useState(DEFAULTS.fontSize);
@@ -94,6 +113,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [focusMode, setFocusMode] = useState(DEFAULTS.focusMode);
   const [theme, setThemeState] = useState<ReadingTheme>(DEFAULTS.theme);
   const [accent, setAccentState] = useState<AccentColor>(DEFAULTS.accent);
+  const [translationId, setTranslationIdState] = useState<number | null>(DEFAULTS.translationId);
+  const [tafsirId, setTafsirIdState] = useState<number | null>(DEFAULTS.tafsirId);
 
   useEffect(() => {
     const savedSize = localStorage.getItem("quran-font-size");
@@ -123,6 +144,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     const savedAccent = parseAccent(localStorage.getItem("quran-accent"));
     setAccentState(savedAccent);
     applyAccent(savedAccent);
+
+    setTranslationIdState(parseResourceId(localStorage.getItem("quran-translation-id")));
+    setTafsirIdState(parseResourceId(localStorage.getItem("quran-tafsir-id")));
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -176,6 +200,16 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     applyAccent(nextAccent);
   }, []);
 
+  const handleSetTranslationId = useCallback((id: number | null) => {
+    setTranslationIdState(id);
+    storeResourceId("quran-translation-id", id);
+  }, []);
+
+  const handleSetTafsirId = useCallback((id: number | null) => {
+    setTafsirIdState(id);
+    storeResourceId("quran-tafsir-id", id);
+  }, []);
+
   const resetSettings = useCallback(() => {
     handleSetFontSize(DEFAULTS.fontSize);
     handleSetReadingMode(DEFAULTS.readingMode);
@@ -185,7 +219,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     handleSetFocusMode(DEFAULTS.focusMode);
     handleSetTheme(DEFAULTS.theme);
     handleSetAccent(DEFAULTS.accent);
-  }, [handleSetFontSize, handleSetReadingMode, handleSetShowTranslation, handleSetAutoScroll, handleSetShowTajweed, handleSetFocusMode, handleSetTheme, handleSetAccent]);
+    handleSetTranslationId(DEFAULTS.translationId);
+    handleSetTafsirId(DEFAULTS.tafsirId);
+  }, [handleSetFontSize, handleSetReadingMode, handleSetShowTranslation, handleSetAutoScroll, handleSetShowTajweed, handleSetFocusMode, handleSetTheme, handleSetAccent, handleSetTranslationId, handleSetTafsirId]);
 
   return (
     <SettingsContext.Provider
@@ -210,6 +246,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         setTheme: handleSetTheme,
         accent,
         setAccent: handleSetAccent,
+        translationId,
+        setTranslationId: handleSetTranslationId,
+        tafsirId,
+        setTafsirId: handleSetTafsirId,
         resetSettings,
       }}
     >

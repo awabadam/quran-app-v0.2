@@ -2,8 +2,9 @@
 import { useEffect, useState, useRef } from "react";
 import { useSettings } from "@/context/SettingsContext";
 import { useAudio } from "@/context/AudioContext";
-import { getLocaleTafsir, getLocaleTranslation } from "@/lib/translations";
+import { getLocaleTranslation } from "@/lib/translations";
 import { fetchChapterTafsir } from "@/lib/quranText";
+import { useActiveResource } from "@/lib/translationCatalog";
 import { useLocale, useTranslations } from "next-intl";
 import { Play } from "lucide-react";
 import VerseCount from "@/components/VerseCount";
@@ -15,6 +16,8 @@ export function LineView({
   verses,
   fontSize,
   translationMap,
+  translationLang: translationLangProp,
+  translationDir = "ltr",
   surahId,
   surahName,
   arabicName,
@@ -26,6 +29,9 @@ export function LineView({
   verses: any[];
   fontSize: number;
   translationMap: { [key: string]: string };
+  /** Language / direction of translationMap (defaults: the locale's translation, LTR). */
+  translationLang?: string;
+  translationDir?: "rtl" | "ltr";
   surahId?: number;
   surahName?: string;
   arabicName?: string;
@@ -70,13 +76,15 @@ export function LineView({
   const tAudio = useTranslations("audio");
   const tSettings = useTranslations("settings");
   const locale = useLocale();
-  const tafsir = getLocaleTafsir(locale);
-  const translationLang = getLocaleTranslation(locale).language;
+  const tafsir = useActiveResource("tafsirs");
+  const translationLang = translationLangProp ?? getLocaleTranslation(locale).language;
   const [tafsirMap, setTafsirMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!surahId) return;
     let cancel = false;
+    // Never leave the previous tafsir's text under the new one's name.
+    setTafsirMap({});
     fetchChapterTafsir(surahId, tafsir.id)
       .then((map) => {
         if (!cancel) setTafsirMap(map);
@@ -133,8 +141,11 @@ export function LineView({
             {showTranslation && translation && (
               <p
                 lang={translationLang}
-                dir="ltr"
-                className="mt-3 max-w-[68ch] text-[15px] leading-relaxed text-ink-2 font-english text-pretty text-start"
+                dir={translationDir}
+                className={cn(
+                  "mt-3 max-w-[68ch] text-[15px] leading-relaxed text-ink-2 font-english text-pretty text-start",
+                  translationDir === "rtl" && "tracking-normal text-[17px] leading-loose"
+                )}
               >
                 {translation}
               </p>
@@ -142,7 +153,8 @@ export function LineView({
             {interpretation && (
               <details className="mt-3 max-w-[68ch]">
                 <summary className="cursor-pointer text-[12px] text-ink-3 hover:text-ink-2 font-english transition-colors duration-150">
-                  {tSettings("interpretation")} · {tafsir.name}
+                  {tSettings("interpretation")}
+                  {tafsir.label && <> · <bdi>{tafsir.label}</bdi></>}
                 </summary>
                 <p
                   dir="auto"

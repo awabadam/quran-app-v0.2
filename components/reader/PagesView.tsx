@@ -4,13 +4,12 @@ import { useSettings } from "@/context/SettingsContext";
 import { useAudio } from "@/context/AudioContext";
 import { getLocaleTranslation } from "@/lib/translations";
 import { useLocale, useTranslations } from "next-intl";
-import { toast } from "sonner";
-import { Play } from "lucide-react";
-import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { SurahIntro, SurahFooterNav, type SurahMeta } from "@/components/SurahHeader";
 import { isControlTarget } from "./utils";
-import { MushafLines, useMushafPages } from "./mushaf";
-import { VerseShareButtons } from "./VerseShareButtons";
+import { MushafLines, useMushafPages, type MarginFit } from "./mushaf";
+import { PageMarksInline } from "./MushafMargin";
+import { LegendButton, MushafLegend } from "./TajweedLegend";
+import { WordPopover, type WordSelection } from "./WordPopover";
 
 // ─── Flow View ───────────────────────────────────────────────
 
@@ -37,16 +36,22 @@ export function FlowView({
   meta?: SurahMeta;
   onVisibleChange?: (verseKeys: string[]) => void;
 }) {
-  const { showTranslation, autoScroll } = useSettings();
-  const { activeVerseKey, isPlaying, playSurah } = useAudio();
+  const { showTranslation, autoScroll, showTajweed } = useSettings();
+  const { activeVerseKey, isPlaying } = useAudio();
   const t = useTranslations("surah");
-  const tAudio = useTranslations("audio");
   const locale = useLocale();
   const translationLang = getLocaleTranslation(locale).language;
   const { version, getPage, loadPage } = useMushafPages();
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const [selected, setSelected] = useState<{ verseKey: string; rect: DOMRect } | null>(null);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [selected, setSelected] = useState<WordSelection | null>(null);
+  // What each page's margins could hold; the rest goes in its footer.
+  const [fits, setFits] = useState<Record<number, MarginFit>>({});
+  const reportFit = useCallback((pageNum: number, next: MarginFit) => {
+    setFits((all) => {
+      const prev = all[pageNum];
+      return prev && prev.marks === next.marks && prev.legend === next.legend ? all : { ...all, [pageNum]: next };
+    });
+  }, []);
   const [visibleIndex, setVisibleIndex] = useState(0);
   const [targetVerse, setTargetVerse] = useState<string | null>(null);
 
@@ -162,18 +167,7 @@ export function FlowView({
     onVisibleChange?.(keys);
   }, [visibleIndex, version, pageNumbers, getPage, translationMap, onVisibleChange]);
 
-  const handleCopy = async (verseKey: string) => {
-    const translation = translationMap[verseKey] || "";
-    const text = `${verseTextMap[verseKey] || ""}${translation ? `\n\n${translation}` : ""}\n\n— ${surahName} ${verseKey}`;
-    await navigator.clipboard.writeText(text);
-    setCopiedKey(verseKey);
-    toast.success(t("copied"));
-    setTimeout(() => setCopiedKey(null), 1500);
-  };
-
-  const selectedKey = selected?.verseKey ?? null;
-  const selectedSurahId = selectedKey ? Number(selectedKey.split(":")[0]) : undefined;
-  const selectedTranslation = selectedKey ? translationMap[selectedKey] || "" : "";
+  const selectedKey = selected?.word.verse_key ?? null;
 
   return (
     <>
@@ -184,11 +178,13 @@ export function FlowView({
       >
         {pageNumbers.map((pageNum, gi) => {
           const page = getPage(pageNum);
+          const fit = fits[pageNum];
           return (
             <section
               key={pageNum}
               id={`flow-page-${pageNum}`}
               data-flow-index={gi}
+              data-margin-bounds
               className="h-full snap-start overflow-y-auto scrollbar-hide"
             >
               <div className="min-h-full w-full max-w-3xl mx-auto px-4 sm:px-10 pt-6 sm:pt-8 pb-8 flex flex-col">
@@ -202,14 +198,20 @@ export function FlowView({
                       variant="flow"
                       activeVerseKey={activeVerseKey}
                       selectedVerseKey={selectedKey}
+                      selectedWordId={selected?.word.id}
                       surahId={surahId}
                       surahName={surahName}
                       arabicName={arabicName}
                       verseTextMap={verseTextMap}
-                      onWordClick={(verseKey, el) => {
-                        const r = el.getBoundingClientRect();
-                        setSelected(selectedKey === verseKey ? null : { verseKey, rect: r });
+                      onWordClick={(word, el) => {
+                        const rect = el.getBoundingClientRect();
+                        setSelected(selected?.word.id === word.id ? null : { word, rect });
                       }}
+                      // Notes beside the line's start, the legend on the far side.
+                      marksSide="right"
+                      legend={showTajweed ? <MushafLegend /> : undefined}
+                      legendSide="left"
+                      onMarginFit={(f) => reportFit(pageNum, f)}
                       style={{ fontSize: `min(${fontSize}px, ${page.exactFont ? "5.6cqw" : "4.6cqw"})` }}
                     />
                   ) : (
@@ -227,8 +229,11 @@ export function FlowView({
                     </div>
                   )}
                 </div>
-                <div className="mt-6 text-center text-[11px] font-english tabular-nums text-ink-3 select-none">
-                  {pageNum}
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] font-english tabular-nums text-ink-3 select-none">
+                  {/* Where the margin is too narrow for them, the page's notes join its number. */}
+                  {fit && fit.marks !== "label" && page?.marks && <PageMarksInline marks={page.marks} />}
+                  <span>{pageNum}</span>
+                  {showTajweed && fit && !fit.legend && <LegendButton className="h-7 px-2.5" />}
                 </div>
                 {gi === pageNumbers.length - 1 && surahId && (
                   <SurahFooterNav surahId={surahId} className="mt-8" />
@@ -239,81 +244,17 @@ export function FlowView({
         })}
       </div>
 
-      {/* Verse actions for the tapped verse, anchored to the tapped word. */}
-      <Popover open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
-        <PopoverAnchor asChild>
-          <span
-            aria-hidden="true"
-            className="fixed pointer-events-none"
-            style={
-              selected
-                ? {
-                    left: selected.rect.left,
-                    top: selected.rect.top,
-                    width: selected.rect.width,
-                    height: selected.rect.height,
-                  }
-                : { left: 0, top: 0 }
-            }
-          />
-        </PopoverAnchor>
-        <PopoverContent
-          align="center"
-          sideOffset={8}
-          collisionPadding={12}
-          className="w-auto max-w-sm p-0 bg-transparent border-0 shadow-none"
-        >
-          {selectedKey && (
-            <div dir="ltr" className="flex flex-col gap-2">
-              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-surface border border-line shadow-pop w-fit">
-                <span className="px-2 text-[11px] text-ink-3 font-english tabular-nums">{selectedKey}</span>
-                <span className="w-px h-4 bg-line" />
-                {selectedSurahId && (
-                  <>
-                    <button
-                      onClick={() => {
-                        playSurah(selectedSurahId, selectedKey);
-                        setSelected(null);
-                      }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-english text-accent hover:bg-ink/5 transition-colors duration-150"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      {tAudio("playFromHere")}
-                    </button>
-                    <span className="w-px h-4 bg-line" />
-                  </>
-                )}
-                {verseTextMap[selectedKey] && (
-                  <>
-                    <VerseShareButtons
-                      verseKey={selectedKey}
-                      verseText={verseTextMap[selectedKey]}
-                      translation={selectedTranslation}
-                      surahName={surahName || ""}
-                      arabicName={arabicName || ""}
-                    />
-                    <span className="w-px h-4 bg-line" />
-                    <button
-                      onClick={() => handleCopy(selectedKey)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-english text-ink-2 hover:bg-ink/5 hover:text-ink transition-colors duration-150"
-                    >
-                      {copiedKey === selectedKey ? t("copied") : t("copy")}
-                    </button>
-                  </>
-                )}
-              </div>
-              {showTranslation && selectedTranslation && (
-                <p
-                  lang={translationLang}
-                  className="text-sm text-ink-2 font-english leading-relaxed text-pretty text-start py-3 px-4 rounded-xl bg-surface border border-line shadow-pop max-w-sm"
-                >
-                  {selectedTranslation}
-                </p>
-              )}
-            </div>
-          )}
-        </PopoverContent>
-      </Popover>
+      {/* The tapped word's meaning and sound, then its verse's actions. */}
+      <WordPopover
+        selection={selected}
+        onClose={() => setSelected(null)}
+        surahName={surahName}
+        arabicName={arabicName}
+        verseTextMap={verseTextMap}
+        translationMap={translationMap}
+        translationLang={translationLang}
+        showTranslation={showTranslation}
+      />
     </>
   );
 }

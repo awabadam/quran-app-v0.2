@@ -18,8 +18,7 @@
   },
   "hero": {
     "verseOfTheDay": "Günün Ayeti",
-    "quickRead": "Sık okunan",
-    "verseOfTheDayCanvas": "G Ü N Ü N   A Y E T İ"
+    "quickRead": "Sık okunan"
   },
   "settings": {
     "title": "Ayarlar",
@@ -47,7 +46,7 @@
     "accentHint": "Herhangi bir renk seçmek için tekerlekte sürükleyin. Parlaklık temaya uyum sağlar, metin okunur kalır.",
     "autoScrollHint": "Okunan ayeti takip et",
     "backupHint": "Yer imleri, ilerleme, seriler ve tercihler JSON dosyası olarak.",
-    "reset": "Varsayılana sıfırla",
+    "reset": "Sıfırla",
     "resetDone": "Ayarlar varsayılana sıfırlandı",
     "backupDone": "Yedek indirildi",
     "backupFailed": "Yedek dışa aktarılamadı",
@@ -57,7 +56,26 @@
     "accentHintShort": "Herhangi bir renk için sürükleyin.",
     "translationOff": "Çeviri kapalı.",
     "focus": "Odak",
-    "exitFocus": "Odaktan çık"
+    "exitFocus": "Odaktan çık",
+    "tafsir": "Tefsir",
+    "showTranslation": "Meali göster",
+    "defaultForLanguage": "Bu dil için varsayılan",
+    "searchTranslations": "Ada veya dile göre ara",
+    "searchTafsirs": "Tefsirlerde ara",
+    "noMatches": "Sonuç yok",
+    "catalogueError": "Liste yüklenemedi. Bağlantınızı kontrol edin.",
+    "loadingList": "Liste yükleniyor…",
+    "loadingTranslation": "Meal yükleniyor…",
+    "translationFallback": "Bu meal yüklenemedi, varsayılan gösteriliyor",
+    "change": "Değiştir",
+    "done": "Tamam",
+    "tajweed": "Tecvid renkleri",
+    "tajweedHint": "Sayfa ve Kitap görünümünde renkli tecvid kuralları",
+    "appearance": "Görünüm",
+    "reading": "Okuma",
+    "smaller": "Küçült",
+    "larger": "Büyüt",
+    "moreColours": "Herhangi bir renk seç"
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",
@@ -466,5 +484,35 @@
     "copiedText": "Ayet kopyalandı. İstediğiniz yere yapıştırın.",
     "downloadedImage": "Görsel indirilenlere kaydedildi",
     "failed": "Paylaşılamadı. Lütfen tekrar deneyin."
+  },
+  "mushaf": {
+    "juz": "Cüz {n}",
+    "hizb": "Hizb {n}",
+    "quarter": "¼ Hizb {n}",
+    "half": "½ Hizb {n}",
+    "threeQuarters": "¾ Hizb {n}",
+    "sajdah": "Secde",
+    "tajweedColors": "Tecvid renkleri",
+    "pauseSigns": "Vakıf işaretleri",
+    "legend": "Renk anahtarı",
+    "playWord": "Kelimeyi dinle",
+    "rules": {
+      "edgham": "Okunmayan harf",
+      "mad2": "Tabii med (2)",
+      "mad246": "Munfasıl med (2/4/6)",
+      "mad45": "Muttasıl med (4/5)",
+      "mad6": "Lazım med (6)",
+      "ekhfa": "Gunne / ihfa",
+      "qalqala": "Kalkale",
+      "tafkhim": "Tefhim (kalın)"
+    },
+    "waqf": {
+      "lazim": "Durmak gerekli",
+      "la": "Durulmaz",
+      "jaiz": "Durulabilir",
+      "wasl": "Geçmek daha iyi",
+      "waqf": "Durmak daha iyi",
+      "muanaqa": "İkisinden birinde dur"
+    }
   }
 }

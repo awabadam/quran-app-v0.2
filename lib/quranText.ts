@@ -18,7 +18,7 @@ export function stripHtml(html: string): string {
 
 const tafsirCache = new Map<string, Record<string, string>>();
 
-/** Ibn Kathir / Muyassar from `/tafsirs/:id/by_chapter/:surah`, keyed by verse_key. */
+/** A tafsir (default Ibn Kathir / Muyassar, or the reader's choice) from `/tafsirs/:id/by_chapter/:surah`, keyed by verse_key. */
 export async function fetchChapterTafsir(
   surahId: number,
   tafsirId: number
@@ -44,6 +44,7 @@ export async function fetchChapterTafsir(
     page = next;
   }
 
-  tafsirCache.set(cacheKey, map);
+  // Don't remember failures: an empty map would stick for the whole session.
+  if (Object.keys(map).length) tafsirCache.set(cacheKey, map);
   return map;
 }
