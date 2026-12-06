@@ -405,7 +405,8 @@ export default function SurahView({
         // sides hold the tajweed key, the page counter and the player.
         focusMode
           ? sideColumns
-            ? "inset-y-0 grid-cols-[minmax(13rem,1fr)_minmax(0,64rem)_minmax(13rem,1fr)] gap-x-6"
+            ? // The middle column is as wide as a spread of full-height pages (~0.67 w/h each) plus flip buttons.
+              "inset-y-0 grid-cols-[minmax(13rem,1fr)_minmax(0,calc((100dvh-1.5rem)*1.34+6rem))_minmax(13rem,1fr)] gap-x-6"
             : "inset-y-0 lg:px-[max(0.75rem,calc((100vw-64rem)/2))]"
           : "top-14 bottom-16 md:bottom-0 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_19rem]"
       )}

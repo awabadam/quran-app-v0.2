@@ -41,6 +41,9 @@ export interface PageData {
   lang?: string;
   /** Juz / hizb / quarter starts and sajdah verses, by printed line. */
   marks?: PageMark[];
+  /** Running head, as in the printed mushaf: the surah and juz the page opens in. */
+  surahId?: number;
+  juz?: number;
   /** Kept for callers: some printed-mushaf font for this page was ready at load time. */
   exactFont?: boolean;
 }
@@ -315,6 +318,8 @@ export async function loadMushafPage(
       loading: false,
       lang,
       marks: pageMarks(verses, pageNum),
+      surahId: verses[0] ? Number(String(verses[0].verse_key).split(":")[0]) : undefined,
+      juz: verses[0]?.juz_number,
       exactFont,
     });
   } catch (err) {
@@ -516,7 +521,7 @@ export function MushafLines({
                 "relative w-full flex items-center whitespace-nowrap overflow-visible",
                 // V2 glyphs carry their own spacing; the gap is only a floor between words.
                 exact ? "gap-x-[0.12em]" : "gap-x-[0.28em]",
-                flow ? "leading-[1.7]" : "leading-[1.65]",
+                flow ? "leading-[1.7]" : "leading-[1.75]",
                 // The tajweed palette ignores `color`, so other surahs dim by opacity.
                 otherSurah && (face?.tajweed ? "opacity-55" : "text-ink-3"),
                 isSparsePage || closesSurah(li) ? "justify-center" : "justify-between",
@@ -633,6 +638,9 @@ export function MushafPage({
   onMarginFit?: (fit: MarginFit) => void;
 }) {
   const t = useTranslations("surah");
+  const tSurah = t;
+  const tMushaf = useTranslations("mushaf");
+  const locale = useLocale();
   const roundedClass =
     position === "right"
       ? "rounded-2xl lg:rounded-l-none lg:rounded-r-2xl"
@@ -656,19 +664,31 @@ export function MushafPage({
   }
 
   const { pageNumber, lines } = pageData;
+  const headSurah = pageData.surahId ? surahs.find((x) => x.id === pageData.surahId) : undefined;
   const isSparsePage = Array.from(lines.values()).filter((l) => l.length > 0).length <= 8;
-  // Scale font size conservatively so 15 lines with full Uthmani diacritics fit without clipping or scrolling
-  const cappedMax = Math.min(fontSize, isSparsePage ? 30 : 23);
+  // The page grows the text into whatever room it has, up to the reader's font size.
+  const cappedMax = Math.max(fontSize, isSparsePage ? 30 : 0);
+  // Height: 15 lines at 1.75 leading (~26.25em) plus the page number / bismillah, with
+  // some air above and below. Width: a full line is ~17.5em in the exact fonts (~20em in
+  // the fallback); slightly under the maximum so the text never runs edge to edge.
+  // (cq units here are the page's content box, so the header is inside 100cqh.)
+  const byHeight = `calc((93cqh - 4.5rem) / ${isSparsePage ? 19 : 28})`;
+  const byWidth = pageData.exactFont ? "5.7cqw" : "4.5cqw";
 
   return (
     <div
       data-margin-bounds
-      className={`@container h-full min-h-0 bg-surface border border-line ${spineClass} flex flex-col py-3.5 px-5 sm:py-4 sm:px-7 lg:py-5 lg:px-8 ${roundedClass}`}
+      // Size containment: the text scales with this page's own height and width.
+      style={{ containerType: "size" }}
+      className={`h-full min-h-0 bg-surface border border-line ${spineClass} flex flex-col py-4 sm:py-5 lg:py-7 px-[6%] ${roundedClass}`}
     >
-      {/* Page number header */}
-      <div className="flex items-center justify-center mb-1.5 flex-shrink-0">
-        <span className="text-[11px] font-english text-ink-3 tabular-nums select-none">
-          {pageNumber}
+      {/* Running head: surah at the start, juz at the end (RTL, like the printed page). */}
+      <div dir="rtl" className="flex items-baseline justify-between gap-3 mb-[3.5cqh] flex-shrink-0 select-none">
+        <span lang="ar" className="font-Scheherazade_New text-[15px] leading-none text-ink-2 truncate">
+          {headSurah ? `${tSurah("surahPrefix")} ${headSurah.arabic}` : ""}
+        </span>
+        <span dir={locale === "ar" ? "rtl" : "ltr"} className="text-[11px] font-english text-ink-3 whitespace-nowrap">
+          {pageData.juz ? tMushaf("juz", { n: pageData.juz }) : ""}
         </span>
       </div>
 
@@ -695,10 +715,13 @@ export function MushafPage({
         legend={legend}
         legendSide={position}
         onMarginFit={onMarginFit}
-        // A full line is ~17.5em in the exact fonts (~20em in the fallback), so these
-        // fractions of the page width keep every line inside it.
-        style={{ fontSize: `clamp(11px, min(2.05vh, ${pageData.exactFont ? "5.9cqw" : "4.6cqw"}), ${cappedMax}px)` }}
+        style={{ fontSize: `clamp(11px, min(${byHeight}, ${byWidth}), ${cappedMax}px)` }}
       />
+
+      {/* Folio */}
+      <div className="flex justify-center mt-[3.5cqh] flex-shrink-0">
+        <span className="text-[11px] font-english text-ink-3 tabular-nums select-none">{pageNumber}</span>
+      </div>
     </div>
   );
 }
