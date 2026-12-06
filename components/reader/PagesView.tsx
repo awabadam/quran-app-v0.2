@@ -9,6 +9,7 @@ import { isControlTarget } from "./utils";
 import { MushafLines, useMushafPages, type MarginFit } from "./mushaf";
 import { PageMarksInline } from "./MushafMargin";
 import { LegendButton, MushafLegend } from "./TajweedLegend";
+import { useSurahStep } from "./surahStep";
 import { WordPopover, type WordSelection } from "./WordPopover";
 
 // ─── Flow View ───────────────────────────────────────────────
@@ -87,22 +88,24 @@ export function FlowView({
     return () => observer.disconnect();
   }, [pageNumbers.length]);
 
+  // Arrow keys page through the surah; at either end they step into the next/previous one.
+  const { nextSurah, prevSurah } = useSurahStep(surahId);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isControlTarget(e.target)) return;
+      if (isControlTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       const scroller = scrollerRef.current;
       if (!scroller) return;
-      if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === "ArrowLeft") {
-        e.preventDefault();
-        scroller.scrollBy({ top: scroller.clientHeight, behavior: "smooth" });
-      } else if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "ArrowRight") {
-        e.preventDefault();
-        scroller.scrollBy({ top: -scroller.clientHeight, behavior: "smooth" });
-      }
+      const forward = e.key === "ArrowDown" || e.key === "PageDown" || e.key === "ArrowLeft";
+      const back = e.key === "ArrowUp" || e.key === "PageUp" || e.key === "ArrowRight";
+      if (!forward && !back) return;
+      e.preventDefault();
+      if (forward && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) nextSurah();
+      else if (back && scroller.scrollTop <= 4) prevSurah();
+      else scroller.scrollBy({ top: forward ? scroller.clientHeight : -scroller.clientHeight, behavior: "smooth" });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [nextSurah, prevSurah]);
 
   const pageIndexOfVerse = useCallback(
     (verseKey: string) => {
@@ -137,11 +140,17 @@ export function FlowView({
     [pageIndexOfVerse]
   );
 
-  // Deep link (?verse=N): open on that verse's page.
+  // Deep link (?verse=N): open on that verse's page. ?page=end opens on the last page.
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("page") === "end") {
+      scrollerRef.current
+        ?.querySelector<HTMLElement>(`[data-flow-index="${pageNumbers.length - 1}"]`)
+        ?.scrollIntoView({ block: "start" });
+      return;
+    }
     const v = new URLSearchParams(window.location.search).get("verse");
     if (v && surahId) setTargetVerse(`${surahId}:${v}`);
-  }, [surahId]);
+  }, [surahId, pageNumbers.length]);
   useEffect(() => {
     if (!targetVerse) return;
     if (revealVerse(targetVerse, true)) setTargetVerse(null);

@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { FocusSlot, useFocusSlots } from "./focusSlots";
 import { isControlTarget } from "./utils";
+import { ARRIVAL_KEY, useSurahStep } from "./surahStep";
 import { cn } from "@/lib/utils";
 import { MushafPage, PageData, useMushafPages, type MarginFit } from "./mushaf";
 import { PageMarksInline } from "./MushafMargin";
@@ -94,6 +95,12 @@ export function SpreadView({
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
+  // Arrived here by turning past the end of another surah: carry that turn on.
+  const [arrival] = useState(() =>
+    typeof window === "undefined" ? 0 : Number(sessionStorage.getItem(ARRIVAL_KEY)) || 0
+  );
+  useEffect(() => sessionStorage.removeItem(ARRIVAL_KEY), []);
+
   // Current spread: first visible page (right page in RTL)
   const [currentLeft, setCurrentLeft] = useState(startPage);
   const { getPage, loadPage: fetchPage } = useMushafPages();
@@ -107,13 +114,14 @@ export function SpreadView({
     fetchPage(rightPageNum);
     if (leftPageNum) fetchPage(leftPageNum);
     // Warm the whole spread on either side, so a turn never slides in a loading page.
+    // Past the surah's ends too: the neighbouring surah opens on (or next to) the same page.
     const span = isDesktop ? 2 : 1;
     const last = leftPageNum || rightPageNum;
     for (let i = 1; i <= span; i++) {
-      if (rightPageNum - i >= startPage) fetchPage(rightPageNum - i);
-      if (last + i <= endPage) fetchPage(last + i);
+      if (rightPageNum - i >= 1) fetchPage(rightPageNum - i);
+      if (last + i <= 604) fetchPage(last + i);
     }
-  }, [rightPageNum, leftPageNum, fetchPage, startPage, endPage, isDesktop]);
+  }, [rightPageNum, leftPageNum, fetchPage, isDesktop]);
 
   const rightPage = getPage(rightPageNum);
   const leftPage = leftPageNum ? getPage(leftPageNum) : null;
@@ -174,6 +182,12 @@ export function SpreadView({
   const deepLinked = useRef(false);
   useEffect(() => {
     if (deepLinked.current) return;
+    if (new URLSearchParams(window.location.search).get("page") === "end") {
+      deepLinked.current = true;
+      // Read the width directly: isDesktop may not have settled on the first pass.
+      setCurrentLeft(window.matchMedia("(min-width: 1024px)").matches ? spreadStartFor(endPage) : endPage);
+      return;
+    }
     const v = new URLSearchParams(window.location.search).get("verse");
     if (!v || !surahId || !pageMap) return;
     deepLinked.current = true;
@@ -214,18 +228,29 @@ export function SpreadView({
   const spreadMarks = [...(rightPage?.marks ?? []), ...(leftPageNum ? leftPage?.marks ?? [] : [])];
   const legendHidden = !(leftPageNum ? fits.left?.legend : fits.right?.legend);
 
-  const canGoPrev = currentLeft > startPage;
-  const canGoNext = leftPageNum ? leftPageNum < endPage : rightPageNum < endPage;
+  // Within the surah, turn the spread; past either end, step into the neighbouring surah.
+  const { hasNext, hasPrev, nextSurah, prevSurah, prefetchNext, prefetchPrev } = useSurahStep(surahId);
+  const atStart = currentLeft <= startPage;
+  const atEnd = !(leftPageNum ? leftPageNum < endPage : rightPageNum < endPage);
+  const canGoPrev = !atStart || hasPrev;
+  const canGoNext = !atEnd || hasNext;
+  // On the last or first spread, have the neighbouring surah's route ready.
+  useEffect(() => {
+    if (atEnd) prefetchNext();
+    if (atStart) prefetchPrev();
+  }, [atEnd, atStart, prefetchNext, prefetchPrev]);
 
   const goNext = useCallback(() => {
     setSelected(null);
-    setCurrentLeft((p) => Math.min(p + step, endPage));
-  }, [step, endPage]);
+    if (atEnd) nextSurah();
+    else setCurrentLeft((p) => Math.min(p + step, endPage));
+  }, [atEnd, nextSurah, step, endPage]);
 
   const goPrev = useCallback(() => {
     setSelected(null);
-    setCurrentLeft((p) => Math.max(p - step, startPage));
-  }, [step, startPage]);
+    if (atStart) prevSurah();
+    else setCurrentLeft((p) => Math.max(p - step, startPage));
+  }, [atStart, prevSurah, step, startPage]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -242,7 +267,7 @@ export function SpreadView({
   // Which way the last turn went: 1 = forward. This is an RTL book, so later pages sit to
   // the left: a forward turn brings the new spread in from the left and sends the old one
   // off to the right. Kept per change (not per render) so an exit never flips direction.
-  const turn = useRef({ left: currentLeft, dir: 1 });
+  const turn = useRef({ left: currentLeft, dir: arrival || 1 });
   if (turn.current.left !== currentLeft) {
     turn.current = { left: currentLeft, dir: currentLeft > turn.current.left ? 1 : -1 };
   }
@@ -287,7 +312,7 @@ export function SpreadView({
 
           {/* The Mushaf Book Spread — grows to fill the space between the side rails */}
           <div className="relative h-full min-h-0 flex-1 min-w-0 overflow-hidden [perspective:1800px]">
-            <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+            <AnimatePresence initial={!!arrival} mode="popLayout" custom={direction}>
               <motion.div
                 key={`${currentLeft}-${isDesktop ? "2" : "1"}`}
                 custom={direction}
