@@ -17,6 +17,7 @@
   },
   "hero": {
     "verseOfTheDay": "Verse of the Day",
+    "quickRead": "Often read",
     "shareWhatsApp": "Share on WhatsApp",
     "generating": "Generating...",
     "verseOfTheDayCanvas": "V E R S E   O F   T H E   D A Y"
@@ -25,11 +26,23 @@
     "title": "Settings",
     "fontSize": "Font Size",
     "layout": "Layout",
-    "flow": "Flow",
-    "spread": "Spread",
+    "flow": "Pages",
+    "line": "Lines",
+    "spread": "Book",
+    "interpretation": "Interpretation",
     "translation": "Translation",
     "englishTranslation": "English Translation",
-    "saheehInternational": "Saheeh International"
+    "saheehInternational": "Saheeh International",
+    "theme": "Theme",
+    "themeDark": "Dark",
+    "themeSepia": "Sepia",
+    "themeLight": "Light",
+    "autoScroll": "Auto-scroll with audio",
+    "autoScrollDesc": "Follow active verse in Flow view",
+    "dataBackup": "Data & Backup",
+    "export": "Export",
+    "import": "Import",
+    "resetSettings": "Reset reading settings"
   },
   "search": {
     "placeholder": "Search surahs, verses, or translations...",
@@ -380,6 +393,15 @@
     "iosStep1": "Tap the Share button",
     "iosStep2": "Scroll down and tap \"Add to Home Screen\"",
     "iosStep3": "Tap \"Add\" to install"
+  },
+  "audio": {
+    "listen": "Listen",
+    "pause": "Pause",
+    "reciter": "Reciter",
+    "playFromHere": "Play",
+    "previousVerse": "Previous verse",
+    "nextVerse": "Next verse",
+    "close": "Close player"
   },
   "common": {
     "next": "Next",

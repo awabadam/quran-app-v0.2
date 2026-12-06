@@ -30,12 +30,29 @@ const localePages: RuntimeCaching = {
   }),
 };
 
+// Cache Mushaf page word payloads fetched client-side by SpreadView so spread mode works offline.
+const quranApiPages: RuntimeCaching = {
+  matcher: ({ url }) =>
+    url.origin === "https://api.quran.com" &&
+    url.pathname.startsWith("/api/v4/verses/by_page/"),
+  handler: new StaleWhileRevalidate({
+    cacheName: "quran-api-pages",
+    plugins: [
+      new ExpirationPlugin({
+        maxEntries: 620,
+        maxAgeSeconds: 30 * 24 * 60 * 60,
+        maxAgeFrom: "last-used",
+      }),
+    ],
+  }),
+};
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  runtimeCaching: [localePages, ...defaultCache],
+  runtimeCaching: [localePages, quranApiPages, ...defaultCache],
   fallbacks: {
     entries: [
       {

@@ -1,6 +1,10 @@
 "use client";
+
+import { Play, Pause, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import ReadingProgressBar from "./ReadingProgressBar";
+import { useAudio } from "@/context/AudioContext";
+import { Button } from "@/components/ui/button";
 
 interface SurahHeaderProps {
   id: number;
@@ -18,37 +22,52 @@ export default function SurahHeader({
   revelationPlace,
 }: SurahHeaderProps) {
   const t = useTranslations("surah");
+  const tAudio = useTranslations("audio");
+  const { surahId, isPlaying, isLoading, playSurah } = useAudio();
+
+  const isThisSurahActive = surahId === id;
+  const isThisPlaying = isThisSurahActive && isPlaying;
+  const isThisLoading = isThisSurahActive && isLoading;
+
   return (
     <>
       <ReadingProgressBar />
 
-      {/* Non-sticky — scrolls away to maximize reading space.
-          Surah name stays visible in the navbar. */}
-      <div className="pt-16 pb-4 -mx-5 md:-mx-8 px-5 md:px-8">
-        <div className="flex items-center justify-between gap-4 max-w-[1440px] mx-auto">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20
-              flex items-center justify-center text-sm font-bold text-emerald-400 font-english flex-shrink-0">
-              {id}
-            </span>
-            <div className="min-w-0">
-              <h1 dir="rtl" className="font-Scheherazade_New text-xl text-white leading-tight truncate">
-                {t("surahPrefix")} {nameArabic}
-              </h1>
-              <p className="text-[11px] text-gray-500 font-english mt-0.5">
-                {nameEnglish}
-              </p>
-            </div>
+      <div className="pt-20 pb-1">
+        <div className="flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 dir="rtl" className="font-Scheherazade_New text-[2rem] sm:text-[2.65rem] text-white leading-none">
+              {t("surahPrefix")} {nameArabic}
+            </h1>
+            <p className="text-[13px] text-white/55 font-english mt-3">
+              <span className="tabular-nums">{id}</span>
+              <span className="mx-2 text-white/20" aria-hidden="true">·</span>
+              {nameEnglish}
+              <span className="mx-2 text-white/20" aria-hidden="true">·</span>
+              <span className="capitalize">
+                {revelationPlace === "makkah" ? t("meccan") : t("medinan")}
+              </span>
+              <span className="mx-2 text-white/20" aria-hidden="true">·</span>
+              {versesCount} {t("ayahs")}
+            </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-[11px] text-gray-500 font-english capitalize">
-              {revelationPlace === 'makkah' ? t('meccan') : t('medinan')}
-            </span>
-            <span className="text-gray-700">&middot;</span>
-            <span className="text-[11px] text-gray-500 font-english">
-              {versesCount} {t('ayahs')}
-            </span>
+          <div className="flex items-center gap-2.5 flex-shrink-0 pb-0.5">
+            <Button
+              size="sm"
+              variant={isThisPlaying ? "primary" : "secondary"}
+              onClick={() => playSurah(id)}
+              disabled={isThisLoading}
+            >
+              {isThisLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : isThisPlaying ? (
+                <Pause className="w-3.5 h-3.5 fill-current" />
+              ) : (
+                <Play className="w-3.5 h-3.5 fill-current" />
+              )}
+              <span>{isThisPlaying ? tAudio("pause") : tAudio("listen")}</span>
+            </Button>
           </div>
         </div>
       </div>

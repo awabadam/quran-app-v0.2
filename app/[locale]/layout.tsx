@@ -1,11 +1,16 @@
 import "../globals.css";
 import type { Metadata, Viewport } from "next";
 import Navbar, { ReadingNavProvider } from "@/components/Navbar";
+import SettingsDrawer from "@/components/SettingsDrawer";
 import Footer from "@/components/Footer";
 import { Scheherazade_New, Inter } from "next/font/google";
 import { SettingsProvider } from "@/context/SettingsContext";
 import { BookmarkProvider } from "@/context/BookmarkContext";
 import { ReadingProgressProvider } from "@/context/ReadingProgressContext";
+import { AudioProvider } from "@/context/AudioContext";
+import AudioPlayer from "@/components/AudioPlayer";
+import AppDirectionProvider from "@/components/AppDirectionProvider";
+import { Toaster } from "@/components/ui/sonner";
 import CommandPalette from "@/components/CommandPalette";
 import OfflinePrecacher from "@/components/OfflinePrecacher";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
@@ -101,29 +106,36 @@ export default async function LocaleLayout({ children, params }: Props) {
   const dir = locale === "ar" ? "rtl" : "ltr";
 
   return (
-    <html lang={locale} dir={dir} className={`${inter.variable} ${scheherazade.variable} scrollbar-hide`}>
+    <html lang={locale} dir={dir} data-scroll-behavior="smooth" className={`${inter.variable} ${scheherazade.variable} scrollbar-hide`}>
       <body
         className={`
-          font-english text-gray-100 min-h-screen flex flex-col
+          font-english text-gray-100 min-h-screen flex flex-col pb-16 md:pb-0
           antialiased
         `}
       >
         <NextIntlClientProvider>
-          <SettingsProvider>
-            <ReadingProgressProvider>
-            <BookmarkProvider>
-              <ReadingNavProvider>
-                <CommandPalette />
-                <Navbar />
-                <div className="flex-1">
-                  {children}
-                </div>
-                <Footer />
-                <OfflinePrecacher locale={locale} />
-              </ReadingNavProvider>
-            </BookmarkProvider>
-            </ReadingProgressProvider>
-          </SettingsProvider>
+          <AppDirectionProvider dir={dir}>
+            <SettingsProvider>
+              <ReadingProgressProvider>
+              <BookmarkProvider>
+              <AudioProvider>
+                <ReadingNavProvider>
+                  <CommandPalette />
+                  <Navbar />
+                  <SettingsDrawer />
+                  <div className="flex-1">
+                    {children}
+                  </div>
+                  <Footer />
+                  <AudioPlayer />
+                  <Toaster />
+                  <OfflinePrecacher locale={locale} />
+                </ReadingNavProvider>
+              </AudioProvider>
+              </BookmarkProvider>
+              </ReadingProgressProvider>
+            </SettingsProvider>
+          </AppDirectionProvider>
         </NextIntlClientProvider>
       </body>
     </html>

@@ -22,8 +22,15 @@ function getDefaultStreakData(): StreakData {
   };
 }
 
-function getTodayKey(): string {
-  return new Date().toISOString().slice(0, 10);
+export function formatLocalDate(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function getTodayKey(): string {
+  return formatLocalDate();
 }
 
 export function getStreakData(): StreakData {
@@ -95,14 +102,14 @@ export function calculateStreak(
   const checkDate = new Date(today);
 
   // Check today first
-  const todayKey = checkDate.toISOString().slice(0, 10);
+  const todayKey = formatLocalDate(checkDate);
   if (isDayCompleted(todayKey)) {
     current = 1;
     checkDate.setDate(checkDate.getDate() - 1);
   } else {
     // If today isn't completed, check if yesterday was (streak still alive until end of today)
     checkDate.setDate(checkDate.getDate() - 1);
-    const yesterdayKey = checkDate.toISOString().slice(0, 10);
+    const yesterdayKey = formatLocalDate(checkDate);
     if (!isDayCompleted(yesterdayKey)) {
       // Streak is broken — but still calculate longest from history
       return { current: 0, longest: calculateLongest(log) };
@@ -111,7 +118,7 @@ export function calculateStreak(
 
   // Walk backwards counting consecutive days
   while (true) {
-    const key = checkDate.toISOString().slice(0, 10);
+    const key = formatLocalDate(checkDate);
     if (isDayCompleted(key)) {
       current++;
       checkDate.setDate(checkDate.getDate() - 1);
@@ -141,11 +148,7 @@ function calculateLongest(log: CompletionLog): number {
     if (i === 0) {
       streak = 1;
     } else {
-      // Check if this date is consecutive with previous completed date
-      const prevDate = new Date(dates[i - 1] + "T00:00:00");
       const currDate = new Date(dates[i] + "T00:00:00");
-      const diffDays =
-        (currDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24);
 
       // Find the previous date that had a completion
       let prevCompletedIdx = -1;
@@ -159,9 +162,10 @@ function calculateLongest(log: CompletionLog): number {
 
       if (prevCompletedIdx >= 0) {
         const prevCompDate = new Date(dates[prevCompletedIdx] + "T00:00:00");
-        const diff =
+        const diff = Math.round(
           (currDate.getTime() - prevCompDate.getTime()) /
-          (1000 * 60 * 60 * 24);
+            (1000 * 60 * 60 * 24)
+        );
         if (diff === 1) {
           streak++;
         } else {
@@ -191,10 +195,11 @@ export function getCompletionForDate(date: string): DayCompletion | null {
  */
 export function getDayStatus(
   date: string,
-  allCategories: string[]
+  allCategories: string[],
+  completionLog?: CompletionLog
 ): "none" | "partial" | "full" {
-  const data = getStreakData();
-  const day = data.completionLog[date];
+  const log = completionLog ?? getStreakData().completionLog;
+  const day = log[date];
   if (!day) return "none";
 
   const completedCount = allCategories.filter((cat) => day[cat] === true).length;

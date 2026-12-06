@@ -1,25 +1,50 @@
 import React from "react";
+import { notFound } from "next/navigation";
 
-export default async function Page({ params }: any) {
-  const surah: any = await fetch(
-    `https://api.quran.com/api/v4/quran/verses/uthmani?chapter_number=${params.surah}&page=1&per_page=10`
-  ).then((res) => res.json());
+interface QpageProps {
+  surah: string;
+}
 
-  const surahMeta: any = await fetch(
-    `https://api.quran.com/api/v4/chapters/${params.surah}?language=ar`
-  ).then((res) => res.json());
+export default async function Qpage({ surah }: QpageProps) {
+  const surahNum = Number(surah);
+  if (!Number.isInteger(surahNum) || surahNum < 1 || surahNum > 114) {
+    notFound();
+  }
 
-  if (!surahMeta?.chapter || !surah?.verses) return null;
+  let surahData: any = null;
+  let surahMeta: any = null;
+
+  try {
+    const [versesRes, metaRes] = await Promise.all([
+      fetch(
+        `https://api.quran.com/api/v4/quran/verses/uthmani?chapter_number=${surahNum}`,
+        { next: { revalidate: 604800 } }
+      ),
+      fetch(
+        `https://api.quran.com/api/v4/chapters/${surahNum}?language=ar`,
+        { next: { revalidate: 604800 } }
+      ),
+    ]);
+
+    if (versesRes.ok) surahData = await versesRes.json();
+    if (metaRes.ok) surahMeta = await metaRes.json();
+  } catch {
+    return null;
+  }
+
+  if (!surahMeta?.chapter || !surahData?.verses) return null;
 
   return (
-    <main className="flex justify-center text-gray-200">
-      <div className="flex flex-col w-[90vw] lg:w-1/3 mb-36 leading-loose items-center text-center text-xl tracking-wider font-Scheherazade_New ">
-        <h1 className="text-2xl my-8">سورة {surahMeta.chapter.name_arabic}</h1>
-        <p>
-          {surah.verses.map((verse: any, index: number) => (
-            <React.Fragment key={index}>
+    <main className="w-full px-4 md:px-6 pt-24 pb-8 text-white">
+      <div className="max-w-3xl">
+        <h1 dir="rtl" className="font-Scheherazade_New text-[2rem] leading-none mb-8">
+          سورة {surahMeta.chapter.name_arabic}
+        </h1>
+        <p dir="rtl" className="font-Scheherazade_New text-[1.75rem] leading-[2.75] text-right">
+          {surahData.verses.map((verse: any, index: number) => (
+            <React.Fragment key={verse.verse_key ?? index}>
               {verse.text_uthmani}{" "}
-              <span className="border-2 border-gray-200 rounded-full text-base w-10 h-10 mx-0.5 px-3 py-0">
+              <span className="inline-flex items-center justify-center align-middle mx-[0.32em] h-[1.72em] min-w-[1.72em] px-[0.16em] rounded-full border-[1.5px] border-white/40 bg-white/[0.06] text-[0.56em] font-medium font-english tabular-nums leading-none text-white/80">
                 {index + 1}
               </span>{" "}
             </React.Fragment>

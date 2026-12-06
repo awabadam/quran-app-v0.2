@@ -1,11 +1,25 @@
 "use client";
+
 import { Link, usePathname } from "@/i18n/navigation";
-import { useState, useEffect, createContext, useContext, useMemo } from "react";
+import { useState, createContext, useContext, useMemo } from "react";
 import { useTranslations } from "next-intl";
+import {
+  Home,
+  Bookmark,
+  Heart,
+  Info,
+  Search,
+  SlidersHorizontal,
+  List,
+  BookOpen,
+  AlignRight,
+  Rows3,
+} from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
 import { surahs } from "@/lib/surahs";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import InstallPWA from "@/components/InstallPWA";
+import { Button } from "@/components/ui/button";
 
 // Context so SideMenu and SettingsDrawer can be opened from the navbar
 export const ReadingNavContext = createContext<{
@@ -23,55 +37,33 @@ export function ReadingNavProvider({ children }: { children: React.ReactNode }) 
   const [sideMenuOpen, setSideMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   return (
-    <ReadingNavContext.Provider value={{ sideMenuOpen, setSideMenuOpen, settingsOpen, setSettingsOpen }}>
+    <ReadingNavContext.Provider
+      value={{ sideMenuOpen, setSideMenuOpen, settingsOpen, setSettingsOpen }}
+    >
       {children}
     </ReadingNavContext.Provider>
   );
 }
 
 export default function Navbar() {
-  const { setIsSearchOpen } = useSettings();
+  const { setIsSearchOpen, readingMode, setReadingMode } = useSettings();
   const pathname = usePathname();
   const readingNav = useReadingNav();
-  const [scrolled, setScrolled] = useState(false);
-  const t = useTranslations('nav');
+  const t = useTranslations("nav");
+  const tSettings = useTranslations("settings");
 
-  // Detect if we're on a surah reading page
   const isSurahPage = /^\/\d+$/.test(pathname);
   const currentSurah = useMemo(() => {
     if (!isSurahPage) return null;
-    const id = parseInt(pathname.slice(1));
-    return surahs.find(s => s.id === id) || null;
+    const id = parseInt(pathname.slice(1), 10);
+    return surahs.find((s) => s.id === id) || null;
   }, [isSurahPage, pathname]);
 
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
   const navLinks = [
-    { href: "/", label: t('home'), icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-      </svg>
-    )},
-    { href: "/bookmarks", label: t('bookmarks'), icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round"
-          d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />
-      </svg>
-    )},
-    { href: "/athkar", label: t('athkar'), icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-      </svg>
-    )},
-    { href: "/about", label: t('about'), icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-    )},
+    { href: "/", label: t("home"), Icon: Home },
+    { href: "/bookmarks", label: t("bookmarks"), Icon: Bookmark },
+    { href: "/athkar", label: t("athkar"), Icon: Heart },
+    { href: "/about", label: t("about"), Icon: Info },
   ];
 
   const isActive = (href: string) => {
@@ -81,142 +73,186 @@ export default function Navbar() {
 
   return (
     <>
-      <header
-        className={`
-          fixed top-0 left-0 right-0 z-50
-          transition-all duration-500
-          ${scrolled || isSurahPage
-            ? "bg-[hsl(240,6%,7%)]/90 backdrop-blur-2xl border-b border-white/[0.04]"
-            : "bg-transparent"
-          }
-        `}
-      >
-        <div className="max-w-[1440px] mx-auto px-4 md:px-8">
-          <div className="flex items-center justify-between h-12 md:h-14">
-            {/* Logo */}
-            <div className="flex items-center gap-2.5">
-              <Link href="/" className="flex items-center gap-2.5 group">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center
-                  group-hover:bg-emerald-400 transition-colors duration-300">
-                  <span className="text-gray-950 font-bold font-english text-sm">Q</span>
+      <header className="fixed top-0 left-0 right-0 z-50 bg-[hsl(240,6%,7%)]/92 backdrop-blur-2xl border-b border-white/[0.06]">
+        <div className="w-full px-4 md:px-6">
+          <div className="flex md:grid md:grid-cols-[1fr_auto_1fr] items-center justify-between gap-3 h-14">
+            {/* Left: Brand + Surah breadcrumb */}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Link href="/" className="flex items-center gap-2.5 group flex-shrink-0">
+                <div className="w-8 h-8 rounded-lg flex items-center justify-center border border-white/15 text-white/75">
+                  <span className="font-bold font-english text-sm text-white/80">Q</span>
                 </div>
                 {!currentSurah && (
-                  <span className="hidden md:block text-white/90 font-english font-medium text-sm tracking-tight">
-                    {t('appName')}
+                  <span className="hidden md:block text-sm font-english text-white/70">
+                    {t("appName")}
                   </span>
                 )}
               </Link>
               {currentSurah && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <span className="text-gray-700">/</span>
-                  <span dir="rtl" className="font-Scheherazade_New text-base text-gray-200">
+                  <span dir="rtl" className="font-Scheherazade_New text-base text-white/55 truncate">
                     {currentSurah.arabic}
                   </span>
-                  <span className="hidden sm:inline text-xs text-gray-500 font-english">
+                  <span className="hidden sm:inline text-xs text-gray-500 font-english truncate">
                     {currentSurah.name}
                   </span>
                 </div>
               )}
             </div>
 
-            {/* Center Navigation */}
-            <nav className="hidden md:flex items-center gap-0.5">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`
-                    relative px-4 py-1.5 rounded-full font-english text-[13px]
-                    transition-all duration-200
-                    ${isActive(link.href)
-                      ? "text-white font-medium"
-                      : "text-gray-500 hover:text-gray-300"
-                    }
-                  `}
-                >
-                  {isActive(link.href) && (
-                    <span className="absolute inset-0 rounded-full bg-white/[0.06] border border-white/[0.06]" />
-                  )}
-                  <span className="relative">{link.label}</span>
-                </Link>
-              ))}
+            {/* Center: Perfectly centered primary nav */}
+            <nav className="hidden md:flex items-center gap-0.5 p-1 rounded-xl bg-white/[0.025] border border-white/[0.05]">
+              {navLinks.map((link) => {
+                const active = isActive(link.href);
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className={`px-3.5 py-1 rounded-lg font-english text-xs transition-all duration-200 ${
+                      active
+                        ? "bg-white/[0.08] text-white font-medium"
+                        : "text-gray-400 hover:text-gray-200 hover:bg-white/[0.03]"
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
             </nav>
 
-            {/* Right controls */}
-            <div className="flex items-center gap-2">
+            {/* Right: Reading controls + global utilities */}
+            <div className="flex items-center justify-end gap-1.5 sm:gap-2">
+              {readingNav && (
+                <div className="hidden md:flex items-center gap-1.5">
+                  {/* 1-click Flow / Book switcher */}
+                  <div
+                    className="inline-flex items-center p-0.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"
+                    role="group"
+                    aria-label={tSettings("layout")}
+                  >
+                    <button
+                      onClick={() => setReadingMode("flow")}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-english transition-all ${
+                        readingMode === "flow"
+                          ? "bg-white/[0.08] text-white font-medium"
+                          : "text-white/45 hover:text-white"
+                      }`}
+                      title={tSettings("flow")}
+                    >
+                      <AlignRight className="w-3 h-3" />
+                      <span>{tSettings("flow")}</span>
+                    </button>
+                    <button
+                      onClick={() => setReadingMode("line")}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-english transition-all ${
+                        readingMode === "line"
+                          ? "bg-white/[0.08] text-white font-medium"
+                          : "text-white/45 hover:text-white"
+                      }`}
+                      title={tSettings("line")}
+                    >
+                      <Rows3 className="w-3 h-3" />
+                      <span>{tSettings("line")}</span>
+                    </button>
+                    <button
+                      onClick={() => setReadingMode("spread")}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-english transition-all ${
+                        readingMode === "spread"
+                          ? "bg-white/[0.08] text-white font-medium"
+                          : "text-white/45 hover:text-white"
+                      }`}
+                      title={tSettings("spread")}
+                    >
+                      <BookOpen className="w-3 h-3" />
+                      <span>{tSettings("spread")}</span>
+                    </button>
+                  </div>
+
+                  {isSurahPage && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => readingNav.setSideMenuOpen(true)}
+                      className="xl:hidden"
+                      title={t("index")}
+                    >
+                      <List className="w-3.5 h-3.5" />
+                      <span className="hidden lg:inline">{t("index")}</span>
+                    </Button>
+                  )}
+
+                  <Button
+                    size="icon"
+                    variant="secondary"
+                    onClick={() => readingNav.setSettingsOpen(true)}
+                    className="h-8 w-8 rounded-xl"
+                    title={t("settings")}
+                    aria-label={t("settings")}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              )}
               <InstallPWA />
               <LanguageSwitcher />
-              <button
+              <Button
+                size="sm"
+                variant="secondary"
                 onClick={() => setIsSearchOpen(true)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full
-                  bg-white/[0.03] hover:bg-white/[0.06]
-                  border border-white/[0.04] hover:border-white/[0.08]
-                  text-gray-500 hover:text-gray-300
-                  transition-all duration-200"
+                aria-label={t("search")}
               >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-                <span className="hidden sm:inline text-[13px] font-english">{t('search')}</span>
-                <kbd className="hidden md:inline text-[10px] text-gray-600 font-english ml-1">
+                <Search className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{t("search")}</span>
+                <kbd className="hidden lg:inline text-[10px] text-gray-500 font-english ms-0.5">
                   ⌘K
                 </kbd>
-              </button>
+              </Button>
             </div>
           </div>
         </div>
       </header>
 
       {/* Mobile bottom nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50
-        bg-[hsl(240,6%,7%)]/95 backdrop-blur-2xl border-t border-white/[0.04]
-        px-4 py-2 safe-area-bottom">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[hsl(240,6%,7%)]/95 backdrop-blur-2xl border-t border-white/[0.06] px-4 py-1.5 safe-area-bottom">
         <div className="flex items-center justify-around">
           {isSurahPage && readingNav ? (
             <>
               <button
                 onClick={() => readingNav.setSettingsOpen(true)}
-                className="flex flex-col items-center gap-1 px-4 py-2 rounded-xl text-gray-300 active:text-emerald-400 transition-colors"
+                className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-gray-300 active:text-emerald-400 transition-colors"
               >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
-                </svg>
-                <span className="text-[11px] font-english">{t('settings')}</span>
+                <SlidersHorizontal className="w-5 h-5" strokeWidth={1.75} />
+                <span className="text-[11px] font-english">{t("settings")}</span>
               </button>
 
               <Link
                 href="/"
-                className="flex flex-col items-center gap-1 px-4 py-2 rounded-xl text-gray-300 active:text-emerald-400 transition-colors"
+                className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-gray-300 active:text-emerald-400 transition-colors"
               >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                </svg>
-                <span className="text-[11px] font-english">{t('home')}</span>
+                <Home className="w-5 h-5" strokeWidth={1.75} />
+                <span className="text-[11px] font-english">{t("home")}</span>
               </Link>
 
               <button
                 onClick={() => readingNav.setSideMenuOpen(true)}
-                className="flex flex-col items-center gap-1 px-4 py-2 rounded-xl text-gray-300 active:text-emerald-400 transition-colors"
+                className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-gray-300 active:text-emerald-400 transition-colors"
               >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-                </svg>
-                <span className="text-[11px] font-english">{t('index')}</span>
+                <List className="w-5 h-5" strokeWidth={1.75} />
+                <span className="text-[11px] font-english">{t("index")}</span>
               </button>
             </>
           ) : (
-            navLinks.map((link) => (
+            navLinks.map(({ href, label, Icon }) => (
               <Link
-                key={link.href}
-                href={link.href}
-                className={`
-                  flex flex-col items-center gap-1 px-4 py-2 rounded-xl
-                  transition-all duration-200
-                  ${isActive(link.href) ? "text-emerald-400" : "text-gray-300"}
-                `}
+                key={href}
+                href={href}
+                className={`flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl transition-colors ${
+                  isActive(href) ? "text-emerald-400" : "text-gray-400"
+                }`}
               >
-                {link.icon}
-                <span className="text-[11px] font-english">{link.label}</span>
+                <Icon className="w-5 h-5" strokeWidth={1.75} />
+                <span className="text-[11px] font-english">{label}</span>
               </Link>
             ))
           )}

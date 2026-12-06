@@ -345,15 +345,6 @@
 
   .text-balance { text-wrap: balance; }
 
-  .gradient-text {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 to-emerald-300;
-  }
-
-  .gradient-text-gold {
-    @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, #d4af37, #f5d98a, #d4af37);
-  }
-
   .safe-area-bottom {
     padding-bottom: env(safe-area-inset-bottom, 0);
   }
@@ -382,3 +373,94 @@
    ============================================ */
 
 ::-webkit-scrollbar { width: 0; display: none; }
+
+/* ============================================
+   READING THEMES — Sepia (Warm Paper) & Light
+   ============================================ */
+
+html[data-theme="sepia"] {
+  color-scheme: light;
+}
+
+html[data-theme="sepia"] body {
+  background: linear-gradient(to bottom, #f6f0e2, #efe6d2);
+  color: #2c241b;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+html[data-theme="light"] body {
+  background: linear-gradient(to bottom, #fafafa, #f4f4f5);
+  color: #18181b;
+}
+
+/* Invert high-contrast dark surfaces cleanly for Sepia & Light themes */
+html[data-theme="sepia"] [class*="bg-[hsl(240"],
+html[data-theme="sepia"] .bg-gray-900,
+html[data-theme="sepia"] [class*="bg-gray-900/"] {
+  background-color: rgba(244, 236, 218, 0.96) !important;
+}
+
+html[data-theme="light"] [class*="bg-[hsl(240"],
+html[data-theme="light"] .bg-gray-900,
+html[data-theme="light"] [class*="bg-gray-900/"] {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+}
+
+html[data-theme="sepia"] [class*="bg-white/["] {
+  background-color: rgba(92, 69, 40, 0.045) !important;
+}
+
+html[data-theme="light"] [class*="bg-white/["] {
+  background-color: rgba(24, 24, 27, 0.035) !important;
+}
+
+html[data-theme="sepia"] [class*="border-white/["],
+html[data-theme="sepia"] [class*="border-gray-800"] {
+  border-color: rgba(92, 69, 40, 0.14) !important;
+}
+
+html[data-theme="light"] [class*="border-white/["],
+html[data-theme="light"] [class*="border-gray-800"] {
+  border-color: rgba(24, 24, 27, 0.1) !important;
+}
+
+html[data-theme="sepia"] .text-white,
+html[data-theme="sepia"] .text-gray-100,
+html[data-theme="sepia"] .text-gray-200 {
+  color: #241c14 !important;
+}
+
+html[data-theme="sepia"] .text-gray-300,
+html[data-theme="sepia"] .text-gray-400 {
+  color: #574838 !important;
+}
+
+html[data-theme="sepia"] .text-gray-500,
+html[data-theme="sepia"] .text-gray-600 {
+  color: #7d6b56 !important;
+}
+
+html[data-theme="light"] .text-white,
+html[data-theme="light"] .text-gray-100,
+html[data-theme="light"] .text-gray-200 {
+  color: #18181b !important;
+}
+
+html[data-theme="light"] .text-gray-300,
+html[data-theme="light"] .text-gray-400 {
+  color: #52525b !important;
+}
+
+html[data-theme="light"] .text-gray-500,
+html[data-theme="light"] .text-gray-600 {
+  color: #71717a !important;
+}
+
+html[data-theme="sepia"] img[src="/Bismillah.svg"],
+html[data-theme="light"] img[src="/Bismillah.svg"] {
+  filter: none !important;
+  opacity: 0.85;
+}

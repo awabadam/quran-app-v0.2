@@ -1,6 +1,9 @@
 import { Link } from "@/i18n/navigation";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { getLocaleTranslation } from "@/lib/translations";
+import { PageShell, PageHeader } from "@/components/PageShell";
+import { Input } from "@/components/ui/input";
 
 export async function generateMetadata({
   params,
@@ -33,19 +36,51 @@ interface SearchResponse {
 
 const hasArabic = (text: string) => /[\u0600-\u06FF]/.test(text);
 
-async function searchQuran(query: string, page: number): Promise<SearchResponse | null> {
+function decodeBasicEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+function renderHighlightedTranslation(html: string) {
+  // Split only on <em>...</em> highlight tags and strip all other HTML tags to prevent XSS
+  const parts = html.split(/(<em>[\s\S]*?<\/em>)/gi);
+  return parts.map((part, idx) => {
+    const emMatch = part.match(/^<em>([\s\S]*?)<\/em>$/i);
+    if (emMatch) {
+      const clean = decodeBasicEntities(emMatch[1].replace(/<[^>]*>/g, ""));
+      return (
+        <em key={idx} className="text-white not-italic font-medium">
+          {clean}
+        </em>
+      );
+    }
+    const clean = decodeBasicEntities(part.replace(/<[^>]*>/g, ""));
+    return clean ? <span key={idx}>{clean}</span> : null;
+  });
+}
+
+async function searchQuran(query: string, page: number, locale: string): Promise<SearchResponse | null> {
   if (!query) return null;
 
-  const langParam = hasArabic(query) ? "" : "&language=en";
-  const res = await fetch(
-    `https://api.quran.com/api/v4/search?q=${encodeURIComponent(query)}${langParam}&size=10&page=${page}`,
-    { next: { revalidate: 3600 } }
-  );
+  try {
+    const searchLang = getLocaleTranslation(locale).language;
+    const langParam = hasArabic(query) ? "" : `&language=${searchLang}`;
+    const res = await fetch(
+      `https://api.quran.com/api/v4/search?q=${encodeURIComponent(query)}${langParam}&size=10&page=${page}`,
+      { next: { revalidate: 3600 } }
+    );
 
-  if (!res.ok) return null;
-  const text = await res.text();
-  if (!text) return null;
-  return JSON.parse(text);
+    if (!res.ok) return null;
+    const text = await res.text();
+    if (!text) return null;
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 export default async function SearchPage(props: {
@@ -58,32 +93,32 @@ export default async function SearchPage(props: {
 
   const searchParams = await props.searchParams;
   const query = searchParams.q || "";
-  const page = Math.max(1, parseInt(searchParams.page || "1", 10));
-  const data = await searchQuran(query, page);
+  const page = Math.max(1, parseInt(searchParams.page || "1", 10) || 1);
+  const data = await searchQuran(query, page, locale);
 
   return (
-    <main className="min-h-screen pt-24 pb-32 px-4 md:px-8 max-w-3xl mx-auto">
+    <PageShell size="narrow">
+      <PageHeader
+        title={t("pageTitle")}
+        subtitle={t("searchByTranslation")}
+      />
+
       {/* Search input */}
       <form action={`/${locale}/search`} method="GET" className="mb-8">
         <div className="relative">
           <svg
-            className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-600"
+            className="absolute start-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/35 pointer-events-none"
             fill="none" viewBox="0 0 24 24" stroke="currentColor"
           >
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
               d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
-          <input
-            type="text"
+          <Input
             name="q"
             defaultValue={query}
             placeholder={t("pagePlaceholder")}
             autoFocus
-            className="w-full pl-11 pr-4 py-3 rounded-xl
-              bg-white/[0.03] border border-white/[0.06]
-              text-gray-100 placeholder-gray-600 font-english text-sm
-              focus:outline-none focus:border-emerald-500/30 focus:bg-white/[0.05]
-              transition-all duration-200"
+            className="ps-11"
           />
         </div>
       </form>
@@ -91,11 +126,11 @@ export default async function SearchPage(props: {
       {/* Results */}
       {data && data.search.total_results > 0 && (
         <>
-          <p className="text-xs text-gray-600 font-english mb-6">
+          <p className="text-xs text-white/45 font-english mb-5">
             {t("resultsFor", { count: data.search.total_results, query })}
           </p>
 
-          <div className="space-y-4">
+          <div className="space-y-3">
             {data.search.results.map((result) => {
               const [surahId, verseNum] = result.verse_key.split(":");
               const translationHtml = result.translations[0]?.text || "";
@@ -104,24 +139,22 @@ export default async function SearchPage(props: {
                 <Link
                   key={result.verse_key}
                   href={`/${surahId}?verse=${verseNum}`}
-                  className="block p-4 rounded-xl
-                    bg-white/[0.02] border border-white/[0.05]
-                    hover:bg-white/[0.04] hover:border-emerald-500/20
-                    transition-all duration-200 group"
+                  className="block p-4 rounded-2xl
+                    bg-white/[0.02] border border-white/[0.06]
+                    hover:bg-white/[0.04]
+                    transition-colors"
                 >
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xs font-english text-emerald-400 font-medium">
+                    <span className="text-xs font-english text-white/40 tabular-nums">
                       {result.verse_key}
                     </span>
                   </div>
-                  <p dir="rtl" className="text-gray-200 font-Scheherazade_New text-lg leading-loose mb-2">
+                  <p dir="rtl" className="text-white/85 font-Scheherazade_New text-lg leading-loose mb-2">
                     {result.text}
                   </p>
-                  <p
-                    className="text-sm text-gray-500 font-english leading-relaxed
-                      [&>em]:text-emerald-400 [&>em]:not-italic [&>em]:font-medium"
-                    dangerouslySetInnerHTML={{ __html: translationHtml }}
-                  />
+                  <p className="text-sm text-white/50 font-english leading-relaxed">
+                    {renderHighlightedTranslation(translationHtml)}
+                  </p>
                 </Link>
               );
             })}
@@ -133,23 +166,23 @@ export default async function SearchPage(props: {
               {page > 1 && (
                 <Link
                   href={`/search?q=${encodeURIComponent(query)}&page=${page - 1}`}
-                  className="px-4 py-2 rounded-full text-sm
-                    bg-white/[0.04] border border-white/[0.06]
-                    text-gray-300 hover:text-white hover:border-white/[0.1]
+                  className="px-4 py-2 rounded-xl text-sm
+                    bg-white/[0.03] border border-white/[0.06]
+                    text-white/70 hover:text-white hover:bg-white/[0.06]
                     transition-all duration-200"
                 >
                   {t("previous")}
                 </Link>
               )}
-              <span className="text-sm text-gray-600">
+              <span className="text-sm text-white/45 tabular-nums">
                 {t("pageOf", { page, total: data.search.total_pages })}
               </span>
               {page < data.search.total_pages && (
                 <Link
                   href={`/search?q=${encodeURIComponent(query)}&page=${page + 1}`}
-                  className="px-4 py-2 rounded-full text-sm
-                    bg-white/[0.04] border border-white/[0.06]
-                    text-gray-300 hover:text-white hover:border-white/[0.1]
+                  className="px-4 py-2 rounded-xl text-sm
+                    bg-white/[0.03] border border-white/[0.06]
+                    text-white/70 hover:text-white hover:bg-white/[0.06]
                     transition-all duration-200"
                 >
                   {t("next")}
@@ -162,11 +195,11 @@ export default async function SearchPage(props: {
 
       {/* No results */}
       {data && data.search.total_results === 0 && (
-        <div className="text-center py-20">
-          <p className="text-gray-600 font-english text-sm">
+        <div className="text-center py-20 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
+          <p className="text-white/70 font-english text-sm">
             {t("noResultsFor", { query })}
           </p>
-          <p className="text-xs text-gray-700 font-english mt-1">
+          <p className="text-xs text-white/35 font-english mt-1">
             {t("trySearching")}
           </p>
         </div>
@@ -174,12 +207,12 @@ export default async function SearchPage(props: {
 
       {/* Empty state */}
       {!query && (
-        <div className="text-center py-20">
-          <p className="text-gray-500 font-english text-sm">
+        <div className="text-center py-20 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
+          <p className="text-white/55 font-english text-sm">
             {t("searchByTranslation")}
           </p>
         </div>
       )}
-    </main>
+    </PageShell>
   );
 }

@@ -17,6 +17,7 @@
   },
   "hero": {
     "verseOfTheDay": "Günün Ayeti",
+    "quickRead": "Sık okunan",
     "shareWhatsApp": "WhatsApp'ta Paylaş",
     "generating": "Oluşturuluyor...",
     "verseOfTheDayCanvas": "G Ü N Ü N   A Y E T İ"
@@ -25,11 +26,23 @@
     "title": "Ayarlar",
     "fontSize": "Yazı Boyutu",
     "layout": "Düzen",
-    "flow": "Akış",
-    "spread": "Yayılmış",
+    "flow": "Sayfalar",
+    "line": "Satır",
+    "spread": "Kitap",
+    "interpretation": "Tefsir",
     "translation": "Çeviri",
-    "englishTranslation": "İngilizce Çeviri",
-    "saheehInternational": "Saheeh International"
+    "englishTranslation": "Türkçe Çeviri",
+    "saheehInternational": "Diyanet İşleri",
+    "theme": "Tema",
+    "themeDark": "Koyu",
+    "themeSepia": "Sepya",
+    "themeLight": "Açık",
+    "autoScroll": "Sesle otomatik kaydır",
+    "autoScrollDesc": "Aktif ayeti takip et",
+    "dataBackup": "Veri ve Yedekleme",
+    "export": "Dışa Aktar",
+    "import": "İçe Aktar",
+    "resetSettings": "Ayarları sıfırla"
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",
@@ -47,8 +60,8 @@
     "pageOf": "Sayfa {page} / {total}",
     "next": "Sonraki",
     "noResultsFor": "\"{query}\" için sonuç bulunamadı",
-    "trySearching": "İngilizce aramayı deneyin (örn. \"mercy\", \"patience\")",
-    "searchByTranslation": "Kur'an'da İngilizce çeviri ile arayın",
+    "trySearching": "Türkçe veya Arapça aramayı deneyin (örn. \"rahmet\", \"sabır\")",
+    "searchByTranslation": "Kur'an'da Türkçe çeviri veya Arapça metin ile arayın",
     "pageTitle": "Kur'an'da Ara",
     "pageDescription": "Kur'an-ı Kerim'de çeviri metni ile arayın"
   },
@@ -380,6 +393,15 @@
     "iosStep1": "Paylaş düğmesine dokunun",
     "iosStep2": "Aşağı kaydırın ve \"Ana Ekrana Ekle\"ye dokunun",
     "iosStep3": "Yüklemek için \"Ekle\"ye dokunun"
+  },
+  "audio": {
+    "listen": "Dinle",
+    "pause": "Duraklat",
+    "reciter": "Kari",
+    "playFromHere": "Oynat",
+    "previousVerse": "Önceki ayet",
+    "nextVerse": "Sonraki ayet",
+    "close": "Oynatıcıyı kapat"
   },
   "common": {
     "next": "Sonraki",

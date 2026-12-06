@@ -15,6 +15,7 @@ const withSerwist = withSerwistInit({
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   turbopack: {},
+  allowedDevOrigins: ["192.168.1.204"],
 };
 
 export default withSerwist(withNextIntl(nextConfig));
