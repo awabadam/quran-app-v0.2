@@ -69,7 +69,7 @@ function renderHighlightedTranslation(html: string, script: "latin" | "arabic" =
   });
 }
 
-async function searchQuran(query: string, page: number, locale: string): Promise<SearchResponse | null> {
+async function searchQuran(query: string, page: number, locale: string): Promise<SearchResponse | "error" | null> {
   if (!query) return null;
 
   try {
@@ -80,12 +80,12 @@ async function searchQuran(query: string, page: number, locale: string): Promise
       { next: { revalidate: 3600 } }
     );
 
-    if (!res.ok) return null;
+    if (!res.ok) return "error";
     const text = await res.text();
-    if (!text) return null;
+    if (!text) return "error";
     return JSON.parse(text);
   } catch {
-    return null;
+    return "error";
   }
 }
 
@@ -100,7 +100,9 @@ export default async function SearchPage(props: {
   const searchParams = await props.searchParams;
   const query = searchParams.q || "";
   const page = Math.max(1, parseInt(searchParams.page || "1", 10) || 1);
-  const data = await searchQuran(query, page, locale);
+  const result = await searchQuran(query, page, locale);
+  const failed = result === "error";
+  const data = failed ? null : result;
 
   const examples = t("examples").split(",").map((w) => w.trim()).filter(Boolean);
   const searchHref = (q: string, p?: number) =>
@@ -209,8 +211,16 @@ export default async function SearchPage(props: {
           </>
         )}
 
-        {/* No results (or the request failed) */}
-        {query && (!data || data.search.total_results === 0) && (
+        {/* Request failed: say so, don't pretend there were no matches */}
+        {query && failed && (
+          <div className="pt-6" role="alert">
+            <p className="text-ink font-english text-[15px]">{t("errorTitle")}</p>
+            <p className="text-sm text-ink-3 font-english mt-1 text-pretty">{t("errorBody")}</p>
+          </div>
+        )}
+
+        {/* No results */}
+        {query && !failed && (!data || data.search.total_results === 0) && (
           <div className="pt-6">
             <p className="text-ink font-english text-[15px]">
               {t("noResultsFor", { query })}

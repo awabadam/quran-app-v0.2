@@ -72,7 +72,9 @@
     "tryLabel": "Deneyin",
     "examples": "rahmet,sabır,nur,cennet",
     "pageTitle": "Kur'an'da Ara",
-    "pageDescription": "Kur'an-ı Kerim'de çeviri metni ile arayın"
+    "pageDescription": "Kur'an-ı Kerim'de çeviri metni ile arayın",
+    "errorTitle": "Arama şu anda kullanılamıyor",
+    "errorBody": "Bağlantınızı kontrol edip tekrar deneyin."
   },
   "athkar": {
     "title": "Günlük Zikirler",

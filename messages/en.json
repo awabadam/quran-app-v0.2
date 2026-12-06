@@ -72,7 +72,9 @@
     "tryLabel": "Try",
     "examples": "mercy,patience,light,forgiveness,paradise",
     "pageTitle": "Search the Quran",
-    "pageDescription": "Search the Holy Quran by translation text"
+    "pageDescription": "Search the Holy Quran by translation text",
+    "errorTitle": "Search isn't reachable right now",
+    "errorBody": "Check your connection and try again."
   },
   "athkar": {
     "title": "Daily Athkar",
