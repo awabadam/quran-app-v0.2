@@ -189,7 +189,8 @@ function FlowView({
             <div
               lang="ar"
               dir="rtl"
-              className="font-Scheherazade_New text-ink text-start leading-[2.1] md:leading-[2.25]"
+              // Justified so both edges line up; the last line stays at the start edge.
+              className="font-Scheherazade_New text-ink text-justify [text-align-last:start] leading-[2.1] md:leading-[2.25]"
               style={{ fontSize: `${fontSize}px` }}
             >
               {group.items.map(({ verse, index }) => {
@@ -636,15 +637,17 @@ function MushafPage({
           fontSize: `clamp(11px, min(2.05vh, 4.6cqw), ${cappedMax}px)`,
         }}
       >
-        {populatedLines.map(({ lineNum, words }) => (
+        {populatedLines.map(({ lineNum, words }, li) => (
           <div
             key={lineNum}
             className={`w-full flex items-center gap-x-[0.28em] leading-[1.65] whitespace-nowrap overflow-visible ${
               isSparsePage
                 ? "justify-center flex-wrap"
-                : words.length >= maxWordsPerLine * 0.6
-                  ? "justify-between"
-                  : "justify-center"
+                : // Like a printed mushaf: every line spans the full width, except a
+                  // short closing line (e.g. where a surah ends), which is centred.
+                  li === populatedLines.length - 1 && words.length < maxWordsPerLine * 0.5
+                  ? "justify-center"
+                  : "justify-between"
             }`}
           >
             {words.map((word, wi) => {
