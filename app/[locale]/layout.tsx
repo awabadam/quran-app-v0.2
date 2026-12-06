@@ -1,5 +1,6 @@
 import "../globals.css";
 import type { Metadata, Viewport } from "next";
+import ThemeBootScript from "@/components/ThemeBootScript";
 import Navbar, { ReadingNavProvider } from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Scheherazade_New, Inter } from "next/font/google";
@@ -110,7 +111,7 @@ export default async function LocaleLayout({ children, params }: Props) {
   return (
     <html lang={locale} dir={dir} data-scroll-behavior="smooth" data-theme="dark" data-accent="default" suppressHydrationWarning className={`${inter.variable} ${scheherazade.variable} scrollbar-hide`}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <ThemeBootScript code={themeBootScript} />
       </head>
       <body
         className={`
