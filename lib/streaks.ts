@@ -47,7 +47,14 @@ export function getStreakData(): StreakData {
     ) {
       return getDefaultStreakData();
     }
-    return parsed as StreakData;
+    // The stored current streak goes stale after missed days; derive it from the log.
+    const data = parsed as StreakData;
+    const { current, longest } = calculateStreak(data.completionLog);
+    return {
+      ...data,
+      currentStreak: current,
+      longestStreak: Math.max(longest, data.longestStreak),
+    };
   } catch {
     return getDefaultStreakData();
   }

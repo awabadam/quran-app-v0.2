@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useMemo, useRef, useCallback } from "react";
+import { useEffect, useState, useMemo, useRef, useCallback, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSettings, type ReadingMode } from "@/context/SettingsContext";
 import { useReadingProgress } from "@/context/ReadingProgressContext";
@@ -23,7 +23,7 @@ import {
   Languages,
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import VerseCount from "./VerseCount";
@@ -57,27 +57,27 @@ function isControlTarget(target: EventTarget | null) {
 }
 
 function FlowView({
-  verses,
+  surahPages,
   pageMap,
   fontSize,
   translationMap,
+  verseTextMap,
   surahId,
   surahName,
   arabicName,
-  showBismillah = false,
   meta,
   onVisibleChange,
 }: {
-  onVisibleChange?: (verseKeys: string[]) => void;
-  verses: any[];
+  surahPages: [number, number];
   pageMap: { [key: string]: number };
   fontSize: number;
   translationMap: { [key: string]: string };
+  verseTextMap: Record<string, string>;
   surahId?: number;
   surahName?: string;
   arabicName?: string;
-  showBismillah?: boolean;
   meta?: SurahMeta;
+  onVisibleChange?: (verseKeys: string[]) => void;
 }) {
   const { showTranslation, autoScroll } = useSettings();
   const { activeVerseKey, isPlaying, playSurah } = useAudio();
@@ -85,28 +85,30 @@ function FlowView({
   const tAudio = useTranslations("audio");
   const locale = useLocale();
   const translationLang = getLocaleTranslation(locale).language;
-  const [activeVerse, setActiveVerse] = useState<string | null>(null);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const { version, getPage, loadPage } = useMushafPages();
   const scrollerRef = useRef<HTMLDivElement>(null);
-
-  const pages = useMemo(() => {
-    const groups: { page: number; items: { verse: any; index: number }[] }[] = [];
-    verses.forEach((verse: any, index: number) => {
-      const page = pageMap[verse.verse_key] || 0;
-      const last = groups[groups.length - 1];
-      if (!last || last.page !== page) groups.push({ page, items: [{ verse, index }] });
-      else last.items.push({ verse, index });
-    });
-    return groups;
-  }, [verses, pageMap]);
-
+  const [selected, setSelected] = useState<{ verseKey: string; rect: DOMRect } | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [visibleIndex, setVisibleIndex] = useState(0);
+  const [targetVerse, setTargetVerse] = useState<string | null>(null);
+
+  const [startPage, endPage] = surahPages;
+  const pageNumbers = useMemo(
+    () => Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i),
+    [startPage, endPage]
+  );
+
+  // Load the visible page and its neighbours.
+  useEffect(() => {
+    for (let i = visibleIndex - 1; i <= visibleIndex + 2; i++) {
+      if (i >= 0 && i < pageNumbers.length) loadPage(pageNumbers[i]);
+    }
+  }, [visibleIndex, pageNumbers, loadPage]);
 
   useEffect(() => {
     const root = scrollerRef.current;
     if (!root) return;
     const sections = root.querySelectorAll<HTMLElement>("[data-flow-index]");
-    if (!sections.length) return;
     const observer = new IntersectionObserver(
       (entries) => {
         const hit = entries
@@ -120,7 +122,7 @@ function FlowView({
     );
     sections.forEach((section) => observer.observe(section));
     return () => observer.disconnect();
-  }, [pages.length]);
+  }, [pageNumbers.length]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -139,156 +141,221 @@ function FlowView({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Smoothly scroll to the currently recited verse as audio advances (if autoScroll is enabled)
+  const pageIndexOfVerse = useCallback(
+    (verseKey: string) => {
+      const page = pageMap[verseKey];
+      return page ? page - startPage : -1;
+    },
+    [pageMap, startPage]
+  );
+
+  // Bring a verse into view: jump to its page first (it may not be loaded yet),
+  // then centre the verse once its words exist.
+  const revealVerse = useCallback(
+    (verseKey: string, highlight: boolean) => {
+      const idx = pageIndexOfVerse(verseKey);
+      const verseNo = verseKey.split(":")[1];
+      const el = document.getElementById(`verse-${verseNo}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (highlight) {
+          el.classList.add("verse-highlight");
+          setTimeout(() => el.classList.remove("verse-highlight"), 2000);
+        }
+        return true;
+      }
+      if (idx >= 0) {
+        scrollerRef.current
+          ?.querySelector(`[data-flow-index="${idx}"]`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      return false;
+    },
+    [pageIndexOfVerse]
+  );
+
+  // Deep link (?verse=N): open on that verse's page.
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get("verse");
+    if (v && surahId) setTargetVerse(`${surahId}:${v}`);
+  }, [surahId]);
+  useEffect(() => {
+    if (!targetVerse) return;
+    if (revealVerse(targetVerse, true)) setTargetVerse(null);
+  }, [targetVerse, version, revealVerse]);
+
+  // Follow the recitation (if auto-scroll is on).
   useEffect(() => {
     if (!autoScroll || !isPlaying || !activeVerseKey || !surahId) return;
-    const [playingSurah, playingVerse] = activeVerseKey.split(":");
-    if (Number(playingSurah) !== surahId) return;
-    const el = document.getElementById(`verse-${playingVerse}`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }, [activeVerseKey, isPlaying, surahId, autoScroll]);
+    if (Number(activeVerseKey.split(":")[0]) !== surahId) return;
+    revealVerse(activeVerseKey, false);
+  }, [activeVerseKey, isPlaying, surahId, autoScroll, revealVerse]);
 
-  const handleCopy = async (
-    e: React.MouseEvent,
-    verseKey: string,
-    verseTextUthmani: string
-  ) => {
-    e.stopPropagation();
+  useEffect(() => {
+    const page = getPage(pageNumbers[visibleIndex]);
+    const keys: string[] = [];
+    if (page && !page.loading) {
+      for (const line of Array.from(page.lines.values())) {
+        for (const w of line) {
+          if (translationMap[w.verse_key] && !keys.includes(w.verse_key)) keys.push(w.verse_key);
+        }
+      }
+    }
+    onVisibleChange?.(keys);
+  }, [visibleIndex, version, pageNumbers, getPage, translationMap, onVisibleChange]);
+
+  const handleCopy = async (verseKey: string) => {
     const translation = translationMap[verseKey] || "";
-    const text = `${verseTextUthmani}${translation ? `\n\n${translation}` : ""}\n\n— ${surahName} ${verseKey}`;
+    const text = `${verseTextMap[verseKey] || ""}${translation ? `\n\n${translation}` : ""}\n\n— ${surahName} ${verseKey}`;
     await navigator.clipboard.writeText(text);
     setCopiedKey(verseKey);
     toast.success(t("copied"));
     setTimeout(() => setCopiedKey(null), 1500);
   };
 
-  useEffect(() => {
-    onVisibleChange?.(pages[visibleIndex]?.items.map(({ verse }) => verse.verse_key) ?? []);
-  }, [pages, visibleIndex, onVisibleChange]);
+  const selectedKey = selected?.verseKey ?? null;
+  const selectedSurahId = selectedKey ? Number(selectedKey.split(":")[0]) : undefined;
+  const selectedTranslation = selectedKey ? translationMap[selectedKey] || "" : "";
 
   return (
     <>
-    <div
-      ref={scrollerRef}
-      className="h-full overflow-y-auto snap-y snap-mandatory overscroll-y-contain scrollbar-hide"
-    >
-      {pages.map((group, gi) => (
-        <section
-          key={`${group.page}-${gi}`}
-          id={`flow-page-${group.page || gi}`}
-          data-flow-index={gi}
-          className="h-full snap-start overflow-y-auto scrollbar-hide"
-        >
-          <div className="min-h-full w-full max-w-3xl mx-auto px-5 sm:px-10 pt-6 sm:pt-8 pb-10 flex flex-col">
-            {gi === 0 && meta && <SurahIntro meta={meta} className="mb-8 sm:mb-10" />}
-            {gi === 0 && showBismillah && (
-              <BismillahMark className="mx-auto mb-6 h-7 sm:h-8 w-auto text-ink-2" />
-            )}
-            <div
-              lang="ar"
-              dir="rtl"
-              // Justified so both edges line up; the last line stays at the start edge.
-              className="font-Scheherazade_New text-ink text-justify [text-align-last:start] leading-[2.1] md:leading-[2.25]"
-              style={{ fontSize: `${fontSize}px` }}
+      <div
+        ref={scrollerRef}
+        onScroll={() => selected && setSelected(null)}
+        className="h-full overflow-y-auto snap-y snap-mandatory overscroll-y-contain scrollbar-hide"
+      >
+        {pageNumbers.map((pageNum, gi) => {
+          const page = getPage(pageNum);
+          return (
+            <section
+              key={pageNum}
+              id={`flow-page-${pageNum}`}
+              data-flow-index={gi}
+              className="h-full snap-start overflow-y-auto scrollbar-hide"
             >
-              {group.items.map(({ verse, index }) => {
-                const verseKey = verse.verse_key;
-                const translation = translationMap[verseKey] || "";
-                const isActive = activeVerse === verseKey;
-                const isReciting = activeVerseKey === verseKey;
-                const isCopied = copiedKey === verseKey;
-
-                return (
-                  <span key={verseKey} id={`verse-${index + 1}`}>
-                    <Popover
-                      open={isActive}
-                      onOpenChange={(open) => setActiveVerse(open ? verseKey : null)}
-                    >
-                      <PopoverTrigger asChild>
-                        <span
-                          className={cn(
-                            "relative inline cursor-pointer rounded-md px-0.5 box-decoration-clone transition-colors duration-200",
-                            isReciting ? "bg-accent-soft" : isActive ? "bg-ink/5" : ""
-                          )}
+              <div className="min-h-full w-full max-w-3xl mx-auto px-4 sm:px-10 pt-6 sm:pt-8 pb-8 flex flex-col">
+                {gi === 0 && meta && <SurahIntro meta={meta} className="mb-6 sm:mb-8" />}
+                {/* Font follows the reader's size but never past what fits a full mushaf
+                    line (~20em) in this column, so lines keep the printed breaks. */}
+                <div className="@container flex-1 flex flex-col justify-center">
+                  {page && !page.loading && page.lines.size > 0 ? (
+                    <MushafLines
+                      lines={page.lines}
+                      variant="flow"
+                      activeVerseKey={activeVerseKey}
+                      selectedVerseKey={selectedKey}
+                      surahId={surahId}
+                      surahName={surahName}
+                      arabicName={arabicName}
+                      verseTextMap={verseTextMap}
+                      onWordClick={(verseKey, el) => {
+                        const r = el.getBoundingClientRect();
+                        setSelected(selectedKey === verseKey ? null : { verseKey, rect: r });
+                      }}
+                      style={{ fontSize: `min(${fontSize}px, 4.6cqw)` }}
+                    />
+                  ) : (
+                    <div className="flex-1 min-h-[50vh] flex items-center justify-center">
+                      {page?.failed ? (
+                        <button
+                          onClick={() => loadPage(pageNum)}
+                          className="text-[13px] text-ink-3 hover:text-ink font-english underline underline-offset-4"
                         >
-                          <span>{verse.text_uthmani}</span>{" "}
-                          <VerseCount
-                            count={index + 1}
-                            surahId={surahId}
-                            surahName={surahName}
-                            arabicName={arabicName}
-                            verseText={verse.text_uthmani}
-                          />{" "}
-                        </span>
-                      </PopoverTrigger>
-                      <PopoverContent
-                        align="end"
-                        sideOffset={8}
-                        className="w-auto max-w-sm p-0 bg-transparent border-0 shadow-none"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div dir="ltr" className="flex flex-col gap-2">
-                          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-surface border border-line shadow-pop w-fit">
-                            {surahId && (
-                              <>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    playSurah(surahId, verseKey);
-                                    setActiveVerse(null);
-                                  }}
-                                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-english text-accent hover:bg-ink/5 transition-colors duration-150"
-                                >
-                                  <Play className="w-3.5 h-3.5 fill-current" />
-                                  {tAudio("playFromHere")}
-                                </button>
-                                <span className="w-px h-4 bg-line" />
-                              </>
-                            )}
-                            <VerseShareButtons
-                              verseKey={verseKey}
-                              verseText={verse.text_uthmani}
-                              translation={translation}
-                              surahName={surahName || ""}
-                              arabicName={arabicName || ""}
-                            />
-                            <span className="w-px h-4 bg-line" />
-                            <button
-                              onClick={(e) => handleCopy(e, verseKey, verse.text_uthmani)}
-                              className="px-3 py-1.5 rounded-lg text-xs font-english text-ink-2 hover:bg-ink/5 hover:text-ink transition-colors duration-150"
-                            >
-                              {isCopied ? t("copied") : t("copy")}
-                            </button>
-                          </div>
-                          {showTranslation && translation && (
-                            <p
-                              lang={translationLang}
-                              className="text-sm text-ink-2 font-english leading-relaxed text-pretty text-start py-3 px-4 rounded-xl bg-surface border border-line shadow-pop max-w-sm"
-                            >
-                              {translation}
-                            </p>
-                          )}
-                        </div>
-                      </PopoverContent>
-                    </Popover>
-                  </span>
-                );
-              })}
-            </div>
-            {group.page > 0 && (
-              <div className="mt-8 text-center text-[11px] font-english tabular-nums text-ink-3 select-none">
-                {group.page}
+                          {t("retry")}
+                        </button>
+                      ) : (
+                        <div className="w-5 h-5 border-2 border-accent/30 border-t-accent rounded-full animate-spin motion-reduce:animate-none" />
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="mt-6 text-center text-[11px] font-english tabular-nums text-ink-3 select-none">
+                  {pageNum}
+                </div>
+                {gi === pageNumbers.length - 1 && surahId && (
+                  <SurahFooterNav surahId={surahId} className="mt-8" />
+                )}
               </div>
-            )}
-            {gi === pages.length - 1 && surahId && (
-              <SurahFooterNav surahId={surahId} className="mt-10" />
-            )}
-          </div>
-        </section>
-      ))}
-    </div>
+            </section>
+          );
+        })}
+      </div>
+
+      {/* Verse actions for the tapped verse, anchored to the tapped word. */}
+      <Popover open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
+        <PopoverAnchor asChild>
+          <span
+            aria-hidden="true"
+            className="fixed pointer-events-none"
+            style={
+              selected
+                ? {
+                    left: selected.rect.left,
+                    top: selected.rect.top,
+                    width: selected.rect.width,
+                    height: selected.rect.height,
+                  }
+                : { left: 0, top: 0 }
+            }
+          />
+        </PopoverAnchor>
+        <PopoverContent
+          align="center"
+          sideOffset={8}
+          collisionPadding={12}
+          className="w-auto max-w-sm p-0 bg-transparent border-0 shadow-none"
+        >
+          {selectedKey && (
+            <div dir="ltr" className="flex flex-col gap-2">
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-surface border border-line shadow-pop w-fit">
+                <span className="px-2 text-[11px] text-ink-3 font-english tabular-nums">{selectedKey}</span>
+                <span className="w-px h-4 bg-line" />
+                {selectedSurahId && (
+                  <>
+                    <button
+                      onClick={() => {
+                        playSurah(selectedSurahId, selectedKey);
+                        setSelected(null);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-english text-accent hover:bg-ink/5 transition-colors duration-150"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      {tAudio("playFromHere")}
+                    </button>
+                    <span className="w-px h-4 bg-line" />
+                  </>
+                )}
+                {verseTextMap[selectedKey] && (
+                  <>
+                    <VerseShareButtons
+                      verseKey={selectedKey}
+                      verseText={verseTextMap[selectedKey]}
+                      translation={selectedTranslation}
+                      surahName={surahName || ""}
+                      arabicName={arabicName || ""}
+                    />
+                    <span className="w-px h-4 bg-line" />
+                    <button
+                      onClick={() => handleCopy(selectedKey)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-english text-ink-2 hover:bg-ink/5 hover:text-ink transition-colors duration-150"
+                    >
+                      {copiedKey === selectedKey ? t("copied") : t("copy")}
+                    </button>
+                  </>
+                )}
+              </div>
+              {showTranslation && selectedTranslation && (
+                <p
+                  lang={translationLang}
+                  className="text-sm text-ink-2 font-english leading-relaxed text-pretty text-start py-3 px-4 rounded-xl bg-surface border border-line shadow-pop max-w-sm"
+                >
+                  {selectedTranslation}
+                </p>
+              )}
+            </div>
+          )}
+        </PopoverContent>
+      </Popover>
     </>
   );
 }
@@ -307,9 +374,7 @@ function TranslationList({
   onPlay?: (verseKey: string) => void;
   emptyLabel?: string;
 }) {
-  const t = useTranslations("surah");
   const tAudio = useTranslations("audio");
-  const tSettings = useTranslations("settings");
   const locale = useLocale();
   const translationLang = getLocaleTranslation(locale).language;
 
@@ -426,19 +491,15 @@ function LineView({
   const tafsir = getLocaleTafsir(locale);
   const translationLang = getLocaleTranslation(locale).language;
   const [tafsirMap, setTafsirMap] = useState<Record<string, string>>({});
-  const [tafsirReady, setTafsirReady] = useState(false);
 
   useEffect(() => {
     if (!surahId) return;
     let cancel = false;
-    setTafsirReady(false);
     fetchChapterTafsir(surahId, tafsir.id)
       .then((map) => {
         if (!cancel) setTafsirMap(map);
       })
-      .finally(() => {
-        if (!cancel) setTafsirReady(true);
-      });
+      .catch(() => {});
     return () => {
       cancel = true;
     };
@@ -547,6 +608,200 @@ interface PageData {
   pageNumber: number;
   lines: Map<number, WordData[]>;
   loading: boolean;
+  failed?: boolean;
+}
+
+// One cache for every mode, so switching Pages <-> Book never refetches a page.
+const mushafPages = new Map<number, PageData>();
+const mushafListeners = new Set<() => void>();
+let mushafVersion = 0;
+function notifyMushaf() {
+  mushafVersion++;
+  mushafListeners.forEach((l) => l());
+}
+function subscribeMushaf(l: () => void) {
+  mushafListeners.add(l);
+  return () => {
+    mushafListeners.delete(l);
+  };
+}
+
+async function loadMushafPage(pageNum: number) {
+  const cached = mushafPages.get(pageNum);
+  if (cached && !cached.failed) return;
+  mushafPages.set(pageNum, { pageNumber: pageNum, lines: new Map(), loading: true });
+  notifyMushaf();
+  try {
+    const res = await fetch(
+      `https://api.quran.com/api/v4/verses/by_page/${pageNum}?words=true&per_page=50&word_fields=text_uthmani`
+    );
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const lines = new Map<number, WordData[]>();
+    for (const verse of data.verses || []) {
+      for (const word of verse.words || []) {
+        if (word.page_number !== pageNum) continue;
+        if (!lines.has(word.line_number)) lines.set(word.line_number, []);
+        lines.get(word.line_number)!.push({
+          id: word.id,
+          position: word.position,
+          line_number: word.line_number,
+          page_number: word.page_number,
+          char_type_name: word.char_type_name,
+          text: word.text,
+          verse_key: verse.verse_key,
+          translation: word.translation,
+        });
+      }
+    }
+    mushafPages.set(pageNum, { pageNumber: pageNum, lines, loading: false });
+  } catch (err) {
+    console.error(`Failed to fetch page ${pageNum}:`, err);
+    mushafPages.set(pageNum, { pageNumber: pageNum, lines: new Map(), loading: false, failed: true });
+  }
+  notifyMushaf();
+}
+
+function useMushafPages() {
+  const version = useSyncExternalStore(subscribeMushaf, () => mushafVersion, () => 0);
+  const getPage = useCallback((n: number): PageData | null => mushafPages.get(n) ?? null, []);
+  return { version, getPage, loadPage: loadMushafPage };
+}
+
+/**
+ * The printed mushaf's own line breaks. The block is as wide as its longest line and
+ * every full line justifies to that width, so both edges align without stretching
+ * words across the page; only a short closing line is centred.
+ *   fit:  Book — fills the page height, font sized by the caller.
+ *   flow: Pages — natural height, surah headings where a surah starts mid-page.
+ */
+function MushafLines({
+  lines,
+  variant,
+  activeVerseKey,
+  selectedVerseKey,
+  surahId,
+  surahName,
+  arabicName,
+  verseTextMap,
+  onWordClick,
+  style,
+}: {
+  lines: Map<number, WordData[]>;
+  variant: "fit" | "flow";
+  activeVerseKey?: string | null;
+  selectedVerseKey?: string | null;
+  surahId?: number;
+  surahName?: string;
+  arabicName?: string;
+  verseTextMap?: Record<string, string>;
+  onWordClick?: (verseKey: string, el: HTMLElement) => void;
+  style?: React.CSSProperties;
+}) {
+  const populatedLines = Array.from({ length: 15 }, (_, i) => i + 1)
+    .map((lineNum) => ({ lineNum, words: lines.get(lineNum) || [] }))
+    .filter((l) => l.words.length > 0);
+  const isSparsePage = populatedLines.length <= 8;
+  const maxWordsPerLine = Math.max(1, ...populatedLines.map((l) => l.words.length));
+  const flow = variant === "flow";
+  const seenVerse = new Set<string>();
+
+  return (
+    <div
+      lang="ar"
+      dir="rtl"
+      className={cn(
+        "flex flex-col font-Scheherazade_New text-ink overflow-visible",
+        flow ? "py-2" : "flex-1 min-h-0 py-1",
+        isSparsePage
+          ? cn("justify-center", flow ? "gap-[0.6em]" : "gap-3 sm:gap-4")
+          : cn("w-fit max-w-full self-center", flow ? "gap-[0.55em]" : "justify-center gap-[0.35em]")
+      )}
+      style={style}
+    >
+      {populatedLines.map(({ lineNum, words }, li) => {
+        const first = words.find((w) => w.char_type_name === "word");
+        const startsSurah = flow && first && first.position === 1 && first.verse_key.endsWith(":1");
+        const startSurahId = startsSurah ? Number(first!.verse_key.split(":")[0]) : 0;
+        const startSurah = startsSurah ? surahs.find((x) => x.id === startSurahId) : undefined;
+        const lineSurahId = first ? Number(first.verse_key.split(":")[0]) : surahId;
+        const otherSurah = flow && surahId && lineSurahId !== surahId;
+        return (
+          <div key={lineNum} className="contents">
+            {startsSurah && (li > 0 || startSurahId !== surahId) && (
+              <div className={cn("flex flex-col items-center gap-2 self-stretch", li > 0 && "mt-[0.9em]")}>
+                {startSurahId !== surahId && startSurah && (
+                  <span className="text-[0.9em] text-ink-2">{`سورة ${startSurah.arabic}`}</span>
+                )}
+                {startSurahId !== 1 && startSurahId !== 9 && (
+                  <BismillahMark className="h-[1.3em] w-auto text-ink-2" />
+                )}
+              </div>
+            )}
+            <div
+              className={cn(
+                "w-full flex items-center gap-x-[0.28em] whitespace-nowrap overflow-visible",
+                flow ? "leading-[2]" : "leading-[1.65]",
+                otherSurah && "text-ink-3",
+                isSparsePage
+                  ? "justify-center flex-wrap"
+                  : li === populatedLines.length - 1 && words.length < maxWordsPerLine * 0.5
+                    ? "justify-center"
+                    : "justify-between"
+              )}
+            >
+              {words.map((word, wi) => {
+                const isReciting = activeVerseKey === word.verse_key;
+                const isSelected = selectedVerseKey === word.verse_key;
+                const [wordSurahStr, wordVerseStr] = (word.verse_key || "").split(":");
+                const wordSurahId = parseInt(wordSurahStr || "0", 10) || surahId;
+                if (word.char_type_name === "end") {
+                  const verseNum = parseInt(wordVerseStr || "0", 10);
+                  const matchedSurah =
+                    wordSurahId === surahId
+                      ? { name: surahName, arabic: arabicName }
+                      : surahs.find((x) => x.id === wordSurahId);
+                  return (
+                    <span key={`${word.id}-${wi}`} className="inline-flex items-center leading-none">
+                      <VerseCount
+                        mark="page"
+                        count={verseNum}
+                        surahId={wordSurahId}
+                        surahName={matchedSurah?.name}
+                        arabicName={matchedSurah?.arabic}
+                        verseText={verseTextMap?.[word.verse_key]}
+                      />
+                    </span>
+                  );
+                }
+                // First word of each verse of this surah carries the verse-N anchor (deep links, auto-scroll).
+                const anchorId =
+                  flow && wordSurahId === surahId && !seenVerse.has(word.verse_key)
+                    ? `verse-${wordVerseStr}`
+                    : undefined;
+                if (anchorId) seenVerse.add(word.verse_key);
+                return (
+                  <span
+                    key={`${word.id}-${wi}`}
+                    id={anchorId}
+                    data-verse-key={word.verse_key}
+                    onClick={onWordClick ? (e) => onWordClick(word.verse_key, e.currentTarget) : undefined}
+                    className={cn(
+                      "inline-block overflow-visible rounded-sm transition-colors duration-200",
+                      onWordClick && "cursor-pointer",
+                      isReciting ? "bg-accent-soft" : isSelected ? "bg-ink/10" : ""
+                    )}
+                  >
+                    {word.text}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function MushafPage({
@@ -594,12 +849,7 @@ function MushafPage({
   }
 
   const { pageNumber, lines } = pageData;
-  const populatedLines = Array.from({ length: 15 }, (_, i) => i + 1)
-    .map((lineNum) => ({ lineNum, words: lines.get(lineNum) || [] }))
-    .filter((l) => l.words.length > 0);
-
-  const isSparsePage = populatedLines.length <= 8;
-  const maxWordsPerLine = Math.max(1, ...populatedLines.map((l) => l.words.length));
+  const isSparsePage = Array.from(lines.values()).filter((l) => l.length > 0).length <= 8;
   // Scale font size conservatively so 15 lines with full Uthmani diacritics fit without clipping or scrolling
   const cappedMax = Math.min(fontSize, isSparsePage ? 30 : 23);
 
@@ -621,71 +871,17 @@ function MushafPage({
         </div>
       )}
 
-      {/* 15-line faithful Mushaf page — overflow-visible preserves Arabic diacritics (tashkeel) */}
-      <div
-        lang="ar"
-        dir="rtl"
-        className={`flex-1 min-h-0 flex flex-col font-Scheherazade_New text-ink overflow-visible py-1 ${
-          isSparsePage
-            ? "justify-center gap-3 sm:gap-4"
-            : // Block is as wide as its longest line; every line justifies to that width,
-              // so both edges align without stretching words across the whole page.
-              "justify-center gap-[0.35em] w-fit max-w-full self-center"
-        }`}
-        style={{
-          // A full mushaf line measures ~20em, so 4.6cqw of the page keeps every line inside it.
-          fontSize: `clamp(11px, min(2.05vh, 4.6cqw), ${cappedMax}px)`,
-        }}
-      >
-        {populatedLines.map(({ lineNum, words }, li) => (
-          <div
-            key={lineNum}
-            className={`w-full flex items-center gap-x-[0.28em] leading-[1.65] whitespace-nowrap overflow-visible ${
-              isSparsePage
-                ? "justify-center flex-wrap"
-                : // Like a printed mushaf: every line spans the full width, except a
-                  // short closing line (e.g. where a surah ends), which is centred.
-                  li === populatedLines.length - 1 && words.length < maxWordsPerLine * 0.5
-                  ? "justify-center"
-                  : "justify-between"
-            }`}
-          >
-            {words.map((word, wi) => {
-              const isReciting = activeVerseKey === word.verse_key;
-              if (word.char_type_name === "end") {
-                const [wordSurahStr, wordVerseStr] = (word.verse_key || "").split(":");
-                const verseNum = parseInt(wordVerseStr || "0", 10);
-                const wordSurahId = parseInt(wordSurahStr || "0", 10) || surahId;
-                const matchedSurah =
-                  wordSurahId === surahId
-                    ? { name: surahName, arabic: arabicName }
-                    : surahs.find((s) => s.id === wordSurahId);
-                return (
-                  <span key={`${word.id}-${wi}`} className="inline-flex items-center leading-none">
-                    <VerseCount
-                      mark="page"
-                      count={verseNum}
-                      surahId={wordSurahId}
-                      surahName={matchedSurah?.name}
-                      arabicName={matchedSurah?.arabic}
-                      verseText={verseTextMap?.[word.verse_key]}
-                    />
-                  </span>
-                );
-              }
-              return (
-                <span
-                  key={`${word.id}-${wi}`}
-                  className={`inline-block overflow-visible rounded-sm transition-colors duration-200 ${isReciting ? "bg-accent-soft" : ""}`}
-                >
-                  {word.text}
-                </span>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-
+      <MushafLines
+        lines={lines}
+        variant="fit"
+        activeVerseKey={activeVerseKey}
+        surahId={surahId}
+        surahName={surahName}
+        arabicName={arabicName}
+        verseTextMap={verseTextMap}
+        // A full mushaf line measures ~20em, so 4.6cqw of the page keeps every line inside it.
+        style={{ fontSize: `clamp(11px, min(2.05vh, 4.6cqw), ${cappedMax}px)` }}
+      />
     </div>
   );
 }
@@ -728,58 +924,8 @@ function SpreadView({
 
   // Current spread: first visible page (right page in RTL)
   const [currentLeft, setCurrentLeft] = useState(startPage);
-  const pageCache = useRef<Map<number, PageData>>(new Map());
+  const { getPage, loadPage: fetchPage } = useMushafPages();
   const touchStartX = useRef<number | null>(null);
-  const [, forceUpdate] = useState(0);
-
-  const fetchPage = useCallback(async (pageNum: number) => {
-    if (pageCache.current.has(pageNum)) return;
-
-    pageCache.current.set(pageNum, {
-      pageNumber: pageNum,
-      lines: new Map(),
-      loading: true,
-    });
-    forceUpdate((n) => n + 1);
-
-    try {
-      const res = await fetch(
-        `https://api.quran.com/api/v4/verses/by_page/${pageNum}?words=true&per_page=50&word_fields=text_uthmani`
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-
-      const lines = new Map<number, WordData[]>();
-      for (const verse of data.verses || []) {
-        for (const word of verse.words || []) {
-          if (word.page_number !== pageNum) continue;
-          const lineNum = word.line_number;
-          if (!lines.has(lineNum)) lines.set(lineNum, []);
-          lines.get(lineNum)!.push({
-            id: word.id,
-            position: word.position,
-            line_number: word.line_number,
-            page_number: word.page_number,
-            char_type_name: word.char_type_name,
-            text: word.text,
-            verse_key: verse.verse_key,
-            translation: word.translation,
-          });
-        }
-      }
-
-      pageCache.current.set(pageNum, { pageNumber: pageNum, lines, loading: false });
-      forceUpdate((n) => n + 1);
-    } catch (err) {
-      console.error(`Failed to fetch page ${pageNum}:`, err);
-      pageCache.current.set(pageNum, {
-        pageNumber: pageNum,
-        lines: new Map(),
-        loading: false,
-      });
-      forceUpdate((n) => n + 1);
-    }
-  }, []);
 
   const step = isDesktop ? 2 : 1;
   const rightPageNum = currentLeft;
@@ -795,8 +941,8 @@ function SpreadView({
     }
   }, [rightPageNum, leftPageNum, fetchPage, startPage, endPage]);
 
-  const rightPage = pageCache.current.get(rightPageNum) || null;
-  const leftPage = leftPageNum ? pageCache.current.get(leftPageNum) || null : null;
+  const rightPage = getPage(rightPageNum);
+  const leftPage = leftPageNum ? getPage(leftPageNum) : null;
 
   // Extract ordered unique verse keys visible on the currently open spread for the Right Translation Rail
   const visibleVerseKeys = useMemo(() => {
@@ -1200,11 +1346,11 @@ export default function SurahView({
     ) : (
       <FlowView
         key="flow"
-        verses={verses}
+        surahPages={surahPages ?? [pageMap[`${surahId}:1`] || 1, pageMap[`${surahId}:1`] || 1]}
         pageMap={pageMap}
         fontSize={fontSize}
         translationMap={translationMap}
-        showBismillah={showBismillah}
+        verseTextMap={verseTextMap}
         meta={meta}
         onVisibleChange={setVisibleKeys}
         {...shared}

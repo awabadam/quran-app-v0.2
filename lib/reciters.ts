@@ -46,7 +46,3 @@ export const RECITERS: Reciter[] = [
     arabicName: "سعود الشريم",
   },
 ];
-
-export function getReciterById(id: number): Reciter {
-  return RECITERS.find((r) => r.id === id) ?? RECITERS[0];
-}

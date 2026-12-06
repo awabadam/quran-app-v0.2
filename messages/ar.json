@@ -19,7 +19,6 @@
   "hero": {
     "verseOfTheDay": "آية اليوم",
     "quickRead": "قراءة سريعة",
-    "generating": "جاري الإنشاء...",
     "verseOfTheDayCanvas": "آ ي ة   ا ل ي و م"
   },
   "settings": {
@@ -38,16 +37,10 @@
     "themeSepia": "ورقي",
     "themeLight": "فاتح",
     "autoScroll": "التمرير التلقائي مع التلاوة",
-    "autoScrollDesc": "متابعة الآية النشطة أثناء الاستماع",
-    "dataBackup": "النسخ الاحتياطي",
     "export": "تصدير",
     "import": "استيراد",
-    "resetSettings": "إعادة ضبط الإعدادات",
-    "appearance": "المظهر",
     "accent": "لون التمييز",
     "subtitle": "المظهر والقراءة والصوت في مكان واحد. تُحفظ التغييرات تلقائيًا.",
-    "reading": "القراءة",
-    "audio": "الصوت",
     "data": "البيانات والنسخ الاحتياطي",
     "accentDefault": "الافتراضي",
     "accentCustom": "مخصص",
@@ -62,8 +55,7 @@
     "backupInvalid": "هذا الملف ليس نسخة احتياطية صالحة",
     "preview": "معاينة",
     "accentHintShort": "اسحب لاختيار أي لون.",
-    "translationOff": "الترجمة متوقفة.",
-    "allSettings": "كل الإعدادات"
+    "translationOff": "الترجمة متوقفة."
   },
   "search": {
     "placeholder": "ابحث عن سور، آيات، أو ترجمات...",
@@ -119,6 +111,23 @@
     "previous": "السابق",
     "close": "إغلاق",
     "countLabel": "العدد: {current} من {total}",
+    "viewLabel": "عرض الأذكار",
+    "viewToday": "اليوم",
+    "viewProgress": "التقدّم",
+    "tapsToday": "تكرارات اليوم",
+    "tapsLast7": "تكرارات آخر 7 أيام",
+    "currentStreak": "السلسلة الحالية",
+    "bestStreak": "أطول سلسلة",
+    "daysUnit": "{count, plural, zero {يوم} one {يوم} two {يومان} few {أيام} many {يومًا} other {يوم}}",
+    "todayByCategory": "اليوم حسب القسم",
+    "dailyProgress": "التقدّم اليومي",
+    "chartRange": "مدة الرسم البياني",
+    "rangeDays": "{count, plural, few {# أيام} many {# يومًا} other {# يوم}}",
+    "chartSummary": "تقدّم الأذكار اليومي خلال {days, plural, few {آخر # أيام} other {آخر # يومًا}}: تقدّم في {active} من الأيام، واكتمال جميع الأقسام في {full} منها، و{taps} تكرارًا في المجموع.",
+    "barLabel": "{date}: {done} من {total} ذكرًا، {taps} تكرارًا",
+    "legendFull": "اكتملت جميع الأقسام",
+    "legendPartial": "تقدّم جزئي",
+    "chartEmpty": "سيظهر تقدّمك اليومي هنا مع العدّ.",
     "morning_1_title": "آية الكرسي",
     "morning_1_source": "آية الكرسي - سورة البقرة: 255",
     "morning_1_benefit": "من قالها حين يصبح أُجير من الجن حتى يمسي، ومن قالها حين يمسي أُجير من الجن حتى يصبح.",
@@ -390,7 +399,8 @@
     "loadingPage": "جاري تحميل الصفحة...",
     "notFound": "السورة غير موجودة",
     "surahTitle": "سورة {name} - {arabic}",
-    "surahDescription": "اقرأ سورة {name} ({arabic}) - {count} آيات"
+    "surahDescription": "اقرأ سورة {name} ({arabic}) - {count} آيات",
+    "retry": "حاول مجددًا"
   },
   "browser": {
     "surahs": "السور",
@@ -443,12 +453,6 @@
     "speedLabel": "سرعة التشغيل {rate}x",
     "loadFailed": "تعذّر تحميل الصوت. تحقّق من اتصالك وحاول مجددًا.",
     "recitationFailed": "تعذّر تحميل هذه التلاوة. حاول مجددًا أو اختر قارئًا آخر."
-  },
-  "common": {
-    "next": "التالي",
-    "previous": "السابق",
-    "reset": "إعادة",
-    "close": "إغلاق"
   },
   "share": {
     "share": "مشاركة",

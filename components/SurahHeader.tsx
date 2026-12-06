@@ -2,7 +2,6 @@
 
 import { ArrowLeft, ArrowRight, Loader2, Pause, Play } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import ReadingProgressBar from "./ReadingProgressBar";
 import { useAudio } from "@/context/AudioContext";
 import { useSettings } from "@/context/SettingsContext";
 import { Button } from "@/components/ui/button";
@@ -161,20 +160,5 @@ export function SurahFooterNav({
         <span />
       )}
     </nav>
-  );
-}
-
-/**
- * Page-level header. Flow and spread modes are full-screen readers that draw
- * their own intro, so this renders the intro only in line mode.
- */
-export default function SurahHeader({ meta, className }: { meta: SurahMeta; className?: string }) {
-  const { readingMode } = useSettings();
-
-  return (
-    <>
-      <ReadingProgressBar />
-      {readingMode === "line" && <SurahIntro meta={meta} className={cn("pt-20", className)} />}
-    </>
   );
 }

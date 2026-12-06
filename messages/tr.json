@@ -19,7 +19,6 @@
   "hero": {
     "verseOfTheDay": "Günün Ayeti",
     "quickRead": "Sık okunan",
-    "generating": "Oluşturuluyor...",
     "verseOfTheDayCanvas": "G Ü N Ü N   A Y E T İ"
   },
   "settings": {
@@ -38,16 +37,10 @@
     "themeSepia": "Sepya",
     "themeLight": "Açık",
     "autoScroll": "Sesle otomatik kaydırma",
-    "autoScrollDesc": "Aktif ayeti takip et",
-    "dataBackup": "Veri ve Yedekleme",
     "export": "Dışa aktar",
     "import": "İçe aktar",
-    "resetSettings": "Ayarları sıfırla",
-    "appearance": "Görünüm",
     "accent": "Vurgu rengi",
     "subtitle": "Görünüm, okuma ve ses tek yerde. Değişiklikler otomatik kaydedilir.",
-    "reading": "Okuma",
-    "audio": "Ses",
     "data": "Veri ve yedekleme",
     "accentDefault": "Varsayılan",
     "accentCustom": "Özel",
@@ -62,8 +55,7 @@
     "backupInvalid": "Bu dosya geçerli bir yedek değil",
     "preview": "Önizleme",
     "accentHintShort": "Herhangi bir renk için sürükleyin.",
-    "translationOff": "Çeviri kapalı.",
-    "allSettings": "Tüm ayarlar"
+    "translationOff": "Çeviri kapalı."
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",
@@ -119,6 +111,23 @@
     "previous": "Önceki",
     "close": "Kapat",
     "countLabel": "Sayı: {current} / {total}",
+    "viewLabel": "Zikir görünümü",
+    "viewToday": "Bugün",
+    "viewProgress": "İlerleme",
+    "tapsToday": "Bugünkü tekrar",
+    "tapsLast7": "Son 7 gündeki tekrar",
+    "currentStreak": "Mevcut seri",
+    "bestStreak": "En uzun seri",
+    "daysUnit": "gün",
+    "todayByCategory": "Bölümlere göre bugün",
+    "dailyProgress": "Günlük ilerleme",
+    "chartRange": "Grafik aralığı",
+    "rangeDays": "{count} gün",
+    "chartSummary": "Son {days} günün zikir ilerlemesi: {active} gün ilerleme, {full} gün tüm bölümler tamamlandı, toplam {taps} tekrar.",
+    "barLabel": "{date}: {total} zikirden {done} tamamlandı, {taps} tekrar",
+    "legendFull": "Tüm bölümler tamamlandı",
+    "legendPartial": "Kısmi ilerleme",
+    "chartEmpty": "Saydıkça günlük ilerlemen burada görünecek.",
     "morning_1_title": "Ayetü'l-Kürsi",
     "morning_1_source": "Ayetü'l-Kürsi - Bakara: 255",
     "morning_1_benefit": "Sabah okuyan akşama kadar cinlerden korunur, akşam okuyan sabaha kadar cinlerden korunur.",
@@ -390,7 +399,8 @@
     "loadingPage": "Sayfa yükleniyor...",
     "notFound": "Sure Bulunamadı",
     "surahTitle": "{name} Suresi - {arabic}",
-    "surahDescription": "{name} Suresi ({arabic}) - {count} ayet"
+    "surahDescription": "{name} Suresi ({arabic}) - {count} ayet",
+    "retry": "Tekrar dene"
   },
   "browser": {
     "surahs": "Sureler",
@@ -443,12 +453,6 @@
     "speedLabel": "Oynatma hızı {rate}x",
     "loadFailed": "Ses yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
     "recitationFailed": "Bu tilavet yüklenemedi. Tekrar deneyin veya başka bir kâri seçin."
-  },
-  "common": {
-    "next": "Sonraki",
-    "previous": "Önceki",
-    "reset": "Sıfırla",
-    "close": "Kapat"
   },
   "share": {
     "share": "Paylaş",

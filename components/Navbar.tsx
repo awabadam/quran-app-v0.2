@@ -55,7 +55,7 @@ export default function Navbar() {
   const readingNav = useReadingNav();
   const t = useTranslations("nav");
 
-  // next-intl's usePathname strips the locale prefix: "/1", "/bypage/3"
+  // next-intl's usePathname strips the locale prefix: "/1", not "/en/1"
   const isSurahPage = /^\/\d+$/.test(pathname);
   const currentSurah = useMemo(() => {
     if (!isSurahPage) return null;

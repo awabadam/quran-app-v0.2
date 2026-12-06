@@ -5,11 +5,18 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import StreakBanner from "@/components/StreakBanner";
 import { PageShell, PageHeader } from "@/components/PageShell";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import athkarData from "@/lib/athkar_data.json";
+import AthkarAnalytics from "@/components/athkar/AthkarAnalytics";
 import { getStreakData, getTodayKey, markCategoryCompleted, type StreakData } from "@/lib/streaks";
+import {
+  ATHKAR_BY_CATEGORY,
+  loadTodayCounts,
+  loadHistory,
+  persistDay,
+  progressKey,
+  type Counts,
+  type History,
+} from "@/lib/athkarProgress";
 
-const STORAGE_KEY = "athkar-counts";
-const STORAGE_DATE_KEY = "athkar-counts-date";
 const RING_RADIUS = 54;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
@@ -18,22 +25,6 @@ const DEFAULT_STREAK: StreakData = {
   longestStreak: 0,
   completionLog: {},
 };
-
-function loadCounts(): { [key: string]: number } {
-  if (typeof window === "undefined") return {};
-  try {
-    const savedDate = localStorage.getItem(STORAGE_DATE_KEY);
-    if (savedDate !== getTodayKey()) {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.setItem(STORAGE_DATE_KEY, getTodayKey());
-      return {};
-    }
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : {};
-  } catch {
-    return {};
-  }
-}
 
 function vibrate(pattern: number | number[]) {
   if (typeof navigator !== "undefined" && navigator.vibrate) {
@@ -48,7 +39,11 @@ export default function AthkarPage() {
   const reduceMotion = useReducedMotion();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedThikr, setSelectedThikr] = useState<any>(null);
-  const [counts, setCounts] = useState<{ [key: string]: number }>({});
+  const [view, setView] = useState<"today" | "progress">("today");
+  const [counts, setCounts] = useState<Counts>({});
+  const [history, setHistory] = useState<History>({});
+  // The day the in-memory counts belong to; a tap after midnight starts fresh.
+  const dateRef = useRef("");
   const [streakData, setStreakData] = useState<StreakData>(DEFAULT_STREAK);
   const hydratedRef = useRef(false);
   const [countsLoaded, setCountsLoaded] = useState(false);
@@ -59,7 +54,7 @@ export default function AthkarPage() {
     {
       title: t("morning"),
       key: "morning",
-      data: athkarData.morning,
+      data: ATHKAR_BY_CATEGORY.morning,
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
@@ -71,7 +66,7 @@ export default function AthkarPage() {
     {
       title: t("evening"),
       key: "evening",
-      data: athkarData.evening,
+      data: ATHKAR_BY_CATEGORY.evening,
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
@@ -83,7 +78,7 @@ export default function AthkarPage() {
     {
       title: t("sleep"),
       key: "sleep",
-      data: athkarData.sleep,
+      data: ATHKAR_BY_CATEGORY.sleep,
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
@@ -95,7 +90,7 @@ export default function AthkarPage() {
     {
       title: t("prayer"),
       key: "prayer",
-      data: athkarData.prayer,
+      data: ATHKAR_BY_CATEGORY.prayer,
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
@@ -106,35 +101,52 @@ export default function AthkarPage() {
     },
   ];
 
-  const getCount = (id: string) => counts[id] || 0;
-  const isCompleted = (id: string, maxCount: number) => getCount(id) >= maxCount;
+  const getCount = (category: string, id: number) => counts[progressKey(category, id)] || 0;
+  const isCompleted = (category: string, id: number, maxCount: number) => getCount(category, id) >= maxCount;
 
-  const handleCountChange = useCallback((id: string, newCount: number, maxCount?: number) => {
-    setCounts(prev => ({ ...prev, [id]: newCount }));
+  // True (and the day switched over) when the in-memory counts belong to an earlier day.
+  const rollOver = useCallback(() => {
+    const today = getTodayKey();
+    if (dateRef.current === today) return false;
+    dateRef.current = today;
+    completedCategoriesRef.current.clear();
+    return true;
+  }, []);
+
+  const handleCountChange = useCallback((category: string, id: number, newCount: number, maxCount?: number) => {
+    const rolledOver = rollOver();
+    if (rolledOver) newCount = Math.min(newCount, 1);
+    setCounts(prev => {
+      const next = rolledOver ? {} : { ...prev };
+      const key = progressKey(category, id);
+      if (newCount > 0) next[key] = newCount;
+      else delete next[key];
+      return next;
+    });
     if (newCount === 0) return;
     if (maxCount && newCount >= maxCount) {
       vibrate([50, 30, 100]);
     } else {
       vibrate(15);
     }
-  }, []);
+  }, [rollOver]);
 
-  const getNextThikr = useCallback((currentId: number) => {
-    const currentTab = tabs[selectedIndex];
-    const currentIdx = currentTab.data.findIndex((w: any) => w.id === currentId);
-    for (let i = currentIdx + 1; i < currentTab.data.length; i++) {
-      const w = currentTab.data[i] as any;
-      if (!isCompleted(w.id, w.count)) return w;
+  const getNextThikr = useCallback((category: string, currentId: number) => {
+    const list = tabs.find(tab => tab.key === category)?.data ?? [];
+    const currentIdx = list.findIndex(w => w.id === currentId);
+    for (let i = currentIdx + 1; i < list.length; i++) {
+      const w = list[i];
+      if (!isCompleted(category, w.id, w.count)) return w;
     }
     for (let i = 0; i < currentIdx; i++) {
-      const w = currentTab.data[i] as any;
-      if (!isCompleted(w.id, w.count)) return w;
+      const w = list[i];
+      if (!isCompleted(category, w.id, w.count)) return w;
     }
     return null;
-  }, [selectedIndex, counts]);
+  }, [counts]);
 
-  const getCompletedCount = (tabData: any[]) => {
-    return tabData.filter(wird => isCompleted(wird.id, wird.count)).length;
+  const getCompletedCount = (tab: { key: string; data: { id: number; count: number }[] }) => {
+    return tab.data.filter(wird => isCompleted(tab.key, wird.id, wird.count)).length;
   };
 
   const categoryKeys = tabs.map((tab) => tab.key);
@@ -142,7 +154,7 @@ export default function AthkarPage() {
   useEffect(() => {
     if (!hydratedRef.current) return;
     for (const tab of tabs) {
-      const allDone = tab.data.every((wird: any) => isCompleted(wird.id, wird.count));
+      const allDone = tab.data.every(wird => isCompleted(tab.key, wird.id, wird.count));
       if (allDone && !completedCategoriesRef.current.has(tab.key)) {
         completedCategoriesRef.current.add(tab.key);
         const updated = markCategoryCompleted(tab.key);
@@ -154,11 +166,13 @@ export default function AthkarPage() {
   }, [counts]);
 
   useEffect(() => {
-    const initialCounts = loadCounts();
+    const initialCounts = loadTodayCounts();
+    dateRef.current = getTodayKey();
     setCounts(initialCounts);
+    setHistory(loadHistory());
     setStreakData(getStreakData());
     for (const tab of tabs) {
-      const allDone = tab.data.every((wird: any) => (initialCounts[wird.id] || 0) >= wird.count);
+      const allDone = tab.data.every(wird => (initialCounts[progressKey(tab.key, wird.id)] || 0) >= wird.count);
       if (allDone) {
         completedCategoriesRef.current.add(tab.key);
       }
@@ -167,12 +181,22 @@ export default function AthkarPage() {
     setCountsLoaded(true);
   }, []);
 
+  // A tab left open overnight starts the new day empty when it comes back.
+  useEffect(() => {
+    if (!countsLoaded) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && rollOver()) setCounts({});
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [countsLoaded, rollOver]);
+
   // Persist only once the loaded counts are in state (a ref here let a dev
   // StrictMode effect replay overwrite storage with the initial {}).
   useEffect(() => {
     if (!countsLoaded) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(counts));
-    localStorage.setItem(STORAGE_DATE_KEY, getTodayKey());
+    persistDay(dateRef.current, counts);
+    setHistory(loadHistory());
   }, [counts, countsLoaded]);
 
   // --- Modal helpers ---
@@ -194,7 +218,7 @@ export default function AthkarPage() {
 
   const goToNextThikr = useCallback(() => {
     if (!selectedThikr) return;
-    const next = getNextThikr(selectedThikr.id);
+    const next = getNextThikr(selectedThikr.category, selectedThikr.id);
     if (!next) return;
     vibrate(10);
     setSelectedThikr({ ...next, category: selectedThikr.category });
@@ -202,22 +226,22 @@ export default function AthkarPage() {
 
   const handleModalTap = useCallback(() => {
     if (!selectedThikr) return;
-    if (isCompleted(selectedThikr.id, selectedThikr.count)) {
+    if (isCompleted(selectedThikr.category, selectedThikr.id, selectedThikr.count)) {
       if (Date.now() - completedAtRef.current < 700) return;
       goToNextThikr();
       return;
     }
-    const newCount = getCount(selectedThikr.id) + 1;
+    const newCount = getCount(selectedThikr.category, selectedThikr.id) + 1;
     if (newCount >= selectedThikr.count) {
       completedAtRef.current = Date.now();
     }
-    handleCountChange(selectedThikr.id, newCount, selectedThikr.count);
+    handleCountChange(selectedThikr.category, selectedThikr.id, newCount, selectedThikr.count);
   }, [selectedThikr, counts, handleCountChange, goToNextThikr]);
 
-  const countOnCard = (wird: any) => {
-    const current = getCount(wird.id);
+  const countOnCard = (category: string, wird: { id: number; count: number }) => {
+    const current = getCount(category, wird.id);
     if (current >= wird.count) return;
-    handleCountChange(wird.id, current + 1, wird.count);
+    handleCountChange(category, wird.id, current + 1, wird.count);
   };
 
   // Close the sheet with Escape
@@ -242,133 +266,173 @@ export default function AthkarPage() {
           className="mb-6 md:mb-8"
         />
 
-        <Tabs
-          value={String(selectedIndex)}
-          onValueChange={(val) => setSelectedIndex(Number(val))}
-          className="flex flex-col gap-6"
-        >
-          {/* Four equal columns on mobile (label over count), a row from sm up */}
-          <TabsList className="grid w-full grid-cols-4 bg-surface border-line backdrop-blur-none sm:inline-flex sm:w-auto sm:self-start">
-            {tabs.map((tab, index) => {
-              const completedCount = getCompletedCount(tab.data);
-              const allDone = completedCount === tab.data.length;
-              return (
-                <TabsTrigger
-                  key={tab.key}
-                  value={String(index)}
-                  className="min-w-0 flex-col gap-0.5 px-1 py-1.5 whitespace-normal text-center leading-tight sm:whitespace-nowrap text-ink-3 hover:text-ink hover:bg-ink/5 data-[state=active]:bg-surface-2 data-[state=active]:text-ink focus-visible:ring-0 sm:flex-row sm:gap-2 sm:px-3 sm:py-2"
-                >
-                  <span className="hidden sm:inline-flex">{tab.icon}</span>
-                  <span>{tab.title}</span>
-                  <span
-                    dir="ltr"
-                    className={`text-[11px] font-normal tabular-nums ${allDone ? "text-accent" : "text-ink-3"}`}
-                  >
-                    {completedCount}/{tab.data.length}
-                  </span>
-                </TabsTrigger>
-              );
-            })}
+        <Tabs value={view} onValueChange={(v) => setView(v as "today" | "progress")}>
+          {/* Today / Progress — quieter than the category pills below */}
+          <TabsList
+            aria-label={t("viewLabel")}
+            className="mb-6 flex w-full justify-start gap-6 rounded-none border-0 border-b border-line bg-transparent p-0"
+          >
+            {(["today", "progress"] as const).map((v) => (
+              <TabsTrigger
+                key={v}
+                value={v}
+                className="-mb-px rounded-none border-b-2 border-transparent px-0 py-2.5 text-sm font-normal
+                  text-ink-3 hover:text-ink data-[state=active]:border-ink data-[state=active]:bg-transparent
+                  data-[state=active]:text-ink focus-visible:ring-0"
+              >
+                {v === "today" ? t("viewToday") : t("viewProgress")}
+              </TabsTrigger>
+            ))}
           </TabsList>
 
-          {tabs.map((tab, index) => (
-            <TabsContent key={tab.key} value={String(index)}>
-              <AnimatePresence mode="wait">
-                {selectedIndex === index && (
-                  <motion.div
-                    key={tab.title}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.2, ease: "easeOut" }}
-                  >
-                    {/* Category heading — same family as the page title */}
-                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
-                      <h2 className="text-lg font-english font-medium text-ink text-balance">
-                        {t(`${tab.key}Title`)}
-                      </h2>
-                      <p className="text-[13px] text-ink-3 font-english tabular-nums">
-                        {t("completedOf", { completed: getCompletedCount(tab.data), total: tab.data.length })}
-                      </p>
-                      {getCompletedCount(tab.data) > 0 && (
-                        <button
-                          onClick={() => {
-                            const keys = tab.data.map((w: any) => w.id);
-                            setCounts(prev => {
-                              const next = { ...prev };
-                              keys.forEach((k: number) => delete next[k]);
-                              return next;
-                            });
-                          }}
-                          className="ms-auto text-xs text-ink-3 hover:text-red-400 font-english
-                            px-2 py-1 rounded-lg hover:bg-red-500/10 transition-colors"
-                        >
-                          {t("resetAll")}
-                        </button>
-                      )}
-                    </div>
+          <TabsContent value="progress">
+            {countsLoaded && (
+              <AthkarAnalytics
+                counts={counts}
+                history={history}
+                streakData={streakData}
+                onOpenCategory={(category) => {
+                  setSelectedIndex(Math.max(0, tabs.findIndex((tab) => tab.key === category)));
+                  setView("today");
+                }}
+              />
+            )}
+          </TabsContent>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-                      {tab.data.map((wird: any) => {
-                        const currentCount = getCount(wird.id);
-                        const completed = isCompleted(wird.id, wird.count);
+          <TabsContent value="today">
+            <Tabs
+              value={String(selectedIndex)}
+              onValueChange={(val) => setSelectedIndex(Number(val))}
+              className="flex flex-col gap-6"
+            >
+              {/* Four equal columns on mobile (label over count), a row from sm up */}
+              <TabsList className="grid w-full grid-cols-4 bg-surface border-line backdrop-blur-none sm:inline-flex sm:w-auto sm:self-start">
+                {tabs.map((tab, index) => {
+                  const completedCount = getCompletedCount(tab);
+                  const allDone = completedCount === tab.data.length;
+                  return (
+                    <TabsTrigger
+                      key={tab.key}
+                      value={String(index)}
+                      className="min-w-0 flex-col gap-0.5 px-1 py-1.5 whitespace-normal text-center leading-tight sm:whitespace-nowrap text-ink-3 hover:text-ink hover:bg-ink/5 data-[state=active]:bg-surface-2 data-[state=active]:text-ink focus-visible:ring-0 sm:flex-row sm:gap-2 sm:px-3 sm:py-2"
+                    >
+                      <span className="hidden sm:inline-flex">{tab.icon}</span>
+                      <span>{tab.title}</span>
+                      <span
+                        dir="ltr"
+                        className={`text-[11px] font-normal tabular-nums ${allDone ? "text-accent" : "text-ink-3"}`}
+                      >
+                        {completedCount}/{tab.data.length}
+                      </span>
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
 
-                        return (
-                          <div
-                            key={`${index}-${wird.id}`}
-                            className="group relative flex flex-col gap-2 p-4 sm:p-5 rounded-xl border border-line
-                              bg-surface hover:border-line-strong transition-colors"
-                          >
-                            {/* Whole card opens the thikr; the counter below sits above it */}
+              {tabs.map((tab, index) => (
+                <TabsContent key={tab.key} value={String(index)}>
+                  <AnimatePresence mode="wait">
+                    {selectedIndex === index && (
+                      <motion.div
+                        key={tab.title}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.2, ease: "easeOut" }}
+                      >
+                        {/* Category heading — same family as the page title */}
+                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
+                          <h2 className="text-lg font-english font-medium text-ink text-balance">
+                            {t(`${tab.key}Title`)}
+                          </h2>
+                          <p className="text-[13px] text-ink-3 font-english tabular-nums">
+                            {t("completedOf", { completed: getCompletedCount(tab), total: tab.data.length })}
+                          </p>
+                          {getCompletedCount(tab) > 0 && (
                             <button
-                              onClick={() => setSelectedThikr({ ...wird, category: tab.key })}
-                              className="text-start after:absolute after:inset-0 after:rounded-xl after:content-['']"
+                              onClick={() => {
+                                if (rollOver()) {
+                                  setCounts({});
+                                  return;
+                                }
+                                const keys = tab.data.map(w => progressKey(tab.key, w.id));
+                                setCounts(prev => {
+                                  const next = { ...prev };
+                                  keys.forEach(k => delete next[k]);
+                                  return next;
+                                });
+                              }}
+                              className="ms-auto text-xs text-ink-3 hover:text-red-400 font-english
+                                px-2 py-1 rounded-lg hover:bg-red-500/10 transition-colors"
                             >
-                              <h3 className="font-english font-medium text-sm text-ink">
-                                {t(`${tab.key}_${wird.id}_title`)}
-                              </h3>
+                              {t("resetAll")}
                             </button>
+                          )}
+                        </div>
 
-                            <p
-                              lang="ar"
-                              dir="rtl"
-                              className={`font-Scheherazade_New text-arabic-base leading-[2] line-clamp-2 text-start transition-colors
-                                ${completed ? "text-ink-3" : "text-ink-2"}`}
-                            >
-                              {wird.text}
-                            </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                          {tab.data.map((wird: any) => {
+                            const currentCount = getCount(tab.key, wird.id);
+                            const completed = isCompleted(tab.key, wird.id, wird.count);
 
-                            <div className="mt-auto flex items-center justify-end pt-1">
-                              <button
-                                onClick={() => countOnCard(wird)}
-                                disabled={completed}
-                                aria-label={t("countLabel", { current: currentCount, total: wird.count })}
-                                className={`relative z-10 inline-flex items-center gap-1.5 h-8 min-w-14 px-3 rounded-lg
-                                  text-xs font-english font-medium tabular-nums transition-colors
-                                  ${completed
-                                    ? "bg-accent-soft text-accent cursor-default"
-                                    : currentCount > 0
-                                      ? "border border-accent-line text-ink hover:bg-accent-soft"
-                                      : "border border-line text-ink-2 hover:bg-surface-2 hover:text-ink"
-                                  }`}
+                            return (
+                              <div
+                                key={`${index}-${wird.id}`}
+                                className="group relative flex flex-col gap-2 p-4 sm:p-5 rounded-xl border border-line
+                                  bg-surface hover:border-line-strong transition-colors"
                               >
-                                {completed && (
-                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                                  </svg>
-                                )}
-                                <span dir="ltr">{currentCount} / {wird.count}</span>
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </TabsContent>
-          ))}
+                                {/* Whole card opens the thikr; the counter below sits above it */}
+                                <button
+                                  onClick={() => setSelectedThikr({ ...wird, category: tab.key })}
+                                  className="text-start after:absolute after:inset-0 after:rounded-xl after:content-['']"
+                                >
+                                  <h3 className="font-english font-medium text-sm text-ink">
+                                    {t(`${tab.key}_${wird.id}_title`)}
+                                  </h3>
+                                </button>
+
+                                <p
+                                  lang="ar"
+                                  dir="rtl"
+                                  className={`font-Scheherazade_New text-arabic-base leading-[2] line-clamp-2 text-start transition-colors
+                                    ${completed ? "text-ink-3" : "text-ink-2"}`}
+                                >
+                                  {wird.text}
+                                </p>
+
+                                <div className="mt-auto flex items-center justify-end pt-1">
+                                  <button
+                                    onClick={() => countOnCard(tab.key, wird)}
+                                    disabled={completed}
+                                    aria-label={t("countLabel", { current: currentCount, total: wird.count })}
+                                    className={`relative z-10 inline-flex items-center gap-1.5 h-8 min-w-14 px-3 rounded-lg
+                                      text-xs font-english font-medium tabular-nums transition-colors
+                                      ${completed
+                                        ? "bg-accent-soft text-accent cursor-default"
+                                        : currentCount > 0
+                                          ? "border border-accent-line text-ink hover:bg-accent-soft"
+                                          : "border border-line text-ink-2 hover:bg-surface-2 hover:text-ink"
+                                      }`}
+                                  >
+                                    {completed && (
+                                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                                      </svg>
+                                    )}
+                                    <span dir="ltr">{currentCount} / {wird.count}</span>
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </TabsContent>
+              ))}
+            </Tabs>
+          </TabsContent>
         </Tabs>
       </div>
 
@@ -453,7 +517,7 @@ export default function AthkarPage() {
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); handleModalTap(); }}
-                      aria-label={t("countLabel", { current: getCount(selectedThikr.id), total: selectedThikr.count })}
+                      aria-label={t("countLabel", { current: getCount(selectedThikr.category, selectedThikr.id), total: selectedThikr.count })}
                       className="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center mb-2 flex-shrink-0 rounded-full"
                     >
                       <svg className="absolute inset-0 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
@@ -470,13 +534,13 @@ export default function AthkarPage() {
                           strokeDasharray={RING_CIRCUMFERENCE}
                           initial={false}
                           animate={{
-                            strokeDashoffset: RING_CIRCUMFERENCE * (1 - Math.min(getCount(selectedThikr.id) / selectedThikr.count, 1))
+                            strokeDashoffset: RING_CIRCUMFERENCE * (1 - Math.min(getCount(selectedThikr.category, selectedThikr.id) / selectedThikr.count, 1))
                           }}
                           transition={{ duration: 0.3, ease: "easeOut" }}
                         />
                       </svg>
                       <AnimatePresence mode="wait" initial={false}>
-                        {isCompleted(selectedThikr.id, selectedThikr.count) ? (
+                        {isCompleted(selectedThikr.category, selectedThikr.id, selectedThikr.count) ? (
                           <motion.span
                             key="check"
                             initial={{ opacity: 0, scale: 0.9 }}
@@ -498,7 +562,7 @@ export default function AthkarPage() {
                             transition={{ duration: 0.15 }}
                             className="flex items-baseline gap-1 font-english tabular-nums"
                           >
-                            <span className="text-3xl sm:text-4xl font-medium text-ink">{getCount(selectedThikr.id)}</span>
+                            <span className="text-3xl sm:text-4xl font-medium text-ink">{getCount(selectedThikr.category, selectedThikr.id)}</span>
                             <span className="text-sm text-ink-3">/ {selectedThikr.count}</span>
                           </motion.span>
                         )}
@@ -506,8 +570,8 @@ export default function AthkarPage() {
                     </button>
 
                     <p className="text-xs text-ink-3 font-english mb-6 sm:mb-8">
-                      {isCompleted(selectedThikr.id, selectedThikr.count)
-                        ? getNextThikr(selectedThikr.id) ? t("tapToContinue") : t("completed")
+                      {isCompleted(selectedThikr.category, selectedThikr.id, selectedThikr.count)
+                        ? getNextThikr(selectedThikr.category, selectedThikr.id) ? t("tapToContinue") : t("completed")
                         : t("tapToCount")}
                     </p>
 
@@ -516,7 +580,7 @@ export default function AthkarPage() {
                       lang="ar"
                       dir="rtl"
                       className={`font-Scheherazade_New text-arabic-lg sm:text-arabic-xl text-center text-balance w-full transition-colors duration-300
-                        ${isCompleted(selectedThikr.id, selectedThikr.count) ? "text-ink-2" : "text-ink"}`}
+                        ${isCompleted(selectedThikr.category, selectedThikr.id, selectedThikr.count) ? "text-ink-2" : "text-ink"}`}
                     >
                       {selectedThikr.text}
                     </p>
@@ -546,8 +610,8 @@ export default function AthkarPage() {
                     {/* Next — appears once this thikr is complete */}
                     <div className="mt-8 h-11 flex justify-center">
                       <AnimatePresence mode="wait">
-                        {isCompleted(selectedThikr.id, selectedThikr.count) && (
-                          getNextThikr(selectedThikr.id) ? (
+                        {isCompleted(selectedThikr.category, selectedThikr.id, selectedThikr.count) && (
+                          getNextThikr(selectedThikr.category, selectedThikr.id) ? (
                             <motion.button
                               key="next-btn"
                               initial={{ opacity: 0 }}
@@ -599,11 +663,11 @@ export default function AthkarPage() {
                   </svg>
                 </button>
 
-                {getCount(selectedThikr.id) > 0 && (
+                {getCount(selectedThikr.category, selectedThikr.id) > 0 && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleCountChange(selectedThikr.id, 0);
+                      handleCountChange(selectedThikr.category, selectedThikr.id, 0);
                     }}
                     className="text-xs text-ink-3 hover:text-red-400 transition-colors
                       px-3 py-1.5 rounded-lg hover:bg-red-500/10 font-english"

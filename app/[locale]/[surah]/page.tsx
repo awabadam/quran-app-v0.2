@@ -1,5 +1,5 @@
 import SideMenu from "@/components/SideMenu";
-import React, { Suspense } from "react";
+import { Suspense } from "react";
 import SurahView from "@/components/SurahView";
 import { type SurahMeta } from "@/components/SurahHeader";
 import VerseHighlighter from "./VerseHighlighter";

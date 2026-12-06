@@ -371,6 +371,8 @@ const BACKUP_KEYS = [
   "quran-bookmarks",
   "readingProgress",
   "athkar-streaks",
+  "athkar-progress",
+  "athkar-history",
   "quran-font-size",
   "quran-reading-mode",
   "quran-show-translation",

@@ -22,6 +22,9 @@ const nextConfig = {
     return [
       { source: "/:locale(en|ar|tr)/settings", destination: "/:locale", permanent: true },
       { source: "/settings", destination: "/", permanent: true },
+      // The by-page reader was removed; the surah reader covers it.
+      { source: "/:locale(en|ar|tr)/bypage/:path*", destination: "/:locale", permanent: true },
+      { source: "/bypage/:path*", destination: "/", permanent: true },
     ];
   },
 };

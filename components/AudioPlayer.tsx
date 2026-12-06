@@ -23,7 +23,7 @@ import {
 
 const SPEEDS = [1, 1.25, 1.5, 0.75];
 
-// next-intl's usePathname strips the locale prefix: "/1", "/bypage/3"
+// next-intl's usePathname strips the locale prefix: "/1", not "/en/1"
 const READER_ROUTE = /^\/\d+$/;
 
 function formatTime(sec: number): string {

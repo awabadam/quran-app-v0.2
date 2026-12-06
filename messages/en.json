@@ -19,7 +19,6 @@
   "hero": {
     "verseOfTheDay": "Verse of the Day",
     "quickRead": "Often read",
-    "generating": "Generating...",
     "verseOfTheDayCanvas": "V E R S E   O F   T H E   D A Y"
   },
   "settings": {
@@ -38,16 +37,10 @@
     "themeSepia": "Sepia",
     "themeLight": "Light",
     "autoScroll": "Auto-scroll with audio",
-    "autoScrollDesc": "Follow active verse in Flow view",
-    "dataBackup": "Data & Backup",
     "export": "Export",
     "import": "Import",
-    "resetSettings": "Reset reading settings",
-    "appearance": "Appearance",
     "accent": "Accent",
     "subtitle": "Appearance, reading and audio in one place. Changes save automatically.",
-    "reading": "Reading",
-    "audio": "Audio",
     "data": "Data & backup",
     "accentDefault": "Default",
     "accentCustom": "Custom",
@@ -62,8 +55,7 @@
     "backupInvalid": "That file isn't a valid backup",
     "preview": "Preview",
     "accentHintShort": "Drag to pick any colour.",
-    "translationOff": "Translation is turned off.",
-    "allSettings": "All settings"
+    "translationOff": "Translation is turned off."
   },
   "search": {
     "placeholder": "Search surahs, verses, or translations...",
@@ -119,6 +111,23 @@
     "previous": "Previous",
     "close": "Close",
     "countLabel": "Count: {current} of {total}",
+    "viewLabel": "Athkar view",
+    "viewToday": "Today",
+    "viewProgress": "Progress",
+    "tapsToday": "Taps today",
+    "tapsLast7": "Taps, last 7 days",
+    "currentStreak": "Current streak",
+    "bestStreak": "Best streak",
+    "daysUnit": "{count, plural, one {day} other {days}}",
+    "todayByCategory": "Today by category",
+    "dailyProgress": "Daily progress",
+    "chartRange": "Chart range",
+    "rangeDays": "{count} days",
+    "chartSummary": "Daily athkar progress for the last {days} days: progress on {active} days, every category completed on {full} days, {taps} taps in total.",
+    "barLabel": "{date}: {done} of {total} athkar, {taps} taps",
+    "legendFull": "All categories completed",
+    "legendPartial": "Some progress",
+    "chartEmpty": "Your daily progress will appear here as you count.",
     "morning_1_title": "Ayat Al-Kursi",
     "morning_1_source": "Ayat Al-Kursi - Al-Baqarah: 255",
     "morning_1_benefit": "Whoever recites it in the morning is protected from jinn until evening, and whoever recites it in the evening is protected until morning.",
@@ -390,7 +399,8 @@
     "loadingPage": "Loading page...",
     "notFound": "Surah Not Found",
     "surahTitle": "Surah {name} - {arabic}",
-    "surahDescription": "Read Surah {name} ({arabic}) - {count} verses"
+    "surahDescription": "Read Surah {name} ({arabic}) - {count} verses",
+    "retry": "Try again"
   },
   "browser": {
     "surahs": "Surahs",
@@ -443,12 +453,6 @@
     "speedLabel": "Playback speed {rate}x",
     "loadFailed": "Couldn't load the audio. Check your connection and try again.",
     "recitationFailed": "Couldn't load this recitation. Try again or pick another reciter."
-  },
-  "common": {
-    "next": "Next",
-    "previous": "Previous",
-    "reset": "Reset",
-    "close": "Close"
   },
   "share": {
     "share": "Share",
