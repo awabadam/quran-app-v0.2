@@ -1,58 +1,81 @@
 "use client";
 import { useMemo } from "react";
-import { useTranslations } from "next-intl";
-import { type StreakData, formatLocalDate, getDayStatus } from "@/lib/streaks";
+import { useFormatter, useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
+import { type StreakData, formatLocalDate } from "@/lib/streaks";
 
 interface StreakBannerProps {
   streakData: StreakData;
   categories: string[];
+  className?: string;
 }
 
 /**
- * Quiet streak readout: one line of text over the last seven days as dots.
- * Sized to sit in the page header's action slot.
+ * The streak, said plainly: how many days in a row, the rule that keeps it
+ * going (a day counts once any one category is finished), and the last seven
+ * days with their weekday so the dots read as a week.
+ *
+ * Reads the clock, so render it only after mount.
  */
-export default function StreakBanner({ streakData, categories }: StreakBannerProps) {
+export default function StreakBanner({ streakData, categories, className }: StreakBannerProps) {
   const t = useTranslations("athkar");
+  const format = useFormatter();
+  const log = streakData.completionLog;
 
   const days = useMemo(() => {
-    const result: { date: string; isToday: boolean }[] = [];
+    const out: { key: string; date: Date; isToday: boolean; done: number }[] = [];
     const today = new Date();
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      result.push({ date: formatLocalDate(d), isToday: i === 0 });
+      const key = formatLocalDate(d);
+      const day = log[key] ?? {};
+      out.push({ key, date: d, isToday: i === 0, done: categories.filter((c) => day[c] === true).length });
     }
-    return result;
-  }, []);
+    return out;
+  }, [log, categories]);
 
-  const hasStreak = streakData.currentStreak > 0;
+  const streak = streakData.currentStreak;
+  const todayCounted = days[days.length - 1].done > 0;
+  const rule = streak === 0 ? t("streakRuleStart") : todayCounted ? t("streakRuleKept") : t("streakRuleKeep");
 
   return (
-    <div className="flex flex-col items-end gap-2">
-      <p className="text-xs font-english text-ink-3 tabular-nums">
-        {hasStreak ? t("streakDays", { count: streakData.currentStreak }) : t("noStreak")}
-      </p>
+    <div className={cn("flex items-center gap-5", className)}>
+      <div className="min-w-0 text-end">
+        <p className="text-sm font-english text-ink tabular-nums">
+          {streak > 0 ? t("streakCount", { count: streak }) : t("streakNone")}
+        </p>
+        <p className="mt-0.5 max-w-[13rem] text-xs font-english text-ink-3 text-pretty">{rule}</p>
+      </div>
 
-      {/* Oldest → today, reading in the interface direction */}
-      <div className="flex items-center gap-1.5" aria-hidden="true">
+      {/* Oldest to today, in the reading direction */}
+      <ol className="flex shrink-0 gap-1" aria-label={t("streakWeekLabel")}>
         {days.map((day) => {
-          const status = getDayStatus(day.date, categories, streakData.completionLog);
+          const label = t("streakDayTitle", {
+            date: format.dateTime(day.date, { weekday: "long", day: "numeric", month: "short" }),
+            done: day.done,
+            total: categories.length,
+          });
           return (
-            <span
-              key={day.date}
-              className={`size-2 rounded-full transition-colors duration-300
-                ${status === "full"
-                  ? "bg-accent"
-                  : status === "partial"
-                    ? "bg-accent/40"
-                    : "bg-ink/15"
-                }
-                ${day.isToday ? "ring-1 ring-ink-3 ring-offset-2 ring-offset-bg" : ""}`}
-            />
+            <li key={day.key} title={label} className="flex w-4 flex-col items-center gap-1.5">
+              <span className="sr-only">{label}</span>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-2 rounded-full transition-colors duration-300",
+                  day.done > 0 ? "bg-accent" : day.isToday ? "ring-1 ring-inset ring-ink-3" : "bg-ink/15"
+                )}
+              />
+              <span
+                aria-hidden="true"
+                className={cn("text-[10px] leading-none font-english", day.isToday ? "text-ink-2" : "text-ink-4")}
+              >
+                {format.dateTime(day.date, { weekday: "narrow" })}
+              </span>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </div>
   );
 }

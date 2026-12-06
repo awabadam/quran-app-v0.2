@@ -15,8 +15,10 @@ export function Toaster({ ...props }: ToasterProps) {
           toast:
             "!bg-surface !border !border-line !text-ink !rounded-xl !shadow-pop !font-english !text-xs",
           description: "!text-ink-3",
+          // Undo and other toast actions: a quiet tinted button on the theme's tokens.
+          actionButton: "!bg-ink/[0.08] !text-ink !font-medium !rounded-lg hover:!bg-ink/[0.12]",
           success: "!border-accent-line [&_[data-icon]]:!text-accent",
-          error: "!border-red-500/30",
+          error: "!border-line",
         },
       }}
       {...props}

@@ -22,6 +22,17 @@ interface HeroProps {
   surahName?: string;
 }
 
+/** Drops footnote markers (<sup>1</sup>) with their content, then any other tags. */
+function plainTranslation(html?: string) {
+  return (html ?? "")
+    .replace(/<sup[^>]*>.*?<\/sup>/gi, "")
+    .replace(/<[^>]*>/g, "")
+    .trim();
+}
+
+const quietAction = "border-transparent bg-transparent text-ink-3 hover:border-transparent hover:bg-ink/[0.04] hover:text-ink";
+
+/** Verse of the day: a quiet companion to Continue reading, not a hero card. */
 export default function Hero({ dailyVerse, surahName }: HeroProps) {
   const t = useTranslations("hero");
   const tAudio = useTranslations("audio");
@@ -29,14 +40,13 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
   const tNav = useTranslations("nav");
   const locale = useLocale();
   const { playSurah } = useAudio();
-  const cleanTranslation =
-    dailyVerse?.translations?.[0]?.text?.replace(/<[^>]*>/g, "") || "";
+  const cleanTranslation = plainTranslation(dailyVerse?.translations?.[0]?.text);
 
   const generateShareImage = useCallback(
     () =>
       renderVerseImage({
         arabic: dailyVerse!.text_uthmani,
-        translation: dailyVerse!.translations?.[0]?.text,
+        translation: cleanTranslation,
         reference: dailyVerse!.verse_key,
         surahName: surahName || "",
         arabicName: surahs.find((s) => s.id === dailyVerse!.chapter_id)?.arabic || "",
@@ -44,25 +54,30 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
         appName: tNav("appName"),
         locale,
       }),
-    [dailyVerse, surahName, t, tNav, locale]
+    [dailyVerse, cleanTranslation, surahName, t, tNav, locale]
   );
-
-  const shareBody = dailyVerse
-    ? `${dailyVerse.text_uthmani}\n\n\u201C${cleanTranslation}\u201D\n\n\u2014 ${surahName} ${dailyVerse.verse_key}`
-    : "";
 
   if (!dailyVerse) return null;
 
+  const shareBody = `${dailyVerse.text_uthmani}\n\n“${cleanTranslation}”\n\n— ${surahName} ${dailyVerse.verse_key}`;
   const verseNumber = Number(dailyVerse.verse_key.split(":")[1]);
   const verseHref = `/${dailyVerse.chapter_id}?verse=${verseNumber}`;
 
   return (
-    <article className="flex h-full flex-col gap-7 md:gap-8 md:rounded-2xl md:border md:border-line md:p-10">
-      <Link href={verseHref} className="block rounded-lg">
+    <article className="flex flex-col gap-4 lg:pt-8">
+      <h2 className="text-[13px] text-ink-3 font-english">
+        {t("verseOfTheDay")}
+        <span className="mx-2 text-ink-4" aria-hidden="true">·</span>
+        <bdi>{surahName}</bdi>{" "}
+        <bdi className="tabular-nums">{dailyVerse.verse_key}</bdi>
+      </h2>
+
+      {/* Phones: a long ayah stays an excerpt (4 lines); the link opens it whole in the reader. */}
+      <Link href={verseHref} className="-mx-2 block rounded-lg px-2 transition-colors duration-150 hover:bg-ink/[0.04]">
         <p
           lang="ar"
           dir="rtl"
-          className="font-Scheherazade_New text-start text-[1.6rem] leading-[2.05] text-ink md:text-[2.1rem] md:leading-[2.15]"
+          className="font-Scheherazade_New text-start text-[1.5rem] leading-[2] text-ink max-md:line-clamp-4 md:text-[1.75rem]"
         >
           {dailyVerse.text_uthmani}{" "}
           <AyahMarker
@@ -73,28 +88,20 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
         </p>
       </Link>
 
-      <div className="flex flex-col gap-3">
-        <p className="text-[13px] text-ink-3 font-english">
-          <bdi>{surahName}</bdi>
-          <span className="mx-2 text-ink-4" aria-hidden="true">·</span>
-          <bdi className="tabular-nums">{dailyVerse.verse_key}</bdi>
-          <span className="mx-2 text-ink-4" aria-hidden="true">·</span>
-          {t("verseOfTheDay")}
+      {cleanTranslation && (
+        <p
+          dir="auto"
+          className="max-w-[60ch] text-start text-[15px] leading-relaxed text-ink-2 text-pretty font-english line-clamp-3"
+        >
+          {cleanTranslation}
         </p>
-        {cleanTranslation && (
-          <p
-            dir="auto"
-            className="max-w-[65ch] text-start text-[15px] leading-relaxed text-ink-2 text-pretty font-english line-clamp-4 md:line-clamp-none"
-          >
-            {cleanTranslation}
-          </p>
-        )}
-      </div>
+      )}
 
-      <div className="mt-auto flex flex-wrap items-center gap-2">
+      <div className="-ms-3 flex flex-wrap items-center gap-1">
         <Button
           size="sm"
-          variant="primary"
+          variant="ghost"
+          className="h-10 px-3"
           onClick={() => playSurah(dailyVerse.chapter_id, dailyVerse.verse_key)}
         >
           <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
@@ -105,6 +112,7 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
           title={t("verseOfTheDay")}
           makeImage={generateShareImage}
           filename="verse-of-the-day.png"
+          className={`h-10 px-3 ${quietAction}`}
         />
       </div>
     </article>

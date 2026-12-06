@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 import ThemeBootScript from "@/components/ThemeBootScript";
 import Navbar, { ReadingNavProvider } from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { Scheherazade_New, Inter } from "next/font/google";
+import { Scheherazade_New, Inter, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { SettingsProvider } from "@/context/SettingsContext";
 import { BookmarkProvider } from "@/context/BookmarkContext";
 import { ReadingProgressProvider } from "@/context/ReadingProgressContext";
@@ -28,6 +28,17 @@ const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
   display: "swap",
+});
+
+// Interface text in Arabic (labels, buttons): Inter has no Arabic letters, so they fall
+// back to this sans rather than whatever the device has. Not preloaded: its faces are
+// limited to the Arabic range, so only pages that show Arabic UI text download them.
+const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500"],
+  variable: "--font-ui-arabic",
+  display: "swap",
+  preload: false,
 });
 
 export function generateStaticParams() {
@@ -108,7 +119,7 @@ export default async function LocaleLayout({ children, params }: Props) {
   const dir = locale === "ar" ? "rtl" : "ltr";
 
   return (
-    <html lang={locale} dir={dir} data-scroll-behavior="smooth" data-theme="dark" data-accent="default" suppressHydrationWarning className={`${inter.variable} ${scheherazade.variable} scrollbar-hide`}>
+    <html lang={locale} dir={dir} data-scroll-behavior="smooth" data-theme="dark" data-accent="default" suppressHydrationWarning className={`${inter.variable} ${plexArabic.variable} ${scheherazade.variable} scrollbar-hide`}>
       <head>
         <ThemeBootScript code={themeBootScript} />
       </head>

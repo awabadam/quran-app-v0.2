@@ -2,93 +2,36 @@
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 
+/** One quiet line: name and blurb, developer, data credit. Desktop only (phones have the tab bar). */
 export default function Footer() {
-  const currentYear = new Date().getFullYear();
-  const t = useTranslations('footer');
-
-  const featuredSurahs = [
-    { id: 1, name: "Al-Fatihah" },
-    { id: 36, name: "Ya-Sin" },
-    { id: 55, name: "Ar-Rahman" },
-    { id: 67, name: "Al-Mulk" },
-    { id: 112, name: "Al-Ikhlas" },
-  ];
+  const t = useTranslations("footer");
+  const linkClass =
+    "rounded-sm text-ink-2 underline decoration-ink/20 underline-offset-[3px] transition-colors duration-150 hover:text-ink hover:decoration-ink/50";
 
   return (
-    <footer className="relative mt-auto border-t border-line hidden md:block">
-      <div className="relative w-full px-4 md:px-6 py-14">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-10 mb-10">
-          {/* Brand */}
-          <div>
-            <Link href="/" className="inline-flex items-center gap-2 mb-4 group">
-              <span className="w-7 h-7 rounded-md border border-line-strong flex items-center justify-center text-ink-2 font-bold font-english text-xs">
-                Q
-              </span>
-              <span className="text-ink-2 group-hover:text-ink transition-colors font-english font-medium text-sm">{t('appName')}</span>
-            </Link>
-            <p className="text-ink-3 text-sm font-english leading-relaxed max-w-xs text-pretty">
-              {t('tagline')}
-            </p>
-          </div>
-
-          {/* Featured Surahs */}
-          <div>
-            <h3 className="text-ink-3 font-english font-medium mb-4 text-xs">
-              {t('featured')}
-            </h3>
-            <ul className="space-y-2">
-              {featuredSurahs.map((surah) => (
-                <li key={surah.id}>
-                  <Link
-                    href={`/${surah.id}`}
-                    className="group/item inline-flex items-baseline gap-3 text-sm font-english text-ink-2 hover:text-ink transition-colors"
-                  >
-                    <span className="w-6 shrink-0 text-end text-xs tabular-nums text-ink-3 group-hover/item:text-ink-2 transition-colors">{surah.id}</span>
-                    <bdi>{surah.name}</bdi>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Developer */}
-          <div>
-            <h3 className="text-ink-3 font-english font-medium mb-4 text-xs">
-              {t('developer')}
-            </h3>
-            <Link
-              href="https://awab.design"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex items-center gap-3"
-            >
-              <div className="w-8 h-8 rounded-full border border-line-strong
-                flex items-center justify-center text-ink-2 font-english font-medium text-xs">
-                AE
-              </div>
-              <div>
-                <p className="text-ink-2 font-english text-sm group-hover:text-ink transition-colors">
-                  Awab Elkhalil
-                </p>
-                <p className="text-ink-3 font-english text-xs">awab.design</p>
-              </div>
-            </Link>
-          </div>
-        </div>
-
-        {/* Bottom */}
-        <div className="border-t border-line pt-6 flex flex-col sm:flex-row justify-between items-center gap-3">
-          <p className="text-ink-3 text-xs font-english tabular-nums">
-            {t('copyright', { year: currentYear })}
-          </p>
-          <p className="text-ink-3 text-xs font-english">
-            {t('dataFrom')}{" "}
-            <Link href="https://quran.com" target="_blank" rel="noopener noreferrer"
-              className="text-ink-2 hover:text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink-3 transition-colors">
-              {t('quranApi')}
-            </Link>
-          </p>
-        </div>
+    <footer className="mt-auto hidden md:block">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 px-6 pb-8 pt-12 text-xs text-ink-3 font-english">
+        <p className="min-w-0 text-pretty">
+          <Link href="/" className="text-ink-2 transition-colors duration-150 hover:text-ink">
+            {t("appName")}
+          </Link>
+          <span className="mx-2 text-ink-4" aria-hidden="true">·</span>
+          {t("tagline")}
+        </p>
+        <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+          <span>
+            {t("builtBy")}{" "}
+            <a href="https://awab.design" target="_blank" rel="noopener noreferrer" className={linkClass}>
+              awab.design
+            </a>
+          </span>
+          <span>
+            {t("dataFrom")}{" "}
+            <a href="https://quran.com" target="_blank" rel="noopener noreferrer" className={linkClass}>
+              {t("quranApi")}
+            </a>
+          </span>
+        </p>
       </div>
     </footer>
   );

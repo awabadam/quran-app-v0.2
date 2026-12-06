@@ -269,6 +269,8 @@ const BACKUP_KEYS = [
   "quran-translation-panel",
   "quran-translation-id",
   "quran-tafsir-id",
+  "quran-bookmarks-order",
+  "quran-recent-searches",
 ] as const;
 
 const smallButton =
