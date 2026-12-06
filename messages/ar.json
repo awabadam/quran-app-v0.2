@@ -341,7 +341,12 @@
     "noBookmarks": "لا توجد مرجعيات بعد",
     "hoverToBookmark": "أثناء القراءة، اضغط على علامة نهاية الآية لحفظها هنا.",
     "startReading": "ابدأ القراءة",
-    "remove": "إزالة المرجعية"
+    "remove": "إزالة المرجعية",
+    "add": "أضف هذه الآية إلى المرجعيات",
+    "addVerse": "إضافة الآية {verse} إلى المرجعيات",
+    "removeVerse": "إزالة المرجعية {verse}",
+    "addedToast": "تمت إضافة {surah} {verse} إلى المرجعيات",
+    "removedToast": "تمت إزالة {surah} {verse} من المرجعيات"
   },
   "about": {
     "title": "حول التطبيق",
@@ -398,7 +403,8 @@
     "clearFilters": "مسح الفلاتر",
     "all": "الكل",
     "juzNumber": "الجزء {number}",
-    "verses": "{count} آية"
+    "verses": "{count} آية",
+    "navigateDescription": "تنقّل بين سور القرآن الـ114 وأجزائه الثلاثين"
   },
   "continueReading": {
     "label": "أكمل القراءة",
@@ -431,7 +437,12 @@
     "playFromHere": "تشغيل",
     "previousVerse": "الآية السابقة",
     "nextVerse": "الآية التالية",
-    "close": "إغلاق المشغل"
+    "close": "إغلاق المشغل",
+    "seek": "التنقل في التلاوة",
+    "speed": "سرعة التشغيل",
+    "speedLabel": "سرعة التشغيل {rate}x",
+    "loadFailed": "تعذّر تحميل الصوت. تحقّق من اتصالك وحاول مجددًا.",
+    "recitationFailed": "تعذّر تحميل هذه التلاوة. حاول مجددًا أو اختر قارئًا آخر."
   },
   "common": {
     "next": "التالي",

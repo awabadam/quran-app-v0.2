@@ -341,7 +341,12 @@
     "noBookmarks": "No bookmarks yet",
     "hoverToBookmark": "While reading, tap the verse-end mark to save a verse here.",
     "startReading": "Start reading",
-    "remove": "Remove bookmark"
+    "remove": "Remove bookmark",
+    "add": "Bookmark this verse",
+    "addVerse": "Bookmark verse {verse}",
+    "removeVerse": "Remove bookmark {verse}",
+    "addedToast": "{surah} {verse} bookmarked",
+    "removedToast": "{surah} {verse} removed from bookmarks"
   },
   "about": {
     "title": "About",
@@ -398,7 +403,8 @@
     "clearFilters": "Clear filters",
     "all": "All",
     "juzNumber": "Juz {number}",
-    "verses": "{count} verses"
+    "verses": "{count} verses",
+    "navigateDescription": "Navigate between all 114 surahs and 30 juz"
   },
   "continueReading": {
     "label": "Continue reading",
@@ -431,7 +437,12 @@
     "playFromHere": "Play",
     "previousVerse": "Previous verse",
     "nextVerse": "Next verse",
-    "close": "Close player"
+    "close": "Close player",
+    "seek": "Seek audio",
+    "speed": "Playback speed",
+    "speedLabel": "Playback speed {rate}x",
+    "loadFailed": "Couldn't load the audio. Check your connection and try again.",
+    "recitationFailed": "Couldn't load this recitation. Try again or pick another reciter."
   },
   "common": {
     "next": "Next",

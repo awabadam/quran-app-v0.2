@@ -136,7 +136,7 @@ export default function AudioPlayer({ docked = false }: AudioPlayerProps) {
           : "mx-auto mb-1.5"
       )}
     >
-      {error}
+      {t(error)}
     </p>
   ) : null;
 
@@ -187,7 +187,7 @@ export default function AudioPlayer({ docked = false }: AudioPlayerProps) {
             value={[currentTime]}
             onValueChange={([val]) => seekTo(val)}
             dir="ltr"
-            aria-label="Seek audio"
+            aria-label={t("seek")}
             className="flex-1 min-w-0"
           />
           <span className="shrink-0 text-[11px] text-ink-3 font-english tabular-nums">
@@ -241,8 +241,8 @@ export default function AudioPlayer({ docked = false }: AudioPlayerProps) {
           "h-8 min-w-9 px-1.5 text-[11px] tabular-nums text-ink-3 hover:text-ink hover:bg-ink/5 font-english shrink-0 transition-colors duration-150",
           ghostShape
         )}
-        title="Playback speed"
-        aria-label={`Playback speed ${playbackRate}x`}
+        title={t("speed")}
+        aria-label={t("speedLabel", { rate: String(playbackRate) })}
       >
         {playbackRate}x
       </button>

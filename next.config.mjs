@@ -16,6 +16,14 @@ const withSerwist = withSerwistInit({
 const nextConfig = {
   turbopack: {},
   allowedDevOrigins: ["192.168.1.204"],
+  // Settings used to be a page; they now live on the audio player and header.
+  // Redirects run before the proxy, so send old links straight home.
+  async redirects() {
+    return [
+      { source: "/:locale(en|ar|tr)/settings", destination: "/:locale", permanent: true },
+      { source: "/settings", destination: "/", permanent: true },
+    ];
+  },
 };
 
 export default withSerwist(withNextIntl(nextConfig));

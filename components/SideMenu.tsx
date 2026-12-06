@@ -58,7 +58,7 @@ export default function SideMenu() {
           <div className="pe-8">
             <SheetTitle className="sr-only">{t("surahs")}</SheetTitle>
             <SheetDescription className="sr-only">
-              Navigate between all 114 surahs and 30 juz
+              {t("navigateDescription")}
             </SheetDescription>
             <Tabs
               value={sideTab}

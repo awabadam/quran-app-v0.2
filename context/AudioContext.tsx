@@ -30,7 +30,8 @@ interface AudioContextType {
   surahId: number | null;
   isPlaying: boolean;
   isLoading: boolean;
-  error: string | null;
+  /** Error code; the player maps it to a translated message (audio.loadFailed / audio.recitationFailed). */
+  error: "loadFailed" | "recitationFailed" | null;
   currentTime: number;
   duration: number;
   playbackRate: number;
@@ -57,7 +58,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [surahId, setSurahId] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<"loadFailed" | "recitationFailed" | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playbackRate, setPlaybackRateState] = useState(1);
@@ -144,7 +145,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const handleError = () => {
       setIsLoading(false);
       setIsPlaying(false);
-      setError("Failed to load audio");
+      setError("loadFailed");
     };
 
     audio.addEventListener("timeupdate", handleTimeUpdate);
@@ -267,7 +268,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       } catch (err) {
         if (reqId !== requestIdRef.current) return;
         console.error("Audio playback error:", err);
-        setError("Failed to load recitation");
+        setError("recitationFailed");
         setIsPlaying(false);
       } finally {
         if (reqId === requestIdRef.current) {

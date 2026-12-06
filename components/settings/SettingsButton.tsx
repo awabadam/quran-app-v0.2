@@ -45,6 +45,7 @@ export default function SettingsButton({
       aria-label={t("title")}
       title={t("title")}
       aria-haspopup="dialog"
+      aria-expanded={desktop ? undefined : readingNav?.settingsOpen ?? false}
       onClick={desktop ? undefined : () => readingNav?.setSettingsOpen(true)}
       className={cn(
         "h-8 inline-flex items-center justify-center gap-1.5 shrink-0 rounded-lg text-ink-3 hover:text-ink hover:bg-ink/5 transition-colors duration-150",
@@ -65,7 +66,8 @@ export default function SettingsButton({
       <PopoverContent
         side={side}
         align="end"
-        sideOffset={10}
+        // From the header, clear its bottom border rather than sitting on it.
+        sideOffset={side === "bottom" ? 14 : 10}
         collisionPadding={12}
         className="w-[22rem] p-0 overflow-hidden"
         aria-label={t("title")}
@@ -90,7 +92,7 @@ export function SettingsSheet() {
           <SheetTitle className="text-sm font-medium text-ink font-english">{t("title")}</SheetTitle>
           <SheetDescription className="sr-only">{t("subtitle")}</SheetDescription>
         </SheetHeader>
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-thin p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <SettingsContent />
         </div>
       </SheetContent>

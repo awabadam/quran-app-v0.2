@@ -1,6 +1,7 @@
 "use client";
 
 import { useBookmarks } from "@/context/BookmarkContext";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import AyahMarker from "./AyahMarker";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ export default function VerseCount({
   mark = "reading",
 }: VerseCountProps) {
   const { addBookmark, removeBookmark, isBookmarked } = useBookmarks();
+  const t = useTranslations("bookmarks");
 
   const bookmarked = surahId ? isBookmarked(surahId, count) : false;
   const canBookmark = !!(surahId && surahName && arabicName && verseText);
@@ -34,7 +36,7 @@ export default function VerseCount({
 
     if (bookmarked) {
       removeBookmark(surahId!, count);
-      toast(`${surahName} ${surahId}:${count} removed from bookmarks`);
+      toast(t("removedToast", { surah: surahName!, verse: `${surahId}:${count}` }));
     } else {
       addBookmark({
         surahId: surahId!,
@@ -43,7 +45,7 @@ export default function VerseCount({
         arabicName: arabicName!,
         verseText: verseText!,
       });
-      toast.success(`${surahName} ${surahId}:${count} bookmarked`);
+      toast.success(t("addedToast", { surah: surahName!, verse: `${surahId}:${count}` }));
     }
   };
 
@@ -70,10 +72,10 @@ export default function VerseCount({
       aria-pressed={bookmarked}
       aria-label={
         bookmarked
-          ? `Remove bookmark ${surahId}:${count}`
-          : `Bookmark verse ${surahId}:${count}`
+          ? t("removeVerse", { verse: `${surahId}:${count}` })
+          : t("addVerse", { verse: `${surahId}:${count}` })
       }
-      title={bookmarked ? "Remove bookmark" : "Bookmark this verse"}
+      title={bookmarked ? t("remove") : t("add")}
       className={cn(
         "relative inline-block leading-none mx-[0.06em] px-[0.08em] py-[0.12em] rounded-md cursor-pointer select-none transition-colors duration-150",
         bookmarked ? "bg-accent-soft ring-1 ring-inset ring-accent-line" : "hover:bg-ink/5"

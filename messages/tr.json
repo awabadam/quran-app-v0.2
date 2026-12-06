@@ -341,7 +341,12 @@
     "noBookmarks": "Henüz yer imi yok",
     "hoverToBookmark": "Okurken ayet sonu işaretine dokunarak ayeti buraya kaydedin.",
     "startReading": "Okumaya başla",
-    "remove": "Yer imini kaldır"
+    "remove": "Yer imini kaldır",
+    "add": "Bu ayeti yer imlerine ekle",
+    "addVerse": "{verse} ayetini yer imlerine ekle",
+    "removeVerse": "{verse} yer imini kaldır",
+    "addedToast": "{surah} {verse} yer imlerine eklendi",
+    "removedToast": "{surah} {verse} yer imlerinden kaldırıldı"
   },
   "about": {
     "title": "Hakkında",
@@ -398,7 +403,8 @@
     "clearFilters": "Filtreleri temizle",
     "all": "Tümü",
     "juzNumber": "{number}. Cüz",
-    "verses": "{count} ayet"
+    "verses": "{count} ayet",
+    "navigateDescription": "114 sure ve 30 cüz arasında gezinin"
   },
   "continueReading": {
     "label": "Okumaya devam et",
@@ -431,7 +437,12 @@
     "playFromHere": "Oynat",
     "previousVerse": "Önceki ayet",
     "nextVerse": "Sonraki ayet",
-    "close": "Oynatıcıyı kapat"
+    "close": "Oynatıcıyı kapat",
+    "seek": "Seste ilerle",
+    "speed": "Oynatma hızı",
+    "speedLabel": "Oynatma hızı {rate}x",
+    "loadFailed": "Ses yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+    "recitationFailed": "Bu tilavet yüklenemedi. Tekrar deneyin veya başka bir kâri seçin."
   },
   "common": {
     "next": "Sonraki",
