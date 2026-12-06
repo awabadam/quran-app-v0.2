@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo } from "react";
+import { memo, useState, useMemo } from "react";
 import { surahs, JUZ_START } from "@/lib/surahs";
 import { useTranslations } from "next-intl";
 import { Search } from "lucide-react";
@@ -8,7 +8,13 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-export function FlowIndexRail({ activeSurahId }: { activeSurahId?: number }) {
+/** Memoized: the rail is 114 links and its only prop rarely changes, while the reader
+    around it re-renders on every scroll / audio / settings change. */
+export const FlowIndexRail = memo(function FlowIndexRail({
+  activeSurahId,
+}: {
+  activeSurahId?: number;
+}) {
   const tBrowser = useTranslations("browser");
   const router = useRouter();
   const [tab, setTab] = useState<"surahs" | "juz">("surahs");
@@ -129,4 +135,4 @@ export function FlowIndexRail({ activeSurahId }: { activeSurahId?: number }) {
       </div>
     </aside>
   );
-}
+});
