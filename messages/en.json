@@ -59,7 +59,8 @@
     "backupFailed": "Couldn't export the backup",
     "backupRestored": "Backup restored, reloading…",
     "backupInvalid": "That file isn't a valid backup",
-    "preview": "Preview"
+    "preview": "Preview",
+    "accentHintShort": "Drag to pick any colour."
   },
   "search": {
     "placeholder": "Search surahs, verses, or translations...",

@@ -21,10 +21,14 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import InstallPWA from "@/components/InstallPWA";
 import { Button } from "@/components/ui/button";
 
-// Context so the SideMenu can be opened from the navbar
+// Reader chrome that the navbar / mobile tab bar can open: the surah index
+// sheet (SideMenu) and, on small screens, the reader panel sheet
+// (Translation + Settings) rendered by SurahView's ReaderShell.
 export const ReadingNavContext = createContext<{
   sideMenuOpen: boolean;
   setSideMenuOpen: (v: boolean) => void;
+  readerPanelOpen: boolean;
+  setReaderPanelOpen: (v: boolean) => void;
 } | null>(null);
 
 export function useReadingNav() {
@@ -33,9 +37,10 @@ export function useReadingNav() {
 
 export function ReadingNavProvider({ children }: { children: React.ReactNode }) {
   const [sideMenuOpen, setSideMenuOpen] = useState(false);
+  const [readerPanelOpen, setReaderPanelOpen] = useState(false);
   return (
     <ReadingNavContext.Provider
-      value={{ sideMenuOpen, setSideMenuOpen }}
+      value={{ sideMenuOpen, setSideMenuOpen, readerPanelOpen, setReaderPanelOpen }}
     >
       {children}
     </ReadingNavContext.Provider>

@@ -59,7 +59,8 @@
     "backupFailed": "Yedek dışa aktarılamadı",
     "backupRestored": "Yedek geri yüklendi, yenileniyor…",
     "backupInvalid": "Bu dosya geçerli bir yedek değil",
-    "preview": "Önizleme"
+    "preview": "Önizleme",
+    "accentHintShort": "Herhangi bir renk için sürükleyin."
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",
