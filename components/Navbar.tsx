@@ -1,16 +1,33 @@
 "use client";
+
 import { Link, usePathname } from "@/i18n/navigation";
-import { useState, useEffect, createContext, useContext, useMemo } from "react";
+import { useState, createContext, useContext, useMemo } from "react";
 import { useTranslations } from "next-intl";
+import {
+  Home,
+  Bookmark,
+  Heart,
+  Info,
+  Search,
+  List,
+  Languages,
+  Settings2,
+} from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
 import { surahs } from "@/lib/surahs";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import InstallPWA from "@/components/InstallPWA";
+import { Button } from "@/components/ui/button";
+import SettingsButton, { SettingsSheet } from "@/components/settings/SettingsButton";
 
-// Context so SideMenu and SettingsDrawer can be opened from the navbar
+// Reader chrome that the navbar / mobile tab bar can open: the surah index
+// sheet (SideMenu) and, on small screens, the reader panel sheet
+// (Translation + Settings) rendered by SurahView's ReaderShell.
 export const ReadingNavContext = createContext<{
   sideMenuOpen: boolean;
   setSideMenuOpen: (v: boolean) => void;
+  readerPanelOpen: boolean;
+  setReaderPanelOpen: (v: boolean) => void;
   settingsOpen: boolean;
   setSettingsOpen: (v: boolean) => void;
 } | null>(null);
@@ -21,9 +38,12 @@ export function useReadingNav() {
 
 export function ReadingNavProvider({ children }: { children: React.ReactNode }) {
   const [sideMenuOpen, setSideMenuOpen] = useState(false);
+  const [readerPanelOpen, setReaderPanelOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   return (
-    <ReadingNavContext.Provider value={{ sideMenuOpen, setSideMenuOpen, settingsOpen, setSettingsOpen }}>
+    <ReadingNavContext.Provider
+      value={{ sideMenuOpen, setSideMenuOpen, readerPanelOpen, setReaderPanelOpen, settingsOpen, setSettingsOpen }}
+    >
       {children}
     </ReadingNavContext.Provider>
   );
@@ -33,45 +53,21 @@ export default function Navbar() {
   const { setIsSearchOpen } = useSettings();
   const pathname = usePathname();
   const readingNav = useReadingNav();
-  const [scrolled, setScrolled] = useState(false);
-  const t = useTranslations('nav');
+  const t = useTranslations("nav");
 
-  // Detect if we're on a surah reading page
+  // next-intl's usePathname strips the locale prefix: "/1", not "/en/1"
   const isSurahPage = /^\/\d+$/.test(pathname);
   const currentSurah = useMemo(() => {
     if (!isSurahPage) return null;
-    const id = parseInt(pathname.slice(1));
-    return surahs.find(s => s.id === id) || null;
+    const id = parseInt(pathname.slice(1), 10);
+    return surahs.find((s) => s.id === id) || null;
   }, [isSurahPage, pathname]);
 
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
   const navLinks = [
-    { href: "/", label: t('home'), icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-      </svg>
-    )},
-    { href: "/bookmarks", label: t('bookmarks'), icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round"
-          d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />
-      </svg>
-    )},
-    { href: "/athkar", label: t('athkar'), icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-      </svg>
-    )},
-    { href: "/about", label: t('about'), icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-    )},
+    { href: "/", label: t("home"), Icon: Home },
+    { href: "/bookmarks", label: t("bookmarks"), Icon: Bookmark },
+    { href: "/athkar", label: t("athkar"), Icon: Heart },
+    { href: "/about", label: t("about"), Icon: Info },
   ];
 
   const isActive = (href: string) => {
@@ -79,149 +75,159 @@ export default function Navbar() {
     return pathname.startsWith(href);
   };
 
+  const tabClass =
+    "flex flex-1 flex-col items-center justify-center gap-1 h-full min-w-0 transition-colors duration-150";
+
   return (
     <>
-      <header
-        className={`
-          fixed top-0 left-0 right-0 z-50
-          transition-all duration-500
-          ${scrolled || isSurahPage
-            ? "bg-[hsl(240,6%,7%)]/90 backdrop-blur-2xl border-b border-white/[0.04]"
-            : "bg-transparent"
-          }
-        `}
-      >
-        <div className="max-w-[1440px] mx-auto px-4 md:px-8">
-          <div className="flex items-center justify-between h-12 md:h-14">
-            {/* Logo */}
-            <div className="flex items-center gap-2.5">
-              <Link href="/" className="flex items-center gap-2.5 group">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center
-                  group-hover:bg-emerald-400 transition-colors duration-300">
-                  <span className="text-gray-950 font-bold font-english text-sm">Q</span>
-                </div>
+      <header className="fixed top-0 inset-x-0 z-50 bg-bg/85 backdrop-blur-xl border-b border-line">
+        <div className="w-full px-4 md:px-6">
+          <div className="flex md:grid md:grid-cols-[1fr_auto_1fr] items-center justify-between gap-3 h-14">
+            {/* Start: brand + surah breadcrumb */}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Link href="/" className="flex items-center gap-2.5 flex-shrink-0 rounded-lg">
+                <span className="w-8 h-8 rounded-lg flex items-center justify-center border border-line-strong text-ink-2 font-bold font-english text-sm">
+                  Q
+                </span>
                 {!currentSurah && (
-                  <span className="hidden md:block text-white/90 font-english font-medium text-sm tracking-tight">
-                    {t('appName')}
+                  <span className="hidden md:block text-sm font-english text-ink-2">
+                    {t("appName")}
                   </span>
                 )}
               </Link>
               {currentSurah && (
-                <div className="flex items-center gap-2">
-                  <span className="text-gray-700">/</span>
-                  <span dir="rtl" className="font-Scheherazade_New text-base text-gray-200">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span aria-hidden="true" className="text-ink-4">/</span>
+                  <span lang="ar" dir="rtl" className="font-Scheherazade_New text-base text-ink-2 truncate">
                     {currentSurah.arabic}
                   </span>
-                  <span className="hidden sm:inline text-xs text-gray-500 font-english">
+                  <bdi className="hidden sm:inline text-xs text-ink-3 font-english truncate">
                     {currentSurah.name}
-                  </span>
+                  </bdi>
                 </div>
               )}
             </div>
 
-            {/* Center Navigation */}
-            <nav className="hidden md:flex items-center gap-0.5">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`
-                    relative px-4 py-1.5 rounded-full font-english text-[13px]
-                    transition-all duration-200
-                    ${isActive(link.href)
-                      ? "text-white font-medium"
-                      : "text-gray-500 hover:text-gray-300"
-                    }
-                  `}
-                >
-                  {isActive(link.href) && (
-                    <span className="absolute inset-0 rounded-full bg-white/[0.06] border border-white/[0.06]" />
-                  )}
-                  <span className="relative">{link.label}</span>
-                </Link>
-              ))}
+            {/* Centre: primary nav */}
+            <nav className="hidden md:flex items-center gap-1">
+              {navLinks.map((link) => {
+                const active = isActive(link.href);
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`px-3 py-1.5 rounded-lg font-english text-[13px] transition-colors duration-150 ${
+                      active
+                        ? "bg-ink/5 text-ink font-medium"
+                        : "text-ink-3 hover:text-ink"
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
             </nav>
 
-            {/* Right controls */}
-            <div className="flex items-center gap-2">
+            {/* End: global utilities (reader controls live in the reader shell) */}
+            <div className="flex items-center justify-end gap-1.5 sm:gap-2">
               <InstallPWA />
               <LanguageSwitcher />
-              <button
+              {/* Settings also sit on the audio player; this keeps them one tap away everywhere. */}
+              <SettingsButton side="bottom" className="hidden md:inline-flex" />
+              <Button
+                size="sm"
+                variant="secondary"
                 onClick={() => setIsSearchOpen(true)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full
-                  bg-white/[0.03] hover:bg-white/[0.06]
-                  border border-white/[0.04] hover:border-white/[0.08]
-                  text-gray-500 hover:text-gray-300
-                  transition-all duration-200"
+                aria-label={t("search")}
               >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-                <span className="hidden sm:inline text-[13px] font-english">{t('search')}</span>
-                <kbd className="hidden md:inline text-[10px] text-gray-600 font-english ml-1">
+                <Search className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{t("search")}</span>
+                <kbd className="hidden lg:inline text-[10px] text-ink-3 font-english ms-0.5">
                   ⌘K
                 </kbd>
-              </button>
+              </Button>
             </div>
           </div>
         </div>
       </header>
 
-      {/* Mobile bottom nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50
-        bg-[hsl(240,6%,7%)]/95 backdrop-blur-2xl border-t border-white/[0.04]
-        px-4 py-2 safe-area-bottom">
-        <div className="flex items-center justify-around">
+      {/* Mobile bottom tab bar (fixed 4rem tall + safe area). On surah pages it
+          drives the reader shell: Index opens the surah index sheet, Translation
+          opens the translation sheet. Settings open as a sheet everywhere. */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-bg/90 backdrop-blur-xl border-t border-line safe-area-bottom">
+        <div className="flex items-stretch h-16 px-2">
           {isSurahPage && readingNav ? (
             <>
-              <button
-                onClick={() => readingNav.setSettingsOpen(true)}
-                className="flex flex-col items-center gap-1 px-4 py-2 rounded-xl text-gray-300 active:text-emerald-400 transition-colors"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
-                </svg>
-                <span className="text-[11px] font-english">{t('settings')}</span>
-              </button>
-
-              <Link
-                href="/"
-                className="flex flex-col items-center gap-1 px-4 py-2 rounded-xl text-gray-300 active:text-emerald-400 transition-colors"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                </svg>
-                <span className="text-[11px] font-english">{t('home')}</span>
+              <Link href="/" className={`${tabClass} text-ink-3 active:text-ink`}>
+                <Home className="w-5 h-5" strokeWidth={1.75} />
+                <span className="text-[11px] font-english">{t("home")}</span>
               </Link>
 
               <button
+                type="button"
                 onClick={() => readingNav.setSideMenuOpen(true)}
-                className="flex flex-col items-center gap-1 px-4 py-2 rounded-xl text-gray-300 active:text-emerald-400 transition-colors"
+                aria-haspopup="dialog"
+                aria-expanded={readingNav.sideMenuOpen}
+                className={`${tabClass} text-ink-3 active:text-ink`}
               >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-                </svg>
-                <span className="text-[11px] font-english">{t('index')}</span>
+                <List className="w-5 h-5" strokeWidth={1.75} />
+                <span className="text-[11px] font-english">{t("index")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => readingNav.setReaderPanelOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={readingNav.readerPanelOpen}
+                className={`${tabClass} text-ink-3 active:text-ink`}
+              >
+                <Languages className="w-5 h-5" strokeWidth={1.75} />
+                <span className="text-[11px] font-english">{t("translation")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => readingNav.setSettingsOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={readingNav.settingsOpen}
+                className={`${tabClass} text-ink-3 active:text-ink`}
+              >
+                <Settings2 className="w-5 h-5" strokeWidth={1.75} />
+                <span className="text-[11px] font-english">{t("settings")}</span>
               </button>
             </>
           ) : (
-            navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`
-                  flex flex-col items-center gap-1 px-4 py-2 rounded-xl
-                  transition-all duration-200
-                  ${isActive(link.href) ? "text-emerald-400" : "text-gray-300"}
-                `}
-              >
-                {link.icon}
-                <span className="text-[11px] font-english">{link.label}</span>
-              </Link>
-            ))
+            navLinks.map(({ href, label, Icon }) => {
+              const active = isActive(href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={`${tabClass} ${active ? "text-accent" : "text-ink-3 active:text-ink"}`}
+                >
+                  <Icon className="w-5 h-5" strokeWidth={1.75} />
+                  <span className="text-[11px] font-english truncate max-w-full px-1">{label}</span>
+                </Link>
+              );
+            })
+          )}
+          {!(isSurahPage && readingNav) && readingNav && (
+            <button
+              type="button"
+              onClick={() => readingNav.setSettingsOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={readingNav.settingsOpen}
+              className={`${tabClass} text-ink-3 active:text-ink`}
+            >
+              <Settings2 className="w-5 h-5" strokeWidth={1.75} />
+              <span className="text-[11px] font-english">{t("settings")}</span>
+            </button>
           )}
         </div>
       </nav>
+      <SettingsSheet />
     </>
   );
 }

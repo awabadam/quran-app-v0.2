@@ -2,84 +2,130 @@ import Hero from "@/components/Hero";
 import FeatureCards from "@/components/FeatureCards";
 import SurahBrowser from "@/components/SurahBrowser";
 import { Link } from "@/i18n/navigation";
+import { Bookmark, Heart } from "lucide-react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { getLocaleTranslation } from "@/lib/translations";
+import { PageShell } from "@/components/PageShell";
 
-export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
+const QUICK_SURAHS = [
+  { id: 18, name: "Al-Kahf", arabic: "الكهف" },
+  { id: 36, name: "Ya-Sin", arabic: "يس" },
+  { id: 55, name: "Ar-Rahman", arabic: "الرحمن" },
+  { id: 67, name: "Al-Mulk", arabic: "الملك" },
+];
+
+async function fetchJson(url: string, revalidate: number) {
+  try {
+    const res = await fetch(url, { next: { revalidate } });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export default async function Home({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("nav");
-  const [chaptersRes, verseRes, juzRes] = await Promise.all([
-    fetch("https://api.quran.com/api/v4/chapters?language=en", {
-      next: { revalidate: 3600 },
-    }),
-    fetch(
-      "https://api.quran.com/api/v4/verses/random?language=en&translations=20&fields=text_uthmani,chapter_id,verse_number,verse_key",
-      { next: { revalidate: 86400 } }
+  const tHero = await getTranslations("hero");
+  const translation = getLocaleTranslation(locale);
+
+  const [chaptersData, verseData, juzData] = await Promise.all([
+    fetchJson(
+      `https://api.quran.com/api/v4/chapters?language=${translation.language}`,
+      3600
     ),
-    fetch("https://api.quran.com/api/v4/juzs", {
-      next: { revalidate: 86400 },
-    }),
+    fetchJson(
+      `https://api.quran.com/api/v4/verses/random?language=${translation.language}&translations=${translation.id}&fields=text_uthmani,chapter_id,verse_number,verse_key`,
+      86400
+    ),
+    fetchJson("https://api.quran.com/api/v4/juzs", 86400),
   ]);
 
-  const chaptersData = await chaptersRes.json();
-  const verseData = await verseRes.json();
   const dailyVerse = verseData?.verse;
-
-  const juzData = await juzRes.json();
-
   const surahName = dailyVerse
-    ? chaptersData.chapters?.find((ch: any) => ch.id === dailyVerse.chapter_id)?.name_simple
+    ? chaptersData?.chapters?.find((ch: any) => ch.id === dailyVerse.chapter_id)
+        ?.name_simple
     : undefined;
 
   return (
-    <main className="min-h-screen w-full pt-16">
-      <section className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-6 md:py-10 space-y-4 md:space-y-6">
-        {/* Verse of the Day — top, full width */}
-        <Hero dailyVerse={dailyVerse} surahName={surahName} />
+    <PageShell size="wide">
+      <div className="flex flex-col gap-14 md:gap-20">
+        {/* Verse of the day + a quiet utility column. On mobile, Continue
+            reading comes first so a long verse never hides it. */}
+        <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-6">
+          <div className="lg:col-span-8 lg:row-span-2 lg:row-start-1">
+            <Hero dailyVerse={dailyVerse} surahName={surahName} />
+          </div>
 
-        {/* Quick Actions */}
-        <div className="grid grid-cols-2 gap-3">
-          <Link
-            href="/bookmarks"
-            className="flex items-center gap-3 p-3.5 rounded-xl
-              bg-white/[0.03] border border-white/[0.05]
-              hover:bg-white/[0.05] hover:border-emerald-500/20
-              transition-all duration-200 group"
+          <div className="order-first empty:hidden lg:order-none lg:col-span-4 lg:col-start-9 lg:row-start-1">
+            <FeatureCards />
+          </div>
+
+          <nav
+            aria-label={tHero("quickRead")}
+            className="flex flex-col lg:col-span-4 lg:col-start-9"
           >
-            <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/15
-              flex items-center justify-center group-hover:bg-emerald-500/15 transition-colors">
-              <svg className="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                <path strokeLinecap="round" strokeLinejoin="round"
-                  d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />
-              </svg>
+            <div className="hidden md:flex flex-col">
+              <Link
+                href="/bookmarks"
+                className="flex items-center gap-3 px-3 py-2 -mx-3 rounded-lg text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-150 font-english"
+              >
+                <Bookmark className="w-4 h-4 text-ink-3" aria-hidden="true" />
+                {t("bookmarks")}
+              </Link>
+              <Link
+                href="/athkar"
+                className="flex items-center gap-3 px-3 py-2 -mx-3 rounded-lg text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-150 font-english"
+              >
+                <Heart className="w-4 h-4 text-ink-3" aria-hidden="true" />
+                {t("athkar")}
+              </Link>
+              <div className="my-3 h-px bg-line" />
             </div>
-            <span className="text-sm text-gray-400 font-english group-hover:text-white transition-colors">{t('bookmarks')}</span>
-          </Link>
-          <Link
-            href="/athkar"
-            className="flex items-center gap-3 p-3.5 rounded-xl
-              bg-white/[0.03] border border-white/[0.05]
-              hover:bg-white/[0.05] hover:border-emerald-500/20
-              transition-all duration-200 group"
-          >
-            <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/15
-              flex items-center justify-center group-hover:bg-emerald-500/15 transition-colors">
-              <svg className="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-              </svg>
-            </div>
-            <span className="text-sm text-gray-400 font-english group-hover:text-white transition-colors">{t('athkar')}</span>
-          </Link>
-        </div>
 
-        {/* Continue Reading — highlighted, most-used action */}
-        <FeatureCards />
-      </section>
+            <h2 className="pb-2 text-xs text-ink-3 font-english">
+              {tHero("quickRead")}
+            </h2>
+            <ul className="flex flex-col">
+              {QUICK_SURAHS.map((s) => (
+                <li key={s.id}>
+                  <Link
+                    href={`/${s.id}`}
+                    className="flex items-center gap-3 px-3 py-2 -mx-3 rounded-lg hover:bg-surface-2 transition-colors duration-150"
+                  >
+                    <span className="w-5 shrink-0 text-xs tabular-nums text-ink-3 font-english">
+                      {s.id}
+                    </span>
+                    <bdi className="min-w-0 flex-1 truncate text-sm text-ink-2 font-english">
+                      {s.name}
+                    </bdi>
+                    <span
+                      lang="ar"
+                      dir="rtl"
+                      className="font-Scheherazade_New text-lg leading-none text-ink-2"
+                    >
+                      {s.arabic}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </section>
 
-      {/* Surah/Juz Browser — main content */}
-      <section id="surahs" className="w-full max-w-[1440px] mx-auto px-4 md:px-8 pb-12 md:pb-20">
-        <SurahBrowser chapters={chaptersData.chapters ?? []} juzs={juzData.juzs ?? []} />
-      </section>
-    </main>
+        <section id="surahs" className="scroll-mt-24">
+          <SurahBrowser
+            chapters={chaptersData?.chapters ?? []}
+            juzs={juzData?.juzs ?? []}
+          />
+        </section>
+      </div>
+    </PageShell>
   );
 }

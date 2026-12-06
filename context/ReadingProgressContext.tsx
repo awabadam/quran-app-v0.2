@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
 import { surahs } from "@/lib/surahs";
 
 interface ReadingProgress {
@@ -23,35 +23,46 @@ export function ReadingProgressProvider({ children }: { children: ReactNode }) {
 
   // Load from localStorage on mount
   useEffect(() => {
-    const saved = localStorage.getItem('readingProgress');
+    const saved = localStorage.getItem("readingProgress");
     if (saved) {
       try {
         setLastRead(JSON.parse(saved));
       } catch (e) {
-        console.error('Failed to parse reading progress:', e);
+        console.error("Failed to parse reading progress:", e);
       }
     }
   }, []);
 
-  const saveProgress = (surahId: number, verseNumber?: number) => {
-    const surah = surahs.find(s => s.id === surahId);
-    if (surah) {
+  const saveProgress = useCallback((surahId: number, verseNumber?: number) => {
+    const surah = surahs.find((s) => s.id === surahId);
+    if (!surah) return;
+
+    setLastRead((prev) => {
+      const nextVerse =
+        verseNumber ?? (prev?.surahId === surah.id ? prev.verseNumber : 1);
+      if (prev && prev.surahId === surah.id && prev.verseNumber === nextVerse) {
+        return prev;
+      }
       const progress: ReadingProgress = {
         surahId: surah.id,
         surahName: surah.name,
         surahArabic: surah.arabic,
-        verseNumber: verseNumber || lastRead?.verseNumber || 1,
+        verseNumber: nextVerse,
         timestamp: new Date().toISOString(),
       };
-      setLastRead(progress);
-      localStorage.setItem('readingProgress', JSON.stringify(progress));
-    }
-  };
+      try {
+        localStorage.setItem("readingProgress", JSON.stringify(progress));
+      } catch {}
+      return progress;
+    });
+  }, []);
 
-  const clearProgress = () => {
+  const clearProgress = useCallback(() => {
     setLastRead(null);
-    localStorage.removeItem('readingProgress');
-  };
+    try {
+      localStorage.removeItem("readingProgress");
+    } catch {}
+  }, []);
 
   return (
     <ReadingProgressContext.Provider value={{ lastRead, saveProgress, clearProgress }}>

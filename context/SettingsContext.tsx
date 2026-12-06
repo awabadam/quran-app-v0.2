@@ -1,7 +1,48 @@
 "use client";
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 
-type ReadingMode = "flow" | "spread";
+export type ReadingMode = "flow" | "line" | "spread";
+export type ReadingTheme = "dark" | "sepia" | "light";
+/** "default" = the app's emerald; otherwise a hue (0–360) + chroma (0–0.16) from the colour wheel. */
+export type AccentColor = "default" | { h: number; c: number };
+
+export const DEFAULT_ACCENT = { h: 162, c: 0.15 };
+export const MAX_ACCENT_CHROMA = 0.16;
+
+function applyAccent(accent: AccentColor) {
+  const root = document.documentElement;
+  if (accent === "default") {
+    root.dataset.accent = "default";
+    root.style.removeProperty("--accent-h");
+    root.style.removeProperty("--accent-c");
+  } else {
+    root.dataset.accent = "custom";
+    root.style.setProperty("--accent-h", String(accent.h));
+    root.style.setProperty("--accent-c", String(accent.c));
+  }
+}
+
+function parseAccent(raw: string | null): AccentColor {
+  if (!raw || raw === "default") return "default";
+  try {
+    const v = JSON.parse(raw);
+    if (typeof v?.h === "number" && typeof v?.c === "number") {
+      return { h: ((v.h % 360) + 360) % 360, c: Math.min(Math.max(v.c, 0), MAX_ACCENT_CHROMA) };
+    }
+  } catch {}
+  return "default";
+}
+
+const THEME_COLORS: Record<ReadingTheme, string> = {
+  dark: "#131316",
+  sepia: "#f5efe2",
+  light: "#fbfbfc",
+};
+
+function applyTheme(theme: ReadingTheme) {
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLORS[theme]);
+}
 
 type SettingsContextType = {
   fontSize: number;
@@ -14,29 +55,63 @@ type SettingsContextType = {
   setReadingMode: (mode: ReadingMode) => void;
   showTranslation: boolean;
   setShowTranslation: (show: boolean) => void;
+  autoScroll: boolean;
+  setAutoScroll: (enabled: boolean) => void;
+  theme: ReadingTheme;
+  setTheme: (theme: ReadingTheme) => void;
+  accent: AccentColor;
+  setAccent: (accent: AccentColor) => void;
+  resetSettings: () => void;
 };
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
 
+const DEFAULTS = {
+  fontSize: 28,
+  readingMode: "flow" as ReadingMode,
+  showTranslation: true,
+  autoScroll: true,
+  theme: "dark" as ReadingTheme,
+  accent: "default" as AccentColor,
+};
+
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
-  const [fontSize, setFontSize] = useState(28);
+  const [fontSize, setFontSize] = useState(DEFAULTS.fontSize);
   const [fontFace, setFontFace] = useState("Scheherazade_New");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [readingMode, setReadingMode] = useState<ReadingMode>("flow");
-  const [showTranslation, setShowTranslation] = useState(true);
+  const [readingMode, setReadingMode] = useState<ReadingMode>(DEFAULTS.readingMode);
+  const [showTranslation, setShowTranslation] = useState(DEFAULTS.showTranslation);
+  const [autoScroll, setAutoScroll] = useState(DEFAULTS.autoScroll);
+  const [theme, setThemeState] = useState<ReadingTheme>(DEFAULTS.theme);
+  const [accent, setAccentState] = useState<AccentColor>(DEFAULTS.accent);
 
   useEffect(() => {
     const savedSize = localStorage.getItem("quran-font-size");
     if (savedSize) setFontSize(Number(savedSize));
 
     const savedMode = localStorage.getItem("quran-reading-mode") as ReadingMode;
-    if (savedMode) setReadingMode(savedMode);
+    if (savedMode === "flow" || savedMode === "line" || savedMode === "spread") setReadingMode(savedMode);
 
     const savedTranslation = localStorage.getItem("quran-show-translation");
     if (savedTranslation !== null) setShowTranslation(savedTranslation === "true");
 
+    const savedAutoScroll = localStorage.getItem("quran-auto-scroll");
+    if (savedAutoScroll !== null) setAutoScroll(savedAutoScroll === "true");
+
+    const savedTheme = localStorage.getItem("quran-theme") as ReadingTheme;
+    if (savedTheme === "dark" || savedTheme === "sepia" || savedTheme === "light") {
+      setThemeState(savedTheme);
+      applyTheme(savedTheme);
+    } else {
+      applyTheme("dark");
+    }
+
+    const savedAccent = parseAccent(localStorage.getItem("quran-accent"));
+    setAccentState(savedAccent);
+    applyAccent(savedAccent);
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setIsSearchOpen((prev) => !prev);
       }
@@ -45,20 +120,46 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const handleSetFontSize = (size: number) => {
+  const handleSetFontSize = useCallback((size: number) => {
     setFontSize(size);
     localStorage.setItem("quran-font-size", size.toString());
-  };
+  }, []);
 
-  const handleSetReadingMode = (mode: ReadingMode) => {
+  const handleSetReadingMode = useCallback((mode: ReadingMode) => {
     setReadingMode(mode);
     localStorage.setItem("quran-reading-mode", mode);
-  };
+  }, []);
 
-  const handleSetShowTranslation = (show: boolean) => {
+  const handleSetShowTranslation = useCallback((show: boolean) => {
     setShowTranslation(show);
     localStorage.setItem("quran-show-translation", String(show));
-  };
+  }, []);
+
+  const handleSetAutoScroll = useCallback((enabled: boolean) => {
+    setAutoScroll(enabled);
+    localStorage.setItem("quran-auto-scroll", String(enabled));
+  }, []);
+
+  const handleSetTheme = useCallback((nextTheme: ReadingTheme) => {
+    setThemeState(nextTheme);
+    localStorage.setItem("quran-theme", nextTheme);
+    applyTheme(nextTheme);
+  }, []);
+
+  const handleSetAccent = useCallback((nextAccent: AccentColor) => {
+    setAccentState(nextAccent);
+    localStorage.setItem("quran-accent", nextAccent === "default" ? "default" : JSON.stringify(nextAccent));
+    applyAccent(nextAccent);
+  }, []);
+
+  const resetSettings = useCallback(() => {
+    handleSetFontSize(DEFAULTS.fontSize);
+    handleSetReadingMode(DEFAULTS.readingMode);
+    handleSetShowTranslation(DEFAULTS.showTranslation);
+    handleSetAutoScroll(DEFAULTS.autoScroll);
+    handleSetTheme(DEFAULTS.theme);
+    handleSetAccent(DEFAULTS.accent);
+  }, [handleSetFontSize, handleSetReadingMode, handleSetShowTranslation, handleSetAutoScroll, handleSetTheme, handleSetAccent]);
 
   return (
     <SettingsContext.Provider
@@ -73,6 +174,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         setReadingMode: handleSetReadingMode,
         showTranslation,
         setShowTranslation: handleSetShowTranslation,
+        autoScroll,
+        setAutoScroll: handleSetAutoScroll,
+        theme,
+        setTheme: handleSetTheme,
+        accent,
+        setAccent: handleSetAccent,
+        resetSettings,
       }}
     >
       {children}

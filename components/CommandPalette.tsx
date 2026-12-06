@@ -1,11 +1,19 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
-import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { Loader2, Search, CornerDownLeft } from "lucide-react";
 import { surahs } from "@/lib/surahs";
+import { getLocaleTranslation } from "@/lib/translations";
 import { useRouter } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import { useSettings } from "@/context/SettingsContext";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 
 interface VerseResult {
   verse_key: string;
@@ -15,67 +23,114 @@ interface VerseResult {
 
 const hasArabic = (text: string) => /[\u0600-\u06FF]/.test(text);
 
+function parseDirectVerseJump(query: string) {
+  const match = query.trim().match(/^(\d{1,3})\s*[:\s]\s*(\d{1,3})$/);
+  if (!match) return null;
+  const surahId = Number(match[1]);
+  const verseNum = Number(match[2]);
+  if (surahId < 1 || surahId > 114 || verseNum < 1) return null;
+  const surah = surahs.find((s) => s.id === surahId);
+  if (!surah) return null;
+  return { surah, verseNum, path: `/${surahId}?verse=${verseNum}` };
+}
+
 export default function CommandPalette() {
   const { isSearchOpen, setIsSearchOpen } = useSettings();
   const [query, setQuery] = useState("");
   const [verseResults, setVerseResults] = useState<VerseResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
   const router = useRouter();
   const debounceRef = useRef<NodeJS.Timeout>(undefined);
-  const t = useTranslations('search');
+  const t = useTranslations("search");
+  const locale = useLocale();
+  const searchLang = getLocaleTranslation(locale).language;
 
-  // Filter surahs locally (instant)
-  const filteredSurahs =
-    query === ""
-      ? []
-      : surahs.filter((surah) => {
-          return (
-            surah.name.toLowerCase().includes(query.toLowerCase()) ||
-            surah.arabic.includes(query) ||
-            surah.id.toString() === query
-          );
-        });
+  const directJump = useMemo(() => parseDirectVerseJump(query), [query]);
 
-  // Debounced verse search (API call)
-  const searchVerses = useCallback(async (q: string) => {
-    if (!q || q.length < 3) {
-      setVerseResults([]);
-      return;
+  const filteredSurahs = useMemo(() => {
+    const trimmed = query.trim();
+    if (trimmed === "") return [];
+    return surahs
+      .filter(
+        (surah) =>
+          surah.name.toLowerCase().includes(trimmed.toLowerCase()) ||
+          surah.arabic.includes(trimmed) ||
+          surah.id.toString() === trimmed
+      )
+      .slice(0, 5);
+  }, [query]);
+
+  const navItems = useMemo(() => {
+    const items: { key: string; path: string }[] = [];
+    if (directJump) {
+      items.push({ key: `jump-${directJump.path}`, path: directJump.path });
     }
-
-    setSearching(true);
-    try {
-      const langParam = hasArabic(q) ? "" : "&language=en";
-      const res = await fetch(
-        `https://api.quran.com/api/v4/search?q=${encodeURIComponent(q)}${langParam}&size=5&page=1`
-      );
-      if (!res.ok) { setVerseResults([]); return; }
-      const text = await res.text();
-      if (!text) { setVerseResults([]); return; }
-      const data = JSON.parse(text);
-      setVerseResults(data?.search?.results || []);
-    } catch {
-      setVerseResults([]);
-    } finally {
-      setSearching(false);
+    for (const surah of filteredSurahs) {
+      items.push({ key: `surah-${surah.id}`, path: `/${surah.id}` });
     }
-  }, []);
+    for (const result of verseResults) {
+      const [surahId, verseNum] = result.verse_key.split(":");
+      items.push({
+        key: `verse-${result.verse_key}`,
+        path: `/${surahId}?verse=${verseNum}`,
+      });
+    }
+    return items;
+  }, [directJump, filteredSurahs, verseResults]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query, verseResults.length]);
+
+  const searchVerses = useCallback(
+    async (q: string) => {
+      if (!q || q.length < 3) {
+        setVerseResults([]);
+        return;
+      }
+
+      setSearching(true);
+      try {
+        const langParam = hasArabic(q) ? "" : `&language=${searchLang}`;
+        const res = await fetch(
+          `https://api.quran.com/api/v4/search?q=${encodeURIComponent(q)}${langParam}&size=5&page=1`
+        );
+        if (!res.ok) {
+          setVerseResults([]);
+          return;
+        }
+        const text = await res.text();
+        if (!text) {
+          setVerseResults([]);
+          return;
+        }
+        const data = JSON.parse(text);
+        setVerseResults(data?.search?.results || []);
+      } catch {
+        setVerseResults([]);
+      } finally {
+        setSearching(false);
+      }
+    },
+    [searchLang]
+  );
 
   useEffect(() => {
     clearTimeout(debounceRef.current);
-    if (query.length >= 3) {
-      debounceRef.current = setTimeout(() => searchVerses(query), 400);
+    if (query.trim().length >= 3 && !directJump) {
+      debounceRef.current = setTimeout(() => searchVerses(query.trim()), 400);
     } else {
       setVerseResults([]);
     }
     return () => clearTimeout(debounceRef.current);
-  }, [query, searchVerses]);
+  }, [query, directJump, searchVerses]);
 
-  // Reset on close
   useEffect(() => {
     if (!isSearchOpen) {
       setQuery("");
       setVerseResults([]);
+      setActiveIndex(0);
     }
   }, [isSearchOpen]);
 
@@ -84,171 +139,241 @@ export default function CommandPalette() {
     router.push(path);
   };
 
-  const hasResults = filteredSurahs.length > 0 || verseResults.length > 0;
+  const hasResults =
+    !!directJump || filteredSurahs.length > 0 || verseResults.length > 0;
+
+  const jumpIdx = directJump ? 0 : -1;
+  const surahStartIdx = directJump ? 1 : 0;
+  const verseStartIdx = surahStartIdx + filteredSurahs.length;
 
   return (
-    <Transition show={isSearchOpen}>
-      <Dialog as="div" className="relative z-50" onClose={setIsSearchOpen}>
-        <TransitionChild
-          enter="ease-out duration-200"
-          enterFrom="opacity-0"
-          enterTo="opacity-100"
-          leave="ease-in duration-150"
-          leaveFrom="opacity-100"
-          leaveTo="opacity-0"
-        >
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
-        </TransitionChild>
+    <Dialog open={isSearchOpen} onOpenChange={setIsSearchOpen}>
+      <DialogContent
+        hideClose
+        className="top-[18%] translate-y-0 p-0 overflow-hidden"
+      >
+        <DialogTitle className="sr-only">{t("searchQuran")}</DialogTitle>
+        <DialogDescription className="sr-only">
+          {t("searchByName")}
+        </DialogDescription>
 
-        <div className="fixed inset-0 z-10 overflow-y-auto p-4 sm:p-6 md:p-20">
-          <TransitionChild
-            enter="ease-out duration-200"
-            enterFrom="opacity-0 scale-95"
-            enterTo="opacity-100 scale-100"
-            leave="ease-in duration-150"
-            leaveFrom="opacity-100 scale-100"
-            leaveTo="opacity-0 scale-95"
-          >
-            <DialogPanel className="mx-auto max-w-lg transform overflow-hidden rounded-2xl
-              bg-[hsl(240,5%,10%)] border border-white/[0.06] shadow-2xl transition-all">
-
-              {/* Search input */}
-              <div className="relative border-b border-white/[0.04]">
-                <div className="pointer-events-none absolute inset-y-0 left-4 flex items-center">
-                  {searching ? (
-                    <div className="w-4 h-4 border-2 border-emerald-500/30 border-t-emerald-500 rounded-full animate-spin" />
-                  ) : (
-                    <svg className="h-4 w-4 text-gray-500" viewBox="0 0 20 20" fill="currentColor">
-                      <path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clipRule="evenodd" />
-                    </svg>
-                  )}
-                </div>
-                <input
-                  className="h-12 w-full border-0 bg-transparent pl-11 pr-4 text-gray-100
-                    placeholder:text-gray-600 focus:ring-0 text-sm font-english outline-none"
-                  placeholder={t('placeholder')}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && query.length >= 3) {
-                      navigate(`/search?q=${encodeURIComponent(query)}`);
-                    }
-                  }}
-                  autoComplete="off"
-                  autoFocus
-                />
-              </div>
-
-              <div className="max-h-96 overflow-y-auto">
-                {/* Surah matches */}
-                {filteredSurahs.length > 0 && (
-                  <div>
-                    <p className="px-4 pt-3 pb-1 text-[11px] text-gray-600 font-english uppercase tracking-wider">
-                      {t('surahs')}
-                    </p>
-                    {filteredSurahs.slice(0, 5).map((surah) => (
-                      <button
-                        key={surah.id}
-                        onClick={() => navigate(`/${surah.id}`)}
-                        className="w-full flex cursor-pointer select-none rounded-xl p-2.5 mx-1 transition-colors hover:bg-white/[0.04]"
-                        style={{ width: "calc(100% - 8px)" }}
-                      >
-                        <div className="flex flex-auto items-center gap-3">
-                          <div className="flex h-8 w-8 flex-none items-center justify-center rounded-lg
-                            bg-white/[0.04] text-gray-500 text-xs font-english font-medium">
-                            {surah.id}
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-sm text-gray-200 font-english text-left">{surah.name}</span>
-                            <span className="text-xs text-gray-600 font-Scheherazade_New text-left">{surah.arabic}</span>
-                          </div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Verse matches */}
-                {verseResults.length > 0 && (
-                  <div>
-                    <p className="px-4 pt-3 pb-1 text-[11px] text-gray-600 font-english uppercase tracking-wider">
-                      {t('verses')}
-                    </p>
-                    {verseResults.map((result) => {
-                      const [surahId, verseNum] = result.verse_key.split(":");
-                      const translationText = result.translations?.[0]?.text?.replace(/<[^>]*>/g, "") || "";
-                      return (
-                        <button
-                          key={result.verse_key}
-                          onClick={() => navigate(`/${surahId}?verse=${verseNum}`)}
-                          className="w-full text-left p-2.5 mx-1 rounded-xl transition-colors hover:bg-white/[0.04]"
-                          style={{ width: "calc(100% - 8px)" }}
-                        >
-                          <div className="flex items-start gap-3">
-                            <span className="text-xs font-english text-emerald-400 font-medium mt-0.5 shrink-0">
-                              {result.verse_key}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <p dir="rtl" className="text-sm text-gray-300 font-Scheherazade_New leading-relaxed truncate">
-                                {result.text}
-                              </p>
-                              {translationText && (
-                                <p className="text-xs text-gray-600 font-english truncate mt-0.5">
-                                  {translationText}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* See all results link */}
-                {query.length >= 3 && (
-                  <button
-                    onClick={() => navigate(`/search?q=${encodeURIComponent(query)}`)}
-                    className="w-full p-3 text-center text-xs text-emerald-400 hover:text-emerald-300
-                      hover:bg-white/[0.03] transition-colors border-t border-white/[0.04] font-english"
-                  >
-                    {t('seeAllResults', { query })} →
-                  </button>
-                )}
-
-                {/* Loading state */}
-                {searching && verseResults.length === 0 && filteredSurahs.length === 0 && (
-                  <div className="py-8 text-center">
-                    <p className="text-sm text-gray-600 font-english">{t('searching')}</p>
-                  </div>
-                )}
-
-                {/* No results */}
-                {query.length >= 3 && !searching && !hasResults && (
-                  <div className="py-8 text-center">
-                    <p className="text-sm text-gray-600 font-english">{t('noResults')}</p>
-                  </div>
-                )}
-
-                {/* Empty state */}
-                {query === "" && (
-                  <div className="py-12 px-6 text-center">
-                    <p className="text-sm text-gray-400 font-english">{t('searchQuran')}</p>
-                    <p className="mt-1 text-xs text-gray-700 font-english">{t('searchByName')}</p>
-                  </div>
-                )}
-
-                {/* Typing hint */}
-                {query.length > 0 && query.length < 3 && filteredSurahs.length === 0 && (
-                  <div className="py-8 text-center">
-                    <p className="text-xs text-gray-600 font-english">{t('typeAtLeast')}</p>
-                  </div>
-                )}
-              </div>
-            </DialogPanel>
-          </TransitionChild>
+        {/* Search input */}
+        <div className="relative border-b border-line focus-within:border-accent-line transition-colors duration-150">
+          <div className="pointer-events-none absolute inset-y-0 start-4 flex items-center">
+            {searching ? (
+              <Loader2 className="h-4 w-4 text-accent animate-spin" />
+            ) : (
+              <Search className="h-4 w-4 text-ink-3" />
+            )}
+          </div>
+          <input
+            className="h-12 w-full border-0 bg-transparent ps-11 pe-4 text-ink
+              placeholder:text-ink-3 focus:ring-0 text-sm font-english outline-none"
+            placeholder={t("placeholder")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                if (navItems.length > 0) {
+                  setActiveIndex((prev) => (prev + 1) % navItems.length);
+                }
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                if (navItems.length > 0) {
+                  setActiveIndex(
+                    (prev) => (prev - 1 + navItems.length) % navItems.length
+                  );
+                }
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                if (navItems[activeIndex]) {
+                  navigate(navItems[activeIndex].path);
+                } else if (query.trim().length >= 3) {
+                  navigate(`/search?q=${encodeURIComponent(query.trim())}`);
+                }
+              }
+            }}
+            autoComplete="off"
+            autoFocus
+          />
         </div>
-      </Dialog>
-    </Transition>
+
+        <div className="max-h-96 overflow-y-auto scrollbar-thin">
+          {/* Direct Surah:Verse jump */}
+          {directJump && (
+            <div className="p-1.5">
+              <p className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-ink-3 font-english">
+                {t("verses")}
+              </p>
+              <button
+                onClick={() => navigate(directJump.path)}
+                onMouseEnter={() => setActiveIndex(jumpIdx)}
+                className={`w-full flex items-center justify-between cursor-pointer select-none rounded-lg p-2.5 transition-colors duration-150 ${
+                  activeIndex === jumpIdx
+                    ? "bg-accent-soft"
+                    : "hover:bg-ink/5"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Badge variant="emerald">
+                    {directJump.surah.id}:{directJump.verseNum}
+                  </Badge>
+                  <div className="flex flex-col text-start">
+                    <bdi className="text-sm text-ink font-english">
+                      {directJump.surah.name}
+                    </bdi>
+                    <span lang="ar" className="text-start text-sm text-ink-3 font-Scheherazade_New">
+                      {directJump.surah.arabic}
+                    </span>
+                  </div>
+                </div>
+                <CornerDownLeft className="w-3.5 h-3.5 text-ink-3 me-1 rtl:-scale-x-100" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {/* Surah matches */}
+          {filteredSurahs.length > 0 && (
+            <div className="p-1.5">
+              <p className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-ink-3 font-english">
+                {t("surahs")}
+              </p>
+              {filteredSurahs.map((surah, idx) => {
+                const itemIdx = surahStartIdx + idx;
+                const isSelected = activeIndex === itemIdx;
+                return (
+                  <button
+                    key={surah.id}
+                    onClick={() => navigate(`/${surah.id}`)}
+                    onMouseEnter={() => setActiveIndex(itemIdx)}
+                    className={`w-full flex items-center justify-between cursor-pointer select-none rounded-lg p-2.5 transition-colors duration-150 ${
+                      isSelected ? "bg-ink/[0.07]" : "hover:bg-ink/5"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-surface-2 text-ink-3 text-xs font-english font-medium tabular-nums">
+                        {surah.id}
+                      </div>
+                      <div className="flex flex-col text-start">
+                        <bdi className="text-sm text-ink font-english">
+                          {surah.name}
+                        </bdi>
+                        <span lang="ar" className="text-start text-sm text-ink-3 font-Scheherazade_New">
+                          {surah.arabic}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Verse matches */}
+          {verseResults.length > 0 && (
+            <div className="p-1.5">
+              <p className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-ink-3 font-english">
+                {t("verses")}
+              </p>
+              {verseResults.map((result, idx) => {
+                const [surahId, verseNum] = result.verse_key.split(":");
+                const translationText =
+                  result.translations?.[0]?.text?.replace(/<[^>]*>/g, "") || "";
+                const itemIdx = verseStartIdx + idx;
+                const isSelected = activeIndex === itemIdx;
+                return (
+                  <button
+                    key={result.verse_key}
+                    onClick={() => navigate(`/${surahId}?verse=${verseNum}`)}
+                    onMouseEnter={() => setActiveIndex(itemIdx)}
+                    className={`w-full text-start p-2.5 rounded-lg transition-colors duration-150 ${
+                      isSelected ? "bg-ink/[0.07]" : "hover:bg-ink/5"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <Badge variant="emerald" className="mt-0.5 shrink-0">
+                        {result.verse_key}
+                      </Badge>
+                      <div className="min-w-0 flex-1">
+                        <p
+                          lang="ar"
+                          dir="rtl"
+                          className="text-base text-ink font-Scheherazade_New leading-relaxed truncate"
+                        >
+                          {result.text}
+                        </p>
+                        {translationText && (
+                          <p dir="ltr" lang="en" className="text-start text-xs text-ink-3 font-english truncate mt-0.5">
+                            {translationText}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* See all results link */}
+          {query.trim().length >= 3 && !directJump && (
+            <button
+              onClick={() =>
+                navigate(`/search?q=${encodeURIComponent(query.trim())}`)
+              }
+              className="w-full p-3 text-center text-xs text-accent
+                hover:bg-ink/5 transition-colors duration-150 border-t border-line font-english"
+            >
+              {t("seeAllResults", { query: query.trim() })}
+            </button>
+          )}
+
+          {/* Loading state */}
+          {searching &&
+            verseResults.length === 0 &&
+            filteredSurahs.length === 0 && (
+              <div className="py-8 text-center">
+                <p className="text-sm text-ink-3 font-english">
+                  {t("searching")}
+                </p>
+              </div>
+            )}
+
+          {/* No results */}
+          {query.trim().length >= 3 && !searching && !hasResults && (
+            <div className="py-8 text-center">
+              <p className="text-sm text-ink-3 font-english">
+                {t("noResults")}
+              </p>
+            </div>
+          )}
+
+          {/* Empty state */}
+          {query === "" && (
+            <div className="py-12 px-6 text-center">
+              <p className="text-sm text-ink-2 font-english">
+                {t("searchQuran")}
+              </p>
+              <p className="mt-1 text-xs text-ink-3 font-english text-pretty">
+                {t("searchByName")}
+              </p>
+            </div>
+          )}
+
+          {/* Typing hint */}
+          {query.trim().length > 0 &&
+            query.trim().length < 3 &&
+            !directJump &&
+            filteredSurahs.length === 0 && (
+              <div className="py-8 text-center">
+                <p className="text-xs text-ink-3 font-english">
+                  {t("typeAtLeast")}
+                </p>
+              </div>
+            )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

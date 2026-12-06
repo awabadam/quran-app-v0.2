@@ -1,9 +1,11 @@
 "use client";
 import { useState, useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { motion, AnimatePresence } from "framer-motion";
 import ChapterCard from "./ChapterCard";
 import JuzCard from "./JuzCard";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Search } from "lucide-react";
 
 interface Juz {
   id: number;
@@ -23,23 +25,6 @@ interface Chapter {
 }
 
 type RevelationFilter = "all" | "makkah" | "madinah";
-
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.02, delayChildren: 0.05 },
-  },
-} as const;
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 16 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { type: "spring" as const, stiffness: 150, damping: 20 },
-  },
-} as const;
 
 export default function SurahBrowser({ chapters, juzs = [] }: { chapters: Chapter[]; juzs?: Juz[] }) {
   const t = useTranslations("browser");
@@ -80,151 +65,133 @@ export default function SurahBrowser({ chapters, juzs = [] }: { chapters: Chapte
     return { range, firstSurahId: firstId, firstVerse };
   };
 
+  const gridClass =
+    "grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-3 lg:gap-x-10 xl:grid-cols-4";
+
   return (
     <div>
-      {/* Header + Toolbar */}
-      <div className="flex flex-col gap-6 mb-10">
-        <div>
-          <div className="flex items-center gap-4 mb-1.5">
-            <button
-              onClick={() => setBrowseMode("surahs")}
-              className={`text-xl md:text-2xl font-semibold font-english transition-colors duration-200
-                ${browseMode === "surahs" ? "text-white" : "text-gray-600 hover:text-gray-400"}`}
-            >
-              {t("surahs")}
-            </button>
-            <span className="text-gray-700">|</span>
-            <button
-              onClick={() => setBrowseMode("juz")}
-              className={`text-xl md:text-2xl font-semibold font-english transition-colors duration-200
-                ${browseMode === "juz" ? "text-white" : "text-gray-600 hover:text-gray-400"}`}
-            >
-              {t("juz")}
-            </button>
-          </div>
-          <p className="text-gray-600 font-english text-sm">
+      {/* Heading row: mirrors the 8/4 split of the hero above, so the search
+          and filter line up with the side column. */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-center lg:gap-x-10">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:col-span-8">
+          <h2 className="sr-only">
+            {browseMode === "surahs" ? t("surahs") : t("juz")}
+          </h2>
+          <Tabs
+            value={browseMode}
+            onValueChange={(v) => setBrowseMode(v as BrowseMode)}
+          >
+            {/* Sized to match the revelation filter's segmented control. */}
+            <TabsList className="h-10 gap-0.5 rounded-lg p-0.5">
+              <TabsTrigger value="surahs" className="h-full rounded-md py-0">{t("surahs")}</TabsTrigger>
+              <TabsTrigger value="juz" className="h-full rounded-md py-0">{t("juz")}</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <p className="text-[13px] text-ink-3 font-english">
             {browseMode === "surahs" ? t("chaptersDescription") : t("partsDescription")}
           </p>
         </div>
 
         {browseMode === "surahs" && (
-          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-            {/* Search */}
-            <div className="relative flex-1 sm:max-w-[280px]">
-              <svg
-                className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-600"
-                fill="none" viewBox="0 0 24 24" stroke="currentColor"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <input
-                type="text"
+          <div className="flex flex-wrap items-center gap-2 lg:col-span-4">
+            <div className="relative min-w-[12rem] flex-1">
+              <Search
+                className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+                aria-hidden="true"
+              />
+              <Input
+                aria-label={t("searchPlaceholder")}
                 placeholder={t("searchPlaceholder")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-full
-                  bg-white/[0.03] border border-white/[0.05]
-                  text-gray-200 placeholder-gray-600 font-english text-sm
-                  focus:outline-none focus:border-emerald-500/30 focus:bg-white/[0.05]
-                  transition-all duration-200"
+                className="h-10 ps-10"
               />
             </div>
 
-            {/* Filter pills */}
-            <div className="flex items-center gap-1">
-              {filterPills.map((pill) => (
-                <button
-                  key={pill.value}
-                  onClick={() => setRevelationFilter(pill.value)}
-                  className={`px-3.5 py-1.5 rounded-full font-english text-[13px] transition-all duration-200
-                    ${revelationFilter === pill.value
-                      ? "bg-emerald-500 text-gray-950 font-medium"
-                      : "text-gray-500 hover:text-gray-300 hover:bg-white/[0.04]"
+            <div className="inline-flex h-10 items-center gap-0.5 rounded-lg border border-line bg-surface p-0.5"
+            >
+              {filterPills.map((pill) => {
+                const active = revelationFilter === pill.value;
+                return (
+                  <button
+                    key={pill.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setRevelationFilter(pill.value)}
+                    className={`h-full rounded-md px-3 text-xs font-english transition-colors duration-150 ${
+                      active
+                        ? "bg-surface-2 text-ink font-medium"
+                        : "text-ink-3 hover:text-ink"
                     }`}
-                >
-                  {pill.label}
-                </button>
-              ))}
+                  >
+                    {pill.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
       </div>
 
-      {/* Results count */}
-      {browseMode === "surahs" && (searchQuery || revelationFilter !== "all") && (
-        <p className="text-xs text-gray-600 font-english mb-4">
-          {t("surahCount", { count: filtered.length })}
-        </p>
-      )}
+      <div className="mt-6">
+        {/* Results count */}
+        {browseMode === "surahs" && (searchQuery || revelationFilter !== "all") && (
+          <p className="mb-3 text-xs tabular-nums text-ink-3 font-english" aria-live="polite">
+            {t("surahCount", { count: filtered.length })}
+          </p>
+        )}
 
-      {/* Grid */}
-      {browseMode === "surahs" && (
-        <AnimatePresence mode="wait">
-          {filtered.length > 0 ? (
-            <motion.div
-              key={`${searchQuery}-${revelationFilter}`}
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 md:gap-4"
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-            >
+        {browseMode === "surahs" &&
+          (filtered.length > 0 ? (
+            <div className={gridClass}>
               {filtered.map((chapter) => (
-                <motion.div key={chapter.id} variants={itemVariants} layout>
-                  <ChapterCard
-                    id={chapter.id}
-                    arName={chapter.name_arabic}
-                    enName={chapter.name_simple}
-                    verses={chapter.verses_count}
-                    place={chapter.revelation_place}
-                  />
-                </motion.div>
+                <ChapterCard
+                  key={chapter.id}
+                  id={chapter.id}
+                  arName={chapter.name_arabic}
+                  enName={chapter.name_simple}
+                  verses={chapter.verses_count}
+                  place={chapter.revelation_place}
+                />
               ))}
-            </motion.div>
+            </div>
           ) : (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="text-center py-20"
-            >
-              <p className="text-gray-600 font-english text-sm">{t("noSurahs")}</p>
+            <div className="border-t border-line py-16 text-center">
+              <p className="text-sm text-ink-3 font-english">{t("noSurahs")}</p>
               <button
-                onClick={() => { setSearchQuery(""); setRevelationFilter("all"); }}
-                className="mt-2 text-xs text-emerald-500 hover:text-emerald-400 font-english transition-colors"
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setRevelationFilter("all");
+                }}
+                className="mt-3 rounded-md text-sm text-accent hover:underline underline-offset-4 font-english"
               >
                 {t("clearFilters")}
               </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      )}
+            </div>
+          ))}
 
-      {browseMode === "juz" && (
-        <motion.div
-          key="juz-grid"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 md:gap-4"
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-        >
-          {juzs
-            .filter((j, i, arr) => arr.findIndex((x) => x.juz_number === j.juz_number) === i)
-            .sort((a, b) => a.juz_number - b.juz_number)
-            .map((juz) => {
-              const { range, firstSurahId, firstVerse } = getJuzSurahRange(juz);
-              return (
-                <motion.div key={juz.juz_number} variants={itemVariants} layout>
+        {browseMode === "juz" && (
+          <div className={gridClass}>
+            {juzs
+              .filter((j, i, arr) => arr.findIndex((x) => x.juz_number === j.juz_number) === i)
+              .sort((a, b) => a.juz_number - b.juz_number)
+              .map((juz) => {
+                const { range, firstSurahId, firstVerse } = getJuzSurahRange(juz);
+                return (
                   <JuzCard
+                    key={juz.juz_number}
                     juzNumber={juz.juz_number}
                     versesCount={juz.verses_count}
                     surahRange={range}
                     firstSurahId={firstSurahId}
                     firstVerse={firstVerse}
                   />
-                </motion.div>
-              );
-            })}
-        </motion.div>
-      )}
+                );
+              })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

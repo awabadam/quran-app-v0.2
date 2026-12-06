@@ -12,7 +12,7 @@ export default function Loading() {
           
           {/* Bismillah Skeleton */}
           <div className="mt-8 flex justify-center">
-            <div className="h-16 w-64 bg-gray-800/50 rounded-xl animate-pulse" />
+            <div className="h-16 w-64 bg-surface-2 rounded-xl animate-pulse motion-reduce:animate-none" />
           </div>
           
           {/* Verses Skeleton */}

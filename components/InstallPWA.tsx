@@ -16,36 +16,42 @@ export default function InstallPWA() {
     return (
       <>
         <button
+          type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-full
-            bg-emerald-500/10 hover:bg-emerald-500/15
-            border border-emerald-500/20 hover:border-emerald-500/30
-            text-emerald-400 hover:text-emerald-300
-            transition-all duration-200"
+          className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg
+            bg-accent-soft hover:bg-accent/20
+            border border-accent-line
+            text-accent
+            transition-colors duration-150"
         >
           <DownloadIcon />
-          <span className="hidden sm:inline text-[13px] font-english">
+          <span className="hidden sm:inline text-xs font-english">
             {t("install")}
           </span>
         </button>
 
         {showIOSGuide && (
           <div
-            className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50"
             onClick={() => setShowIOSGuide(false)}
           >
             <div
-              className="w-full sm:max-w-sm mx-auto bg-[hsl(240,6%,10%)] border border-white/[0.06]
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="ios-install-title"
+              className="w-full sm:max-w-sm mx-auto bg-surface border border-line shadow-pop
                 rounded-t-2xl sm:rounded-2xl p-6 space-y-4 safe-area-bottom"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-white font-english font-medium">
+                <h3 id="ios-install-title" className="text-ink font-english font-medium text-balance">
                   {t("iosTitle")}
                 </h3>
                 <button
+                  type="button"
                   onClick={() => setShowIOSGuide(false)}
-                  className="text-gray-500 hover:text-gray-300 transition-colors"
+                  aria-label="Close"
+                  className="-me-1.5 w-8 h-8 rounded-lg flex items-center justify-center text-ink-3 hover:text-ink hover:bg-ink/5 transition-colors duration-150"
                 >
                   <svg
                     className="w-5 h-5"
@@ -63,24 +69,24 @@ export default function InstallPWA() {
                 </button>
               </div>
 
-              <ol className="space-y-3 text-sm text-gray-400 font-english">
+              <ol className="space-y-3 text-sm text-ink-2 font-english">
                 <li className="flex items-start gap-3">
-                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 text-xs font-medium">
+                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-accent-soft border border-accent-line flex items-center justify-center text-accent text-xs font-medium tabular-nums">
                     1
                   </span>
                   <span>
                     {t("iosStep1")}{" "}
-                    <ShareIcon className="inline w-4 h-4 text-blue-400 -mt-0.5" />
+                    <ShareIcon className="inline w-4 h-4 text-accent -mt-0.5" />
                   </span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 text-xs font-medium">
+                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-accent-soft border border-accent-line flex items-center justify-center text-accent text-xs font-medium tabular-nums">
                     2
                   </span>
                   <span>{t("iosStep2")}</span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 text-xs font-medium">
+                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-accent-soft border border-accent-line flex items-center justify-center text-accent text-xs font-medium tabular-nums">
                     3
                   </span>
                   <span>{t("iosStep3")}</span>
@@ -97,14 +103,15 @@ export default function InstallPWA() {
   return (
     <button
       onClick={install}
-      className="flex items-center gap-2 px-3 py-1.5 rounded-full
-        bg-emerald-500/10 hover:bg-emerald-500/15
-        border border-emerald-500/20 hover:border-emerald-500/30
-        text-emerald-400 hover:text-emerald-300
-        transition-all duration-200"
+      type="button"
+      className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg
+        bg-accent-soft hover:bg-accent/20
+        border border-accent-line
+        text-accent
+        transition-colors duration-150"
     >
       <DownloadIcon />
-      <span className="hidden sm:inline text-[13px] font-english">
+      <span className="hidden sm:inline text-xs font-english">
         {t("install")}
       </span>
     </button>
@@ -114,6 +121,7 @@ export default function InstallPWA() {
 function DownloadIcon() {
   return (
     <svg
+      aria-hidden="true"
       className="w-3.5 h-3.5"
       fill="none"
       viewBox="0 0 24 24"

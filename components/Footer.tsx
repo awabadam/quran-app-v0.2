@@ -15,25 +15,25 @@ export default function Footer() {
   ];
 
   return (
-    <footer className="relative mt-auto border-t border-white/[0.04] hidden md:block">
-      <div className="relative max-w-[1440px] mx-auto px-4 md:px-8 py-14">
+    <footer className="relative mt-auto border-t border-line hidden md:block">
+      <div className="relative w-full px-4 md:px-6 py-14">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-10 mb-10">
           {/* Brand */}
           <div>
             <Link href="/" className="inline-flex items-center gap-2 mb-4 group">
-              <div className="w-7 h-7 rounded-md bg-emerald-500 flex items-center justify-center">
-                <span className="text-gray-950 font-bold font-english text-xs">Q</span>
-              </div>
-              <span className="text-white/80 font-english font-medium text-sm">{t('appName')}</span>
+              <span className="w-7 h-7 rounded-md border border-line-strong flex items-center justify-center text-ink-2 font-bold font-english text-xs">
+                Q
+              </span>
+              <span className="text-ink-2 group-hover:text-ink transition-colors font-english font-medium text-sm">{t('appName')}</span>
             </Link>
-            <p className="text-gray-600 text-sm font-english leading-relaxed max-w-xs">
+            <p className="text-ink-3 text-sm font-english leading-relaxed max-w-xs text-pretty">
               {t('tagline')}
             </p>
           </div>
 
           {/* Featured Surahs */}
           <div>
-            <h3 className="text-gray-500 font-english font-medium mb-4 text-xs uppercase tracking-wider">
+            <h3 className="text-ink-3 font-english font-medium mb-4 text-xs">
               {t('featured')}
             </h3>
             <ul className="space-y-2">
@@ -41,10 +41,10 @@ export default function Footer() {
                 <li key={surah.id}>
                   <Link
                     href={`/${surah.id}`}
-                    className="text-gray-600 hover:text-gray-300 transition-colors text-sm font-english flex items-center gap-2"
+                    className="group/item inline-flex items-baseline gap-3 text-sm font-english text-ink-2 hover:text-ink transition-colors"
                   >
-                    <span className="text-gray-700 w-4 text-right text-xs">{surah.id}</span>
-                    {surah.name}
+                    <span className="w-6 shrink-0 text-end text-xs tabular-nums text-ink-3 group-hover/item:text-ink-2 transition-colors">{surah.id}</span>
+                    <bdi>{surah.name}</bdi>
                   </Link>
                 </li>
               ))}
@@ -53,7 +53,7 @@ export default function Footer() {
 
           {/* Developer */}
           <div>
-            <h3 className="text-gray-500 font-english font-medium mb-4 text-xs uppercase tracking-wider">
+            <h3 className="text-ink-3 font-english font-medium mb-4 text-xs">
               {t('developer')}
             </h3>
             <Link
@@ -62,30 +62,29 @@ export default function Footer() {
               rel="noopener noreferrer"
               className="group flex items-center gap-3"
             >
-              <div className="w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.06]
-                flex items-center justify-center text-gray-400 font-english font-medium text-xs
-                group-hover:border-emerald-500/20 transition-colors">
+              <div className="w-8 h-8 rounded-full border border-line-strong
+                flex items-center justify-center text-ink-2 font-english font-medium text-xs">
                 AE
               </div>
               <div>
-                <p className="text-gray-400 font-english text-sm group-hover:text-white transition-colors">
+                <p className="text-ink-2 font-english text-sm group-hover:text-ink transition-colors">
                   Awab Elkhalil
                 </p>
-                <p className="text-gray-700 font-english text-xs">awab.design</p>
+                <p className="text-ink-3 font-english text-xs">awab.design</p>
               </div>
             </Link>
           </div>
         </div>
 
         {/* Bottom */}
-        <div className="border-t border-white/[0.04] pt-6 flex flex-col sm:flex-row justify-between items-center gap-3">
-          <p className="text-gray-700 text-xs font-english">
+        <div className="border-t border-line pt-6 flex flex-col sm:flex-row justify-between items-center gap-3">
+          <p className="text-ink-3 text-xs font-english tabular-nums">
             {t('copyright', { year: currentYear })}
           </p>
-          <p className="text-gray-700 text-xs font-english">
+          <p className="text-ink-3 text-xs font-english">
             {t('dataFrom')}{" "}
             <Link href="https://quran.com" target="_blank" rel="noopener noreferrer"
-              className="text-gray-600 hover:text-gray-400 transition-colors">
+              className="text-ink-2 hover:text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink-3 transition-colors">
               {t('quranApi')}
             </Link>
           </p>

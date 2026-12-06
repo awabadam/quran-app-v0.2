@@ -13,27 +13,53 @@
     "search": "Ara",
     "settings": "Ayarlar",
     "index": "İçindekiler",
-    "appName": "Kur'an Uygulaması"
+    "appName": "Kur'an Uygulaması",
+    "translation": "Çeviri"
   },
   "hero": {
     "verseOfTheDay": "Günün Ayeti",
-    "shareWhatsApp": "WhatsApp'ta Paylaş",
-    "generating": "Oluşturuluyor...",
+    "quickRead": "Sık okunan",
     "verseOfTheDayCanvas": "G Ü N Ü N   A Y E T İ"
   },
   "settings": {
     "title": "Ayarlar",
     "fontSize": "Yazı Boyutu",
     "layout": "Düzen",
-    "flow": "Akış",
-    "spread": "Yayılmış",
+    "flow": "Sayfalar",
+    "line": "Satır",
+    "spread": "Kitap",
+    "interpretation": "Tefsir",
     "translation": "Çeviri",
-    "englishTranslation": "İngilizce Çeviri",
-    "saheehInternational": "Saheeh International"
+    "englishTranslation": "Türkçe Çeviri",
+    "saheehInternational": "Diyanet İşleri",
+    "theme": "Tema",
+    "themeDark": "Koyu",
+    "themeSepia": "Sepya",
+    "themeLight": "Açık",
+    "autoScroll": "Sesle otomatik kaydırma",
+    "export": "Dışa aktar",
+    "import": "İçe aktar",
+    "accent": "Vurgu rengi",
+    "subtitle": "Görünüm, okuma ve ses tek yerde. Değişiklikler otomatik kaydedilir.",
+    "data": "Veri ve yedekleme",
+    "accentDefault": "Varsayılan",
+    "accentCustom": "Özel",
+    "accentHint": "Herhangi bir renk seçmek için tekerlekte sürükleyin. Parlaklık temaya uyum sağlar, metin okunur kalır.",
+    "autoScrollHint": "Okunan ayeti takip et",
+    "backupHint": "Yer imleri, ilerleme, seriler ve tercihler JSON dosyası olarak.",
+    "reset": "Varsayılana sıfırla",
+    "resetDone": "Ayarlar varsayılana sıfırlandı",
+    "backupDone": "Yedek indirildi",
+    "backupFailed": "Yedek dışa aktarılamadı",
+    "backupRestored": "Yedek geri yüklendi, yenileniyor…",
+    "backupInvalid": "Bu dosya geçerli bir yedek değil",
+    "preview": "Önizleme",
+    "accentHintShort": "Herhangi bir renk için sürükleyin.",
+    "translationOff": "Çeviri kapalı."
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",
-    "pagePlaceholder": "Kur'an'da ara...",
+    "pagePlaceholder": "Bir kelime veya ifade…",
     "surahs": "Sureler",
     "verses": "Ayetler",
     "seeAllResults": "\"{query}\" için tüm sonuçları gör →",
@@ -47,10 +73,14 @@
     "pageOf": "Sayfa {page} / {total}",
     "next": "Sonraki",
     "noResultsFor": "\"{query}\" için sonuç bulunamadı",
-    "trySearching": "İngilizce aramayı deneyin (örn. \"mercy\", \"patience\")",
-    "searchByTranslation": "Kur'an'da İngilizce çeviri ile arayın",
+    "trySearching": "Türkçe veya Arapça aramayı deneyin (örn. \"rahmet\", \"sabır\")",
+    "searchByTranslation": "Kur'an'da Türkçe çeviri veya Arapça metin ile arayın",
+    "tryLabel": "Deneyin",
+    "examples": "rahmet,sabır,nur,cennet",
     "pageTitle": "Kur'an'da Ara",
-    "pageDescription": "Kur'an-ı Kerim'de çeviri metni ile arayın"
+    "pageDescription": "Kur'an-ı Kerim'de çeviri metni ile arayın",
+    "errorTitle": "Arama şu anda kullanılamıyor",
+    "errorBody": "Bağlantınızı kontrol edip tekrar deneyin."
   },
   "athkar": {
     "title": "Günlük Zikirler",
@@ -78,6 +108,26 @@
     "longestStreak": "En uzun: {count} gün",
     "noStreak": "Serini başlat!",
     "streakToday": "Bugün",
+    "previous": "Önceki",
+    "close": "Kapat",
+    "countLabel": "Sayı: {current} / {total}",
+    "viewLabel": "Zikir görünümü",
+    "viewToday": "Bugün",
+    "viewProgress": "İlerleme",
+    "tapsToday": "Bugünkü tekrar",
+    "tapsLast7": "Son 7 gündeki tekrar",
+    "currentStreak": "Mevcut seri",
+    "bestStreak": "En uzun seri",
+    "daysUnit": "gün",
+    "todayByCategory": "Bölümlere göre bugün",
+    "dailyProgress": "Günlük ilerleme",
+    "chartRange": "Grafik aralığı",
+    "rangeDays": "{count} gün",
+    "chartSummary": "Son {days} günün zikir ilerlemesi: {active} gün ilerleme, {full} gün tüm bölümler tamamlandı, toplam {taps} tekrar.",
+    "barLabel": "{date}: {total} zikirden {done} tamamlandı, {taps} tekrar",
+    "legendFull": "Tüm bölümler tamamlandı",
+    "legendPartial": "Kısmi ilerleme",
+    "chartEmpty": "Saydıkça günlük ilerlemen burada görünecek.",
     "morning_1_title": "Ayetü'l-Kürsi",
     "morning_1_source": "Ayetü'l-Kürsi - Bakara: 255",
     "morning_1_benefit": "Sabah okuyan akşama kadar cinlerden korunur, akşam okuyan sabaha kadar cinlerden korunur.",
@@ -298,7 +348,14 @@
     "title": "Yer İmleri",
     "savedVerses": "{count} kayıtlı ayet",
     "noBookmarks": "Henüz yer imi yok",
-    "hoverToBookmark": "Okurken ayet numarasının üzerine gelerek yer imi ekleyin"
+    "hoverToBookmark": "Okurken ayet sonu işaretine dokunarak ayeti buraya kaydedin.",
+    "startReading": "Okumaya başla",
+    "remove": "Yer imini kaldır",
+    "add": "Bu ayeti yer imlerine ekle",
+    "addVerse": "{verse} ayetini yer imlerine ekle",
+    "removeVerse": "{verse} yer imini kaldır",
+    "addedToast": "{surah} {verse} yer imlerine eklendi",
+    "removedToast": "{surah} {verse} yer imlerinden kaldırıldı"
   },
   "about": {
     "title": "Hakkında",
@@ -321,7 +378,7 @@
     "update3": "Zikir sayacında dokunsal geri bildirim (mobil)",
     "update4": "Zikir metinlerinde Arapça ifade iyileştirmesi",
     "update5": "Çevrimdışı destekli PWA olarak yüklenebilir",
-    "update6": "WhatsApp görsel oluşturma ile ayet paylaşımı",
+    "update6": "Ayetleri metin veya görsel olarak paylaşma",
     "credits": "Kaynaklar",
     "quranData": "Kur'an verileri sağlayan",
     "quranApi": "Quran.com API",
@@ -342,7 +399,8 @@
     "loadingPage": "Sayfa yükleniyor...",
     "notFound": "Sure Bulunamadı",
     "surahTitle": "{name} Suresi - {arabic}",
-    "surahDescription": "{name} Suresi ({arabic}) - {count} ayet"
+    "surahDescription": "{name} Suresi ({arabic}) - {count} ayet",
+    "retry": "Tekrar dene"
   },
   "browser": {
     "surahs": "Sureler",
@@ -355,7 +413,8 @@
     "clearFilters": "Filtreleri temizle",
     "all": "Tümü",
     "juzNumber": "{number}. Cüz",
-    "verses": "{count} ayet"
+    "verses": "{count} ayet",
+    "navigateDescription": "114 sure ve 30 cüz arasında gezinin"
   },
   "continueReading": {
     "label": "Okumaya devam et",
@@ -381,10 +440,29 @@
     "iosStep2": "Aşağı kaydırın ve \"Ana Ekrana Ekle\"ye dokunun",
     "iosStep3": "Yüklemek için \"Ekle\"ye dokunun"
   },
-  "common": {
-    "next": "Sonraki",
-    "previous": "Önceki",
-    "reset": "Sıfırla",
-    "close": "Kapat"
+  "audio": {
+    "listen": "Dinle",
+    "pause": "Duraklat",
+    "reciter": "Kari",
+    "playFromHere": "Oynat",
+    "previousVerse": "Önceki ayet",
+    "nextVerse": "Sonraki ayet",
+    "close": "Oynatıcıyı kapat",
+    "seek": "Seste ilerle",
+    "speed": "Oynatma hızı",
+    "speedLabel": "Oynatma hızı {rate}x",
+    "loadFailed": "Ses yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+    "recitationFailed": "Bu tilavet yüklenemedi. Tekrar deneyin veya başka bir kâri seçin."
+  },
+  "share": {
+    "share": "Paylaş",
+    "asText": "Metin olarak",
+    "asImage": "Görsel olarak",
+    "shareText": "Metni paylaş",
+    "shareImage": "Görseli paylaş",
+    "making": "Görsel hazırlanıyor…",
+    "copiedText": "Ayet kopyalandı. İstediğiniz yere yapıştırın.",
+    "downloadedImage": "Görsel indirilenlere kaydedildi",
+    "failed": "Paylaşılamadı. Lütfen tekrar deneyin."
   }
 }
