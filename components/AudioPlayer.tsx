@@ -1,6 +1,7 @@
 "use client";
 
-import { Play, Pause, SkipBack, SkipForward, Loader2 } from "lucide-react";
+import { Play, Pause, SkipBack, SkipForward, Loader2, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
 import { useAudio } from "@/context/AudioContext";
 import { useReadingProgress } from "@/context/ReadingProgressContext";
@@ -52,7 +53,9 @@ export default function AudioPlayer() {
     seekTo,
     nextVerse,
     prevVerse,
+    closePlayer,
   } = useAudio();
+  const reduceMotion = useReducedMotion();
 
   const { lastRead } = useReadingProgress();
   const pathname = usePathname();
@@ -83,100 +86,145 @@ export default function AudioPlayer() {
     ? `/${displaySurahId}?verse=${activeVerseKey.split(":")[1]}`
     : `/${displaySurahId}`;
 
+  // The bar only exists once a recitation has been started this session
+  // (playing, loading or paused). Closing it stops playback and hides it again.
+  const visible = isLoaded;
+  const offscreen = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 };
+
   return (
-    <div
-      className="fixed inset-x-0 z-40 px-3 pointer-events-none bottom-[4.25rem] md:bottom-2"
-    >
-      <div className="pointer-events-auto mx-auto max-w-xl">
-        {error && (
-          <p className="mb-1 text-center text-[11px] text-red-400 font-english truncate">{error}</p>
+    <>
+      {/* In-flow spacer so the end of every page can scroll clear of the bar */}
+      {visible && <div aria-hidden="true" className="h-16 md:h-20 shrink-0" />}
+
+      <AnimatePresence>
+        {visible && (
+          <motion.div
+            key="audio-player"
+            role="region"
+            aria-label={t("listen")}
+            initial={offscreen}
+            animate={{ opacity: 1, y: 0 }}
+            exit={offscreen}
+            transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
+            className="fixed inset-x-0 z-40 px-3 pointer-events-none bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4"
+          >
+            <div className="pointer-events-auto mx-auto max-w-2xl">
+              {error && (
+                <p className="mx-auto mb-1.5 w-fit max-w-full truncate rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] text-red-500 font-english shadow-pop">
+                  {error}
+                </p>
+              )}
+              <div className="h-12 flex items-center gap-1 rounded-full border border-line bg-surface ps-1.5 pe-1.5 shadow-pop">
+                {/* Transport + seek: media controls keep LTR order in every locale */}
+                <div dir="ltr" className="flex flex-1 min-w-0 items-center gap-1">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={prevVerse}
+                    className="h-8 w-8 rounded-full shrink-0"
+                    aria-label={t("previousVerse")}
+                  >
+                    <SkipBack className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="primary"
+                    onClick={handlePlayPause}
+                    disabled={isLoading}
+                    className="h-9 w-9 rounded-full shrink-0"
+                    aria-label={isPlaying ? t("pause") : t("listen")}
+                  >
+                    {isLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : isPlaying ? (
+                      <Pause className="w-4 h-4 fill-current" />
+                    ) : (
+                      <Play className="w-4 h-4 fill-current translate-x-px" />
+                    )}
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={nextVerse}
+                    className="h-8 w-8 rounded-full shrink-0"
+                    aria-label={t("nextVerse")}
+                  >
+                    <SkipForward className="w-3.5 h-3.5" />
+                  </Button>
+
+                  <div className="flex-1 min-w-0 flex items-center gap-2 ps-1.5 pe-1">
+                    <Slider
+                      min={0}
+                      max={duration > 0 ? duration : 100}
+                      step={0.5}
+                      value={[currentTime]}
+                      onValueChange={([val]) => seekTo(val)}
+                      dir="ltr"
+                      aria-label="Seek audio"
+                      className="flex-1"
+                    />
+                    <span className="shrink-0 text-[11px] text-ink-3 font-english tabular-nums">
+                      {formatTime(currentTime)}
+                      <span className="hidden sm:inline">
+                        {" / "}
+                        {formatTime(duration)}
+                      </span>
+                    </span>
+                  </div>
+                </div>
+
+                <Link
+                  href={surahHref}
+                  className="hidden sm:block min-w-0 max-w-[8rem] px-1.5 rounded-md text-xs text-ink-2 hover:text-ink transition-colors truncate"
+                >
+                  {isArabicLocale ? (
+                    <span lang="ar" className="font-Scheherazade_New text-sm">{surah.arabic}</span>
+                  ) : (
+                    <bdi className="font-english">{surah.name}</bdi>
+                  )}
+                </Link>
+
+                <Select value={String(reciterId)} onValueChange={(v) => setReciterId(Number(v))}>
+                  <SelectTrigger
+                    className="hidden md:flex h-8 w-[8rem] rounded-full px-2.5 text-[11px] text-ink-2 border-transparent bg-transparent hover:bg-ink/5 hover:border-transparent"
+                    aria-label={t("reciter")}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent side="top" align="end">
+                    {RECITERS.map((reciter) => (
+                      <SelectItem key={reciter.id} value={String(reciter.id)}>
+                        {isArabicLocale ? reciter.arabicName : reciter.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <button
+                  type="button"
+                  onClick={cycleSpeed}
+                  className="h-8 min-w-9 px-1.5 rounded-full text-[11px] tabular-nums text-ink-3 hover:text-ink hover:bg-ink/5 font-english shrink-0 transition-colors duration-150"
+                  title="Playback speed"
+                  aria-label={`Playback speed ${playbackRate}x`}
+                >
+                  {playbackRate}x
+                </button>
+
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={closePlayer}
+                  className="h-8 w-8 rounded-full shrink-0"
+                  aria-label={t("close")}
+                  title={t("close")}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+            </div>
+          </motion.div>
         )}
-        <div className="h-11 flex items-center gap-1.5 rounded-full border border-white/10 bg-[hsl(240,5%,10%)]/95 px-1.5 shadow-lg shadow-black/40">
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={prevVerse}
-            disabled={!isLoaded}
-            className="h-8 w-8 rounded-full shrink-0"
-            aria-label={t("previousVerse")}
-          >
-            <SkipBack className="w-3.5 h-3.5" />
-          </Button>
-          <Button
-            size="icon"
-            variant="primary"
-            onClick={handlePlayPause}
-            disabled={isLoading}
-            className="h-8 w-8 rounded-full shrink-0"
-            aria-label={isPlaying ? t("pause") : t("listen")}
-          >
-            {isLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : isPlaying ? (
-              <Pause className="w-3.5 h-3.5 fill-current" />
-            ) : (
-              <Play className="w-3.5 h-3.5 fill-current ms-0.5" />
-            )}
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={nextVerse}
-            disabled={!isLoaded}
-            className="h-8 w-8 rounded-full shrink-0"
-            aria-label={t("nextVerse")}
-          >
-            <SkipForward className="w-3.5 h-3.5" />
-          </Button>
-
-          <div dir="ltr" className="flex-1 min-w-0 flex items-center gap-2 px-1">
-            <Slider
-              min={0}
-              max={duration > 0 ? duration : 100}
-              step={0.5}
-              value={[currentTime]}
-              disabled={!isLoaded}
-              onValueChange={([val]) => seekTo(val)}
-              aria-label="Seek audio"
-              className="flex-1"
-            />
-            <span className="text-[10px] text-white/45 font-english tabular-nums w-8 shrink-0">
-              {formatTime(isLoaded ? currentTime : 0)}
-            </span>
-          </div>
-
-          <Link href={surahHref} className="hidden sm:block min-w-0 max-w-[7rem]">
-            <span className="block text-xs text-white/80 font-english truncate">
-              {isArabicLocale ? surah.arabic : surah.name}
-            </span>
-          </Link>
-
-          <Select value={String(reciterId)} onValueChange={(v) => setReciterId(Number(v))}>
-            <SelectTrigger
-              className="hidden md:flex h-7 w-[7.5rem] rounded-full px-2.5 text-[11px] text-white/70 border-0 bg-white/[0.04]"
-              aria-label={t("reciter")}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent side="top" align="end">
-              {RECITERS.map((reciter) => (
-                <SelectItem key={reciter.id} value={String(reciter.id)}>
-                  {isArabicLocale ? reciter.arabicName : reciter.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <button
-            type="button"
-            onClick={cycleSpeed}
-            className="h-7 px-2 rounded-full text-[11px] tabular-nums text-white/55 hover:text-white hover:bg-white/[0.06] font-english shrink-0"
-            title="Playback speed"
-          >
-            {playbackRate}x
-          </button>
-        </div>
-      </div>
-    </div>
+      </AnimatePresence>
+    </>
   );
 }

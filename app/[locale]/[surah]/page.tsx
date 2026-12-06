@@ -1,9 +1,8 @@
 import Bismillah from "@/components/Bismillah";
 import SideMenu from "@/components/SideMenu";
-import { Link } from "@/i18n/navigation";
 import React, { Suspense } from "react";
 import SurahView from "@/components/SurahView";
-import SurahHeader from "@/components/SurahHeader";
+import SurahHeader, { SurahFooterNav, type SurahMeta } from "@/components/SurahHeader";
 import VerseHighlighter from "./VerseHighlighter";
 import { notFound } from "next/navigation";
 import { setRequestLocale, getTranslations } from "next-intl/server";
@@ -85,17 +84,33 @@ export default async function Page(props: {
   const surahNum = parseSurahNumber(params.surah);
   if (!surahNum) notFound();
 
-  const t = await getTranslations("surah");
   const translation = getLocaleTranslation(params.locale);
-  const [chapterVerses, surahMeta] = await Promise.all([
+  const nameLanguage = params.locale === "tr" ? "tr" : "en";
+  const [chapterVerses, surahMeta, localizedMeta] = await Promise.all([
     fetchChapterVerses(surahNum, translation.id),
     fetchJson(
       `https://api.quran.com/api/v4/chapters/${surahNum}?language=ar`,
       604800
     ),
+    // The Arabic name already says it all in /ar; elsewhere show the meaning.
+    params.locale === "ar"
+      ? Promise.resolve(null)
+      : fetchJson(
+          `https://api.quran.com/api/v4/chapters/${surahNum}?language=${nameLanguage}`,
+          604800
+        ),
   ]);
 
   if (!surahMeta?.chapter || chapterVerses.length === 0) notFound();
+
+  const meta: SurahMeta = {
+    id: surahMeta.chapter.id,
+    nameArabic: surahMeta.chapter.name_arabic,
+    nameEnglish: surahMeta.chapter.name_simple,
+    meaning: localizedMeta?.chapter?.translated_name?.name || undefined,
+    versesCount: surahMeta.chapter.verses_count,
+    revelationPlace: surahMeta.chapter.revelation_place,
+  };
 
   const verses = chapterVerses.map((verse) => ({
     verse_key: verse.verse_key as string,
@@ -119,34 +134,23 @@ export default async function Page(props: {
         <VerseHighlighter />
       </Suspense>
 
-      {/* Header — always constrained */}
-      <div className="px-4 md:px-6">
-        <SurahHeader
-          id={surahMeta.chapter.id}
-          nameArabic={surahMeta.chapter.name_arabic}
-          nameEnglish={surahMeta.chapter.name_simple}
-          versesCount={surahMeta.chapter.verses_count}
-          revelationPlace={surahMeta.chapter.revelation_place}
-        />
+      {/* Header, Bismillah and footer nav belong to line mode; flow and
+          spread are full-screen readers that draw their own. */}
+      <div className="px-4 md:px-6 xl:px-[20rem]">
+        <SurahHeader meta={meta} />
       </div>
 
-      {/* Bismillah — constrained */}
       {surahMeta.chapter.bismillah_pre && (
         <div className="max-w-3xl mx-auto px-4 md:px-6 mt-2">
           <Bismillah />
         </div>
       )}
 
-      {/*
-        SurahView handles its own width:
-        - Flow view: narrow column (max-w-3xl) for comfortable reading
-        - Spread view: wide (max-w-7xl) for two-page mushaf layout
-        The component itself wraps content in the appropriate container.
-      */}
       <div className="px-4 md:px-6 mt-2 mb-12">
         <SurahView
           verses={verses}
           surahId={params.surah}
+          meta={meta}
           pageMap={pageMap}
           translationMap={translationMap}
           showBismillah={surahMeta.chapter.bismillah_pre}
@@ -154,50 +158,8 @@ export default async function Page(props: {
         />
       </div>
 
-      {/* Navigation — constrained */}
-      <div className="px-4 md:px-6">
-        <div className="border-t border-white/[0.04] pt-10 pb-8">
-          <div className="flex justify-between items-center font-english">
-            {surahNum > 1 ? (
-              <Link
-                href={`/${surahNum - 1}`}
-                className="group flex items-center gap-2 px-5 py-2.5 rounded-full
-                  bg-white/[0.03] border border-white/[0.05]
-                  hover:bg-white/[0.06] hover:border-white/[0.08]
-                  text-white/55 hover:text-white
-                  transition-all duration-200"
-              >
-                <svg className="w-4 h-4 rotate-180 group-hover:-translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-                {t("previous")}
-              </Link>
-            ) : <div />}
-
-            <Link
-              href="/"
-              className="text-sm text-white/45 hover:text-white transition-colors"
-            >
-              {t("allSurahs")}
-            </Link>
-
-            {surahNum < 114 ? (
-              <Link
-                href={`/${surahNum + 1}`}
-                className="group flex items-center gap-2 px-5 py-2.5 rounded-full
-                  bg-white/[0.03] border border-white/[0.05]
-                  hover:bg-white/[0.06] hover:border-white/[0.08]
-                  text-white/55 hover:text-white
-                  transition-all duration-200"
-              >
-                {t("next")}
-                <svg className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </Link>
-            ) : <div />}
-          </div>
-        </div>
+      <div className="px-4 md:px-6 xl:px-[20rem] pb-28">
+        <SurahFooterNav surahId={surahNum} standalone />
       </div>
     </main>
   );

@@ -23,29 +23,28 @@ export default function ChapterCard({
   return (
     <Link
       href={`/${id}`}
-      className="group flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl
-        bg-white/[0.02] border border-white/[0.06]
-        hover:bg-white/[0.06] transition-colors"
+      className="group flex items-center gap-3 border-t border-line px-3 py-3 hover:bg-surface-2 transition-colors duration-150"
     >
-      <div className="flex items-center gap-3 min-w-0">
-        <span className="w-6 text-center text-[11px] tabular-nums text-white/40 font-english flex-shrink-0">
-          {id}
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm text-white/80 font-english truncate group-hover:text-white">
-            {enName}
-          </p>
-          <p className="text-[11px] text-white/40 font-english mt-0.5 truncate">
-            {place === "makkah" ? t("meccan") : t("medinan")}
-            <span className="mx-1.5 text-white/20" aria-hidden="true">·</span>
-            {verses} {t("ayahs")}
-          </p>
-        </div>
+      <span className="w-7 shrink-0 text-xs tabular-nums text-ink-3 font-english">
+        {id}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p
+          dir="ltr"
+          className="truncate text-[15px] leading-snug text-ink font-english rtl:text-right"
+        >
+          {enName}
+        </p>
+        <p className="mt-0.5 truncate text-xs text-ink-3 font-english">
+          {place === "makkah" ? t("meccan") : t("medinan")}
+          <span className="mx-1.5 text-ink-4" aria-hidden="true">·</span>
+          <span className="tabular-nums">{verses}</span> {t("ayahs")}
+        </p>
       </div>
-
       <span
+        lang="ar"
         dir="rtl"
-        className="font-Scheherazade_New text-xl text-white/70 leading-none flex-shrink-0 group-hover:text-white"
+        className="shrink-0 font-Scheherazade_New text-[1.35rem] leading-none text-ink-2 group-hover:text-ink transition-colors duration-150"
       >
         {arName}
       </span>

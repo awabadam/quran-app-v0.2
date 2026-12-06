@@ -6,7 +6,7 @@ import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { useAudio } from "@/context/AudioContext";
 import { surahs, JUZ_START } from "@/lib/surahs";
 import { generateVerseShareImage } from "@/lib/shareImage";
-import { getLocaleTafsir } from "@/lib/translations";
+import { getLocaleTafsir, getLocaleTranslation } from "@/lib/translations";
 import { fetchChapterTafsir } from "@/lib/quranText";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -24,25 +24,19 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import VerseCount from "./VerseCount";
+import { BismillahMark } from "./Bismillah";
+import { SurahIntro, SurahFooterNav, type SurahMeta } from "./SurahHeader";
+import { cn } from "@/lib/utils";
+
 interface SurahViewProps {
   verses: any[];
   surahId?: string;
+  /** Surah facts for the intro drawn at the top of full-screen modes. */
+  meta?: SurahMeta;
   pageMap?: { [key: string]: number };
   translationMap?: { [key: string]: string };
   showBismillah?: boolean;
   surahPages?: [number, number];
-}
-
-function PageBreak({ pageNumber }: { pageNumber: number }) {
-  return (
-    <div dir="ltr" className="w-full flex items-center justify-center my-10 select-none">
-      <div className="flex items-center gap-3">
-        <div className="w-8 h-px bg-gradient-to-r from-transparent to-white/[0.06]" />
-        <span className="text-xs font-english text-gray-500">{pageNumber}</span>
-        <div className="w-8 h-px bg-gradient-to-l from-transparent to-white/[0.06]" />
-      </div>
-    </div>
-  );
 }
 
 // ─── Flow View ───────────────────────────────────────────────
@@ -56,6 +50,7 @@ function FlowView({
   surahName,
   arabicName,
   showBismillah = false,
+  meta,
 }: {
   verses: any[];
   pageMap: { [key: string]: number };
@@ -65,12 +60,14 @@ function FlowView({
   surahName?: string;
   arabicName?: string;
   showBismillah?: boolean;
+  meta?: SurahMeta;
 }) {
   const { showTranslation, autoScroll } = useSettings();
   const { activeVerseKey, isPlaying, playSurah } = useAudio();
   const t = useTranslations("surah");
   const tAudio = useTranslations("audio");
-  const tSettings = useTranslations("settings");
+  const locale = useLocale();
+  const translationLang = getLocaleTranslation(locale).language;
   const [activeVerse, setActiveVerse] = useState<string | null>(null);
   const [sharingKey, setSharingKey] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -218,24 +215,16 @@ function FlowView({
           data-flow-index={gi}
           className="h-full snap-start overflow-y-auto scrollbar-hide"
         >
-          <div className="min-h-full w-full px-6 sm:px-10 py-8 flex flex-col justify-center">
-            {group.page > 0 && (
-              <div className="mb-6 text-center text-[11px] font-english tabular-nums text-white/35">
-                {group.page}
-              </div>
-            )}
+          <div className="min-h-full w-full max-w-3xl mx-auto px-5 sm:px-10 pt-8 sm:pt-10 pb-28 flex flex-col">
+            {gi === 0 && meta && <SurahIntro meta={meta} className="mb-8 sm:mb-10" />}
             {gi === 0 && showBismillah && (
-              <img src="/Bismillah.svg" alt="" className="mx-auto mb-8 h-8 invert opacity-50" />
+              <BismillahMark className="mx-auto mb-6 h-7 sm:h-8 w-auto text-ink-2" />
             )}
             <div
+              lang="ar"
               dir="rtl"
-              className="font-Scheherazade_New text-white"
-              style={{
-                fontSize: `${fontSize}px`,
-                lineHeight: "2.75",
-                textAlign: "justify",
-                textAlignLast: "right",
-              }}
+              className="font-Scheherazade_New text-ink text-start leading-[2.1] md:text-justify md:[text-align-last:start] md:leading-[2.4]"
+              style={{ fontSize: `${fontSize}px` }}
             >
               {group.items.map(({ verse, index }) => {
                 const verseKey = verse.verse_key;
@@ -253,9 +242,10 @@ function FlowView({
                     >
                       <PopoverTrigger asChild>
                         <span
-                          className={`relative inline cursor-pointer rounded-md px-0.5 transition-colors duration-200 ${
-                            isReciting ? "bg-emerald-400/10" : isActive ? "bg-white/[0.05]" : ""
-                          }`}
+                          className={cn(
+                            "relative inline cursor-pointer rounded-md px-0.5 box-decoration-clone transition-colors duration-200",
+                            isReciting ? "bg-accent-soft" : isActive ? "bg-ink/5" : ""
+                          )}
                         >
                           <span>{verse.text_uthmani}</span>{" "}
                           <VerseCount
@@ -274,7 +264,7 @@ function FlowView({
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div dir="ltr" className="flex flex-col gap-2">
-                          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[hsl(240,6%,9%)] border border-white/10 w-fit">
+                          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-surface border border-line shadow-pop w-fit">
                             {surahId && (
                               <>
                                 <button
@@ -283,33 +273,36 @@ function FlowView({
                                     playSurah(surahId, verseKey);
                                     setActiveVerse(null);
                                   }}
-                                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-english text-emerald-300 hover:bg-white/[0.06]"
+                                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-english text-accent hover:bg-ink/5 transition-colors duration-150"
                                 >
                                   <Play className="w-3.5 h-3.5 fill-current" />
                                   {tAudio("playFromHere")}
                                 </button>
-                                <span className="w-px h-4 bg-white/10" />
+                                <span className="w-px h-4 bg-line" />
                               </>
                             )}
                             <button
                               onClick={(e) => handleShare(e, verseKey, verse.text_uthmani)}
                               disabled={isSharing}
-                              className="px-3 py-1.5 rounded-lg text-xs font-english text-white/70 hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+                              className="px-3 py-1.5 rounded-lg text-xs font-english text-ink-2 hover:bg-ink/5 hover:text-ink disabled:opacity-50 transition-colors duration-150"
                             >
                               {t("share")}
                             </button>
-                            <span className="w-px h-4 bg-white/10" />
+                            <span className="w-px h-4 bg-line" />
                             <button
                               onClick={(e) => handleCopy(e, verseKey, verse.text_uthmani)}
-                              className="px-3 py-1.5 rounded-lg text-xs font-english text-white/55 hover:bg-white/[0.06] hover:text-white"
+                              className="px-3 py-1.5 rounded-lg text-xs font-english text-ink-2 hover:bg-ink/5 hover:text-ink transition-colors duration-150"
                             >
                               {isCopied ? t("copied") : t("copy")}
                             </button>
                           </div>
                           {showTranslation && translation && (
-                            <div className="text-sm text-white/70 font-english leading-relaxed text-left py-3 px-4 rounded-xl bg-[hsl(240,6%,9%)] border border-white/10 max-w-sm">
+                            <p
+                              lang={translationLang}
+                              className="text-sm text-ink-2 font-english leading-relaxed text-pretty text-start py-3 px-4 rounded-xl bg-surface border border-line shadow-pop max-w-sm"
+                            >
                               {translation}
-                            </div>
+                            </p>
                           )}
                         </div>
                       </PopoverContent>
@@ -318,74 +311,107 @@ function FlowView({
                 );
               })}
             </div>
-            {gi === pages.length - 1 && surahId && (
-              <div className="mt-8 flex items-center justify-between font-english text-sm text-white/50">
-                {surahId > 1 ? (
-                  <Link href={`/${surahId - 1}`} className="hover:text-white">
-                    {t("previous")}
-                  </Link>
-                ) : (
-                  <span />
-                )}
-                <Link href="/" className="hover:text-white">
-                  {t("allSurahs")}
-                </Link>
-                {surahId < 114 ? (
-                  <Link href={`/${surahId + 1}`} className="hover:text-white">
-                    {t("next")}
-                  </Link>
-                ) : (
-                  <span />
-                )}
+            {group.page > 0 && (
+              <div className="mt-8 text-center text-[11px] font-english tabular-nums text-ink-3 select-none">
+                {group.page}
               </div>
+            )}
+            {gi === pages.length - 1 && surahId && (
+              <SurahFooterNav surahId={surahId} className="mt-10" />
             )}
           </div>
         </section>
       ))}
     </div>
     {showTranslation && (
-      <aside className="fixed z-30 hidden xl:flex top-[4.25rem] bottom-3 end-3 w-[17rem] flex-col rounded-2xl bg-white/[0.02] border border-white/[0.06] overflow-hidden">
-        <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between gap-2 flex-shrink-0">
-          <span className="text-xs font-medium text-white/70 font-english truncate">
-            {tSettings("translation")}
-          </span>
-          <span className="text-[11px] text-white/40 font-english tabular-nums">
-            {visibleKeys.length}
-          </span>
-        </div>
-        <div className="flex-1 overflow-y-auto px-4 py-2 scrollbar-thin">
-          {visibleKeys.map((verseKey) => {
+      <TranslationRail
+        verseKeys={visibleKeys}
+        translationMap={translationMap}
+        activeVerseKey={activeVerseKey}
+        onPlay={surahId ? (verseKey) => playSurah(surahId, verseKey) : undefined}
+      />
+    )}
+    </>
+  );
+}
+
+/** Desktop side panel listing the translation of the verses currently in view. */
+function TranslationRail({
+  verseKeys,
+  translationMap,
+  activeVerseKey,
+  onPlay,
+  emptyLabel,
+}: {
+  verseKeys: string[];
+  translationMap: Record<string, string>;
+  activeVerseKey?: string | null;
+  onPlay?: (verseKey: string) => void;
+  emptyLabel?: string;
+}) {
+  const t = useTranslations("surah");
+  const tAudio = useTranslations("audio");
+  const tSettings = useTranslations("settings");
+  const locale = useLocale();
+  const translationLang = getLocaleTranslation(locale).language;
+
+  return (
+    <aside className="fixed z-30 hidden xl:flex top-[4.25rem] bottom-3 end-3 w-[17rem] flex-col rounded-2xl bg-surface border border-line overflow-hidden">
+      <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2 flex-shrink-0">
+        <span className="flex items-center gap-2 min-w-0 text-xs font-medium text-ink-2 font-english">
+          <BookOpen className="w-3.5 h-3.5 text-ink-3 flex-shrink-0" aria-hidden="true" />
+          <span className="truncate">{tSettings("translation")}</span>
+        </span>
+        <span className="text-[11px] text-ink-3 font-english tabular-nums">
+          {verseKeys.length} {t("ayahs")}
+        </span>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-2 py-2 scrollbar-thin divide-y divide-line">
+        {verseKeys.length === 0 && emptyLabel ? (
+          <p className="text-xs text-ink-3 font-english text-center py-8">{emptyLabel}</p>
+        ) : (
+          verseKeys.map((verseKey) => {
             const text = translationMap[verseKey];
             if (!text) return null;
             const isReciting = activeVerseKey === verseKey;
             return (
               <div
                 key={verseKey}
-                className={`py-3 border-b border-white/[0.06] last:border-b-0 ${
-                  isReciting ? "bg-emerald-400/[0.07] -mx-2 px-2 rounded-lg border-transparent" : ""
-                }`}
+                className={cn(
+                  "px-2 py-3 transition-colors duration-200",
+                  isReciting && "bg-accent-soft rounded-lg border-transparent"
+                )}
               >
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-[11px] text-white/40 font-english tabular-nums">{verseKey}</span>
-                  {surahId && (
+                  <span dir="ltr" className="text-[11px] text-ink-3 font-english tabular-nums">
+                    {verseKey}
+                  </span>
+                  {onPlay && (
                     <button
                       type="button"
-                      onClick={() => playSurah(surahId, verseKey)}
-                      className="w-6 h-6 rounded-lg flex items-center justify-center text-white/35 hover:text-white hover:bg-white/[0.06]"
-                      aria-label={verseKey}
+                      onClick={() => onPlay(verseKey)}
+                      className="w-6 h-6 -me-1 rounded-md flex items-center justify-center text-ink-3 hover:text-ink hover:bg-ink/5 transition-colors duration-150"
+                      title={`${tAudio("playFromHere")} ${verseKey}`}
+                      aria-label={`${tAudio("playFromHere")} ${verseKey}`}
                     >
                       <Play className="w-3 h-3" />
                     </button>
                   )}
                 </div>
-                <p className="text-[13px] text-white/65 font-english leading-relaxed">{text}</p>
+                <p
+                  lang={translationLang}
+                  dir="ltr"
+                  className="text-[13px] text-ink-2 font-english leading-relaxed text-pretty text-start"
+                >
+                  {text}
+                </p>
               </div>
             );
-          })}
-        </div>
-      </aside>
-    )}
-    </>
+          })
+        )}
+      </div>
+    </aside>
   );
 }
 
@@ -411,6 +437,7 @@ function LineView({
   const tSettings = useTranslations("settings");
   const locale = useLocale();
   const tafsir = getLocaleTafsir(locale);
+  const translationLang = getLocaleTranslation(locale).language;
   const [tafsirMap, setTafsirMap] = useState<Record<string, string>>({});
   const [tafsirReady, setTafsirReady] = useState(false);
 
@@ -448,11 +475,15 @@ function LineView({
           <article
             key={verseKey}
             id={`line-${index + 1}`}
-            className={`py-6 border-b border-white/[0.06] ${isReciting ? "bg-emerald-400/[0.06] -mx-3 px-3 rounded-2xl border-transparent" : ""}`}
+            className={cn(
+              "py-6 border-b border-line transition-colors duration-200",
+              isReciting && "bg-accent-soft -mx-3 px-3 rounded-xl border-transparent"
+            )}
           >
             <p
+              lang="ar"
               dir="rtl"
-              className="font-Scheherazade_New text-right text-white leading-[2.2]"
+              className="font-Scheherazade_New text-start text-ink leading-[2.1] sm:leading-[2.2]"
               style={{ fontSize: `${fontSize}px` }}
             >
               {verse.text_uthmani}{" "}
@@ -465,16 +496,23 @@ function LineView({
               />
             </p>
             {showTranslation && translation && (
-              <p className="mt-3 max-w-[68ch] text-[15px] leading-relaxed text-white/60 font-english">
+              <p
+                lang={translationLang}
+                dir="ltr"
+                className="mt-3 max-w-[68ch] text-[15px] leading-relaxed text-ink-2 font-english text-pretty text-start"
+              >
                 {translation}
               </p>
             )}
             {interpretation && (
               <details className="mt-3 max-w-[68ch]">
-                <summary className="cursor-pointer text-[12px] text-white/40 font-english">
+                <summary className="cursor-pointer text-[12px] text-ink-3 hover:text-ink-2 font-english transition-colors duration-150">
                   {tSettings("interpretation")} · {tafsir.name}
                 </summary>
-                <p className="mt-2 text-[13px] leading-relaxed text-white/55 font-english whitespace-pre-line">
+                <p
+                  dir="auto"
+                  className="mt-2 text-[13px] leading-relaxed text-ink-3 font-english text-pretty text-start whitespace-pre-line"
+                >
                   {interpretation}
                 </p>
               </details>
@@ -483,8 +521,8 @@ function LineView({
               <button
                 type="button"
                 onClick={() => playSurah(surahId, verseKey)}
-                className="mt-2 inline-flex items-center justify-center w-8 h-8 rounded-lg text-white/35 hover:text-white hover:bg-white/[0.06]"
-                aria-label={tAudio("playFromHere")}
+                className="mt-2 inline-flex items-center justify-center w-8 h-8 rounded-lg text-ink-3 hover:text-ink hover:bg-ink/5 transition-colors duration-150"
+                aria-label={`${tAudio("playFromHere")} ${verseKey}`}
                 title={tAudio("playFromHere")}
               >
                 <Play className="w-3.5 h-3.5" />
@@ -543,19 +581,17 @@ function MushafPage({
     position === "right"
       ? "rounded-2xl lg:rounded-l-none lg:rounded-r-2xl"
       : "rounded-l-2xl rounded-r-none";
-  const spineClass =
-    position === "right"
-      ? "lg:border-l border-white/[0.06] lg:shadow-[inset_16px_0_24px_-18px_rgba(0,0,0,0.85)]"
-      : "border-r border-white/[0.06] shadow-[inset_-16px_0_24px_-18px_rgba(0,0,0,0.85)]";
+  // The spread is always laid out right-to-left, so the spine stays physical.
+  const spineClass = position === "right" ? "lg:border-l-line-strong" : "border-r-line-strong";
 
   if (!pageData || pageData.loading) {
     return (
       <div
-        className={`h-full min-h-0 bg-[hsl(240,5%,8.5%)] border border-white/[0.06] flex items-center justify-center ${roundedClass}`}
+        className={`h-full min-h-0 bg-surface border border-line flex items-center justify-center ${roundedClass}`}
       >
         <div className="flex flex-col items-center gap-3">
-          <div className="w-5 h-5 border-2 border-emerald-500/30 border-t-emerald-500 rounded-full animate-spin" />
-          <span className="text-[11px] text-gray-500 font-english">
+          <div className="w-5 h-5 border-2 border-accent/30 border-t-accent rounded-full animate-spin motion-reduce:animate-none" />
+          <span className="text-[11px] text-ink-3 font-english">
             {t("loadingPage")}
           </span>
         </div>
@@ -574,34 +610,27 @@ function MushafPage({
 
   return (
     <div
-      className={`h-full min-h-0 bg-[hsl(240,5%,8.5%)] border border-white/[0.06] ${spineClass} flex flex-col py-3.5 px-5 sm:py-4 sm:px-7 lg:py-5 lg:px-8 ${roundedClass}`}
+      className={`h-full min-h-0 bg-surface border border-line ${spineClass} flex flex-col py-3.5 px-5 sm:py-4 sm:px-7 lg:py-5 lg:px-8 ${roundedClass}`}
     >
       {/* Page number header */}
       <div className="flex items-center justify-center mb-1.5 flex-shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-px bg-gradient-to-r from-transparent to-white/[0.08]" />
-          <span className="text-[11px] font-english text-gray-500 tabular-nums">
-            {pageNumber}
-          </span>
-          <div className="w-10 h-px bg-gradient-to-l from-transparent to-white/[0.08]" />
-        </div>
+        <span className="text-[11px] font-english text-ink-3 tabular-nums select-none">
+          {pageNumber}
+        </span>
       </div>
 
       {/* Bismillah ornament when starting a surah */}
       {showBismillah && (
         <div className="flex justify-center py-1 mb-0.5 flex-shrink-0">
-          <img
-            src="/Bismillah.svg"
-            alt="Bismillah"
-            className="h-6 sm:h-7 invert opacity-85"
-          />
+          <BismillahMark className="h-6 sm:h-7 w-auto text-ink-2" />
         </div>
       )}
 
       {/* 15-line faithful Mushaf page — overflow-visible preserves Arabic diacritics (tashkeel) */}
       <div
+        lang="ar"
         dir="rtl"
-        className={`flex-1 min-h-0 flex flex-col font-Scheherazade_New text-gray-100 overflow-visible py-1 ${
+        className={`flex-1 min-h-0 flex flex-col font-Scheherazade_New text-ink overflow-visible py-1 ${
           isSparsePage ? "justify-center gap-3 sm:gap-4" : "justify-between"
         }`}
         style={{
@@ -641,7 +670,7 @@ function MushafPage({
               return (
                 <span
                   key={`${word.id}-${wi}`}
-                  className={`inline-block overflow-visible rounded-sm ${isReciting ? "bg-emerald-400/15" : ""}`}
+                  className={`inline-block overflow-visible rounded-sm transition-colors duration-200 ${isReciting ? "bg-accent-soft" : ""}`}
                 >
                   {word.text}
                 </span>
@@ -651,10 +680,6 @@ function MushafPage({
         ))}
       </div>
 
-      {/* Subtle footer ornament */}
-      <div className="mt-1.5 pt-1 flex justify-center flex-shrink-0">
-        <div className="w-12 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
-      </div>
     </div>
   );
 }
@@ -683,8 +708,6 @@ function SpreadView({
   onProgress?: (surahId: number, verseNumber?: number) => void;
 }) {
   const t = useTranslations("surah");
-  const tBrowser = useTranslations("browser");
-  const tSettings = useTranslations("settings");
   const { activeVerseKey, playSurah } = useAudio();
   const [startPage, endPage] = surahPages;
 
@@ -709,25 +732,11 @@ function SpreadView({
 
   // Book Studio side rail states
   const [focusMode, setFocusMode] = useState(false);
-  const [indexTab, setIndexTab] = useState<"surahs" | "juz">("surahs");
-  const [indexFilter, setIndexFilter] = useState("");
-
   // Current spread: first visible page (right page in RTL)
   const [currentLeft, setCurrentLeft] = useState(startPage);
   const pageCache = useRef<Map<number, PageData>>(new Map());
   const touchStartX = useRef<number | null>(null);
   const [, forceUpdate] = useState(0);
-
-  const filteredSurahs = useMemo(() => {
-    const q = indexFilter.trim().toLowerCase();
-    if (!q) return surahs;
-    return surahs.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.arabic.includes(indexFilter.trim()) ||
-        String(s.id) === q
-    );
-  }, [indexFilter]);
 
   const fetchPage = useCallback(async (pageNum: number) => {
     if (pageCache.current.has(pageNum)) return;
@@ -870,116 +879,19 @@ function SpreadView({
 
   return (
     <div
-      className="fixed inset-x-0 top-14 bottom-[4.25rem] md:bottom-0 z-30 overflow-hidden bg-[hsl(240,6%,7%)]"
+      className="fixed inset-x-0 top-14 bottom-[4.25rem] md:bottom-0 z-30 overflow-hidden bg-bg"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
+      {arabicName && (
+        <h1 lang="ar" className="sr-only">
+          {t("surahPrefix")} {arabicName}
+        </h1>
+      )}
       {!focusMode && (
-        <aside className="fixed z-30 hidden xl:flex top-[4.25rem] bottom-3 start-3 w-[17rem] flex-col rounded-2xl bg-white/[0.02] border border-white/[0.06] overflow-hidden">
-          <div className="p-3 border-b border-white/[0.06] space-y-2.5 flex-shrink-0">
-            <Tabs
-              value={indexTab}
-              onValueChange={(v) => setIndexTab(v as "surahs" | "juz")}
-            >
-              <TabsList className="w-full grid grid-cols-2 bg-white/[0.03] border-white/[0.06]">
-                <TabsTrigger value="surahs" className="py-1">
-                  {tBrowser("surahs")}
-                </TabsTrigger>
-                <TabsTrigger value="juz" className="py-1">
-                  {tBrowser("juz")}
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-
-            {indexTab === "surahs" && (
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-gray-500 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <Input
-                  value={indexFilter}
-                  onChange={(e) => setIndexFilter(e.target.value)}
-                  placeholder={tBrowser("searchPlaceholder")}
-                  className="h-8 ps-8 text-xs"
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5 scrollbar-thin">
-            {indexTab === "surahs" &&
-              filteredSurahs.map((chapter) => {
-                const isCurrent = surahId === chapter.id;
-                return (
-                  <Link
-                    key={chapter.id}
-                    href={`/${chapter.id}`}
-                    className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl transition-colors group ${
-                      isCurrent
-                        ? "bg-white/[0.06]"
-                        : "hover:bg-white/[0.04]"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-english tabular-nums flex-shrink-0 ${
-                          isCurrent
-                            ? "text-white font-medium"
-                            : "text-white/40 group-hover:text-white/70"
-                        }`}
-                      >
-                        {chapter.id}
-                      </span>
-                      <span
-                        className={`text-xs font-english truncate ${
-                          isCurrent
-                            ? "text-white font-medium"
-                            : "text-white/70 group-hover:text-white"
-                        }`}
-                      >
-                        {chapter.name}
-                      </span>
-                    </div>
-                    <span
-                      dir="rtl"
-                      className={`font-Scheherazade_New text-sm flex-shrink-0 ${
-                        isCurrent
-                          ? "text-white/80"
-                          : "text-white/40 group-hover:text-white/70"
-                      }`}
-                    >
-                      {chapter.arabic}
-                    </span>
-                  </Link>
-                );
-              })}
-
-            {indexTab === "juz" &&
-              JUZ_START.map(([startS, startV], idx) => {
-                const juzNum = idx + 1;
-                const startSurah = surahs.find((s) => s.id === startS);
-                return (
-                  <Link
-                    key={juzNum}
-                    href={`/${startS}?verse=${startV}`}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-transparent hover:bg-white/[0.04] transition-colors group"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-md flex items-center justify-center text-[11px] text-white/40 font-english tabular-nums group-hover:text-white/80 flex-shrink-0">
-                        {juzNum}
-                      </span>
-                      <span className="text-xs text-white/70 font-english group-hover:text-white truncate">
-                        {tBrowser("juzNumber", { number: juzNum })}
-                      </span>
-                    </div>
-                    {startSurah && (
-                      <span className="text-[10px] text-white/40 font-english tabular-nums flex-shrink-0">
-                        {startS}:{startV}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-          </div>
-        </aside>
+        <div className="hidden xl:block">
+          <FlowIndexRail activeSurahId={surahId} pinned />
+        </div>
       )}
 
       {/* ─── Center Book Stage ─── */}
@@ -993,9 +905,9 @@ function SpreadView({
             title={t("next")}
             aria-label={t("next")}
             className="hidden lg:flex w-9 h-16 rounded-xl items-center justify-center flex-shrink-0
-              bg-white/[0.025] hover:bg-white/[0.06] border border-white/[0.06] hover:border-emerald-500/30
-              text-gray-400 hover:text-emerald-400 transition-all
-              disabled:opacity-20 disabled:pointer-events-none"
+              bg-surface hover:bg-surface-2 border border-line hover:border-line-strong
+              text-ink-3 hover:text-ink transition-colors duration-150
+              disabled:opacity-30 disabled:pointer-events-none"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -1037,7 +949,7 @@ function SpreadView({
                       activeVerseKey={activeVerseKey}
                     />
                   ) : (
-                    <div className="h-full min-h-0 rounded-l-2xl border border-white/[0.04] border-dashed bg-white/[0.01] hidden lg:block" />
+                    <div className="h-full min-h-0 rounded-l-2xl border border-line border-dashed hidden lg:block" />
                   ))}
               </motion.div>
             </AnimatePresence>
@@ -1050,9 +962,9 @@ function SpreadView({
             title={t("previous")}
             aria-label={t("previous")}
             className="hidden lg:flex w-9 h-16 rounded-xl items-center justify-center flex-shrink-0
-              bg-white/[0.025] hover:bg-white/[0.06] border border-white/[0.06] hover:border-emerald-500/30
-              text-gray-400 hover:text-emerald-400 transition-all
-              disabled:opacity-20 disabled:pointer-events-none"
+              bg-surface hover:bg-surface-2 border border-line hover:border-line-strong
+              text-ink-3 hover:text-ink transition-colors duration-150
+              disabled:opacity-30 disabled:pointer-events-none"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -1063,25 +975,25 @@ function SpreadView({
           <button
             onClick={goNext}
             disabled={!canGoNext}
-            className="lg:hidden inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-english
-              bg-white/[0.03] border border-white/[0.06] text-gray-300 disabled:opacity-30"
+            className="lg:hidden inline-flex items-center gap-1 h-8 px-3 rounded-lg text-xs font-english
+              bg-surface border border-line text-ink-2 hover:text-ink transition-colors duration-150 disabled:opacity-30"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             {t("next")}
           </button>
 
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.025] border border-white/[0.06]">
-            <span className="text-[11px] text-gray-300 font-english tabular-nums">
+          <div className="inline-flex items-center gap-2 h-8 px-3 rounded-full bg-surface border border-line">
+            <span className="text-[11px] text-ink-2 font-english tabular-nums">
               {rightPageNum}
               {leftPageNum ? ` – ${leftPageNum}` : ""}
             </span>
-            <span className="text-[10px] text-gray-600 font-english tabular-nums">
+            <span className="text-[11px] text-ink-3 font-english tabular-nums">
               / {endPage}
             </span>
-            <span className="hidden xl:inline-block w-px h-3 bg-white/[0.08]" />
+            <span className="hidden xl:inline-block w-px h-3 bg-line-strong" />
             <button
               onClick={() => setFocusMode((v) => !v)}
-              className="hidden xl:inline-flex items-center gap-1 text-[11px] text-gray-400 hover:text-emerald-400 font-english transition-colors"
+              className="hidden xl:inline-flex items-center gap-1 rounded text-[11px] text-ink-3 hover:text-ink font-english transition-colors duration-150"
               title={focusMode ? "Show side panels" : "Focus mode"}
             >
               {focusMode ? (
@@ -1096,8 +1008,8 @@ function SpreadView({
           <button
             onClick={goPrev}
             disabled={!canGoPrev}
-            className="lg:hidden inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-english
-              bg-white/[0.03] border border-white/[0.06] text-gray-300 disabled:opacity-30"
+            className="lg:hidden inline-flex items-center gap-1 h-8 px-3 rounded-lg text-xs font-english
+              bg-surface border border-line text-ink-2 hover:text-ink transition-colors duration-150 disabled:opacity-30"
           >
             {t("previous")}
             <ChevronRight className="w-3.5 h-3.5" />
@@ -1106,63 +1018,16 @@ function SpreadView({
       </div>
 
       {!focusMode && (
-        <aside className="fixed z-30 hidden xl:flex top-[4.25rem] bottom-3 end-3 w-[17rem] flex-col rounded-2xl bg-white/[0.02] border border-white/[0.06] overflow-hidden">
-          <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between gap-2 flex-shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <BookOpen className="w-3.5 h-3.5 text-white/40 flex-shrink-0" />
-              <span className="text-xs font-medium text-white/70 font-english truncate">
-                {tSettings("translation")}
-              </span>
-            </div>
-            <span className="text-[11px] text-white/40 font-english tabular-nums">
-              {visibleVerseKeys.length} {t("ayahs")}
-            </span>
-          </div>
-
-          <div className="flex-1 overflow-y-auto px-4 py-2 scrollbar-thin">
-            {visibleVerseKeys.length === 0 ? (
-              <p className="text-xs text-white/40 font-english text-center py-8">
-                {t("loadingPage")}
-              </p>
-            ) : (
-              visibleVerseKeys.map((verseKey) => {
-                const text = translationMap[verseKey];
-                if (!text) return null;
-                const isReciting = activeVerseKey === verseKey;
-                const [vSurahStr] = verseKey.split(":");
-                const vSurahId = Number(vSurahStr) || surahId;
-
-                return (
-                  <div
-                    key={verseKey}
-                    className={`group py-3 border-b border-white/[0.06] last:border-b-0 ${
-                      isReciting ? "bg-emerald-400/[0.07] -mx-2 px-2 rounded-lg border-transparent" : ""
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-[11px] text-white/40 font-english tabular-nums">
-                        {verseKey}
-                      </span>
-                      {vSurahId && (
-                        <button
-                          onClick={() => playSurah(vSurahId, verseKey)}
-                          className="w-6 h-6 rounded-lg flex items-center justify-center text-white/35 hover:text-white hover:bg-white/[0.06] transition-colors"
-                          title={`Play ${verseKey}`}
-                          aria-label={`Play ${verseKey}`}
-                        >
-                          <Play className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                    <p className="text-[13px] text-white/65 font-english leading-relaxed">
-                      {text}
-                    </p>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </aside>
+        <TranslationRail
+          verseKeys={visibleVerseKeys}
+          translationMap={translationMap}
+          activeVerseKey={activeVerseKey}
+          emptyLabel={t("loadingPage")}
+          onPlay={(verseKey) => {
+            const vSurahId = Number(verseKey.split(":")[0]) || surahId;
+            if (vSurahId) playSurah(vSurahId, verseKey);
+          }}
+        />
       )}
     </div>
   );
@@ -1173,6 +1038,7 @@ function SpreadView({
 export default function SurahView({
   verses,
   surahId,
+  meta,
   pageMap = {},
   translationMap = {},
   showBismillah = false,
@@ -1248,7 +1114,7 @@ export default function SurahView({
           <div className="hidden xl:block">
             <FlowIndexRail activeSurahId={surahIdNum} pinned />
           </div>
-          <div className="min-w-0 w-full -mx-4 px-4 md:-mx-6 md:px-6 xl:mx-0 xl:px-[18.5rem]">
+          <div className="min-w-0 xl:px-[18.5rem]">
             <LineView
               verses={verses}
               fontSize={fontSize}
@@ -1260,7 +1126,7 @@ export default function SurahView({
           </div>
         </div>
       ) : (
-        <div className="fixed inset-x-0 top-14 bottom-[4.25rem] md:bottom-0 z-20 overflow-hidden bg-[hsl(240,6%,7%)]">
+        <div className="fixed inset-x-0 top-14 bottom-[4.25rem] md:bottom-0 z-20 overflow-hidden bg-bg">
           <div className="hidden xl:block">
             <FlowIndexRail activeSurahId={surahIdNum} pinned />
           </div>
@@ -1274,6 +1140,7 @@ export default function SurahView({
               surahName={surah?.name}
               arabicName={surah?.arabic}
               showBismillah={showBismillah}
+              meta={meta}
             />
           </div>
         </div>
@@ -1298,15 +1165,22 @@ function FlowIndexRail({ activeSurahId, pinned = false }: { activeSurahId?: numb
     );
   }, [filter]);
 
+  const itemClass = (isCurrent: boolean) =>
+    cn(
+      "flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg transition-colors duration-150 group",
+      isCurrent ? "bg-accent-soft" : "hover:bg-ink/5"
+    );
+
   return (
-    <aside className={`flex flex-col rounded-2xl bg-white/[0.02] border border-white/[0.06] overflow-hidden ${
+    <aside className={cn(
+      "flex flex-col rounded-2xl bg-surface border border-line overflow-hidden",
       pinned
         ? "fixed z-30 top-[4.25rem] bottom-3 start-3 w-[17rem]"
         : "sticky top-20 h-[calc(100vh-11.5rem)] w-full max-w-[17rem]"
-    }`}>
-      <div className="p-3 border-b border-white/[0.06] space-y-2.5 flex-shrink-0">
+    )}>
+      <div className="p-3 border-b border-line space-y-2.5 flex-shrink-0">
         <Tabs value={tab} onValueChange={(v) => setTab(v as "surahs" | "juz")}>
-          <TabsList className="w-full grid grid-cols-2 bg-white/[0.03] border-white/[0.06]">
+          <TabsList className="w-full grid grid-cols-2">
             <TabsTrigger value="surahs" className="py-1">
               {tBrowser("surahs")}
             </TabsTrigger>
@@ -1318,11 +1192,12 @@ function FlowIndexRail({ activeSurahId, pinned = false }: { activeSurahId?: numb
 
         {tab === "surahs" && (
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-gray-500 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-ink-3 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <Input
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder={tBrowser("searchPlaceholder")}
+              aria-label={tBrowser("searchPlaceholder")}
               className="h-8 ps-8 text-xs"
             />
           </div>
@@ -1337,39 +1212,30 @@ function FlowIndexRail({ activeSurahId, pinned = false }: { activeSurahId?: numb
               <Link
                 key={chapter.id}
                 href={`/${chapter.id}`}
-                className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl transition-colors group ${
-                  isCurrent
-                    ? "bg-white/[0.06]"
-                    : "hover:bg-white/[0.04]"
-                }`}
+                aria-current={isCurrent ? "page" : undefined}
+                className={itemClass(isCurrent)}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-english tabular-nums flex-shrink-0 ${
-                      isCurrent
-                        ? "text-white font-medium"
-                        : "text-white/40 group-hover:text-white/70"
-                    }`}
-                  >
+                  <span className="w-6 text-center text-[11px] font-english tabular-nums text-ink-3 flex-shrink-0">
                     {chapter.id}
                   </span>
                   <span
-                    className={`text-xs font-english truncate ${
-                      isCurrent
-                        ? "text-white font-medium"
-                        : "text-white/70 group-hover:text-white"
-                    }`}
+                    dir="ltr"
+                    className={cn(
+                      "text-xs font-english truncate transition-colors duration-150",
+                      isCurrent ? "text-ink font-medium" : "text-ink-2 group-hover:text-ink"
+                    )}
                   >
                     {chapter.name}
                   </span>
                 </div>
                 <span
+                  lang="ar"
                   dir="rtl"
-                  className={`font-Scheherazade_New text-sm flex-shrink-0 ${
-                    isCurrent
-                      ? "text-white/80"
-                      : "text-white/40 group-hover:text-white/70"
-                  }`}
+                  className={cn(
+                    "font-Scheherazade_New text-sm flex-shrink-0 transition-colors duration-150",
+                    isCurrent ? "text-ink" : "text-ink-3 group-hover:text-ink-2"
+                  )}
                 >
                   {chapter.arabic}
                 </span>
@@ -1381,20 +1247,16 @@ function FlowIndexRail({ activeSurahId, pinned = false }: { activeSurahId?: numb
           JUZ_START.map(([startS, startV], idx) => {
             const juzNum = idx + 1;
             return (
-              <Link
-                key={juzNum}
-                href={`/${startS}?verse=${startV}`}
-                className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-transparent hover:bg-white/[0.04] transition-colors group"
-              >
+              <Link key={juzNum} href={`/${startS}?verse=${startV}`} className={itemClass(false)}>
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-6 h-6 rounded-md flex items-center justify-center text-[11px] text-white/40 font-english tabular-nums group-hover:text-white/80 flex-shrink-0">
+                  <span className="w-6 text-center text-[11px] text-ink-3 font-english tabular-nums flex-shrink-0">
                     {juzNum}
                   </span>
-                  <span className="text-xs text-white/70 font-english group-hover:text-white truncate">
+                  <span className="text-xs text-ink-2 font-english group-hover:text-ink truncate transition-colors duration-150">
                     {tBrowser("juzNumber", { number: juzNum })}
                   </span>
                 </div>
-                <span className="text-[10px] text-white/40 font-english tabular-nums flex-shrink-0">
+                <span dir="ltr" className="text-[11px] text-ink-3 font-english tabular-nums flex-shrink-0">
                   {startS}:{startV}
                 </span>
               </Link>

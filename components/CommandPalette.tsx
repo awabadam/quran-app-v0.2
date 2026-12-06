@@ -158,17 +158,17 @@ export default function CommandPalette() {
         </DialogDescription>
 
         {/* Search input */}
-        <div className="relative border-b border-white/[0.06]">
+        <div className="relative border-b border-line focus-within:border-accent-line transition-colors duration-150">
           <div className="pointer-events-none absolute inset-y-0 start-4 flex items-center">
             {searching ? (
-              <Loader2 className="h-4 w-4 text-emerald-400 animate-spin" />
+              <Loader2 className="h-4 w-4 text-accent animate-spin" />
             ) : (
-              <Search className="h-4 w-4 text-gray-500" />
+              <Search className="h-4 w-4 text-ink-3" />
             )}
           </div>
           <input
-            className="h-12 w-full border-0 bg-transparent ps-11 pe-4 text-gray-100
-              placeholder:text-gray-600 focus:ring-0 text-sm font-english outline-none"
+            className="h-12 w-full border-0 bg-transparent ps-11 pe-4 text-ink
+              placeholder:text-ink-3 focus:ring-0 text-sm font-english outline-none"
             placeholder={t("placeholder")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -203,16 +203,16 @@ export default function CommandPalette() {
           {/* Direct Surah:Verse jump */}
           {directJump && (
             <div className="p-1.5">
-              <p className="px-3 pt-2 pb-1 text-[11px] text-gray-500 font-english uppercase tracking-wider">
+              <p className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-ink-3 font-english">
                 {t("verses")}
               </p>
               <button
                 onClick={() => navigate(directJump.path)}
                 onMouseEnter={() => setActiveIndex(jumpIdx)}
-                className={`w-full flex items-center justify-between cursor-pointer select-none rounded-xl p-2.5 transition-colors ${
+                className={`w-full flex items-center justify-between cursor-pointer select-none rounded-lg p-2.5 transition-colors duration-150 ${
                   activeIndex === jumpIdx
-                    ? "bg-emerald-500/15"
-                    : "hover:bg-white/[0.04]"
+                    ? "bg-accent-soft"
+                    : "hover:bg-ink/5"
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -220,15 +220,15 @@ export default function CommandPalette() {
                     {directJump.surah.id}:{directJump.verseNum}
                   </Badge>
                   <div className="flex flex-col text-start">
-                    <span className="text-sm text-gray-100 font-english">
+                    <bdi className="text-sm text-ink font-english">
                       {directJump.surah.name}
-                    </span>
-                    <span className="text-xs text-gray-500 font-Scheherazade_New">
+                    </bdi>
+                    <span lang="ar" className="text-start text-sm text-ink-3 font-Scheherazade_New">
                       {directJump.surah.arabic}
                     </span>
                   </div>
                 </div>
-                <CornerDownLeft className="w-3.5 h-3.5 text-gray-500 me-1" />
+                <CornerDownLeft className="w-3.5 h-3.5 text-ink-3 me-1 rtl:-scale-x-100" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -236,7 +236,7 @@ export default function CommandPalette() {
           {/* Surah matches */}
           {filteredSurahs.length > 0 && (
             <div className="p-1.5">
-              <p className="px-3 pt-2 pb-1 text-[11px] text-gray-500 font-english uppercase tracking-wider">
+              <p className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-ink-3 font-english">
                 {t("surahs")}
               </p>
               {filteredSurahs.map((surah, idx) => {
@@ -247,19 +247,19 @@ export default function CommandPalette() {
                     key={surah.id}
                     onClick={() => navigate(`/${surah.id}`)}
                     onMouseEnter={() => setActiveIndex(itemIdx)}
-                    className={`w-full flex items-center justify-between cursor-pointer select-none rounded-xl p-2.5 transition-colors ${
-                      isSelected ? "bg-white/[0.07]" : "hover:bg-white/[0.04]"
+                    className={`w-full flex items-center justify-between cursor-pointer select-none rounded-lg p-2.5 transition-colors duration-150 ${
+                      isSelected ? "bg-ink/[0.07]" : "hover:bg-ink/5"
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-white/[0.04] text-gray-400 text-xs font-english font-medium tabular-nums">
+                      <div className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-surface-2 text-ink-3 text-xs font-english font-medium tabular-nums">
                         {surah.id}
                       </div>
                       <div className="flex flex-col text-start">
-                        <span className="text-sm text-gray-200 font-english">
+                        <bdi className="text-sm text-ink font-english">
                           {surah.name}
-                        </span>
-                        <span className="text-xs text-gray-500 font-Scheherazade_New">
+                        </bdi>
+                        <span lang="ar" className="text-start text-sm text-ink-3 font-Scheherazade_New">
                           {surah.arabic}
                         </span>
                       </div>
@@ -273,7 +273,7 @@ export default function CommandPalette() {
           {/* Verse matches */}
           {verseResults.length > 0 && (
             <div className="p-1.5">
-              <p className="px-3 pt-2 pb-1 text-[11px] text-gray-500 font-english uppercase tracking-wider">
+              <p className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-ink-3 font-english">
                 {t("verses")}
               </p>
               {verseResults.map((result, idx) => {
@@ -287,8 +287,8 @@ export default function CommandPalette() {
                     key={result.verse_key}
                     onClick={() => navigate(`/${surahId}?verse=${verseNum}`)}
                     onMouseEnter={() => setActiveIndex(itemIdx)}
-                    className={`w-full text-start p-2.5 rounded-xl transition-colors ${
-                      isSelected ? "bg-white/[0.07]" : "hover:bg-white/[0.04]"
+                    className={`w-full text-start p-2.5 rounded-lg transition-colors duration-150 ${
+                      isSelected ? "bg-ink/[0.07]" : "hover:bg-ink/5"
                     }`}
                   >
                     <div className="flex items-start gap-3">
@@ -297,13 +297,14 @@ export default function CommandPalette() {
                       </Badge>
                       <div className="min-w-0 flex-1">
                         <p
+                          lang="ar"
                           dir="rtl"
-                          className="text-sm text-gray-200 font-Scheherazade_New leading-relaxed truncate"
+                          className="text-base text-ink font-Scheherazade_New leading-relaxed truncate"
                         >
                           {result.text}
                         </p>
                         {translationText && (
-                          <p className="text-xs text-gray-500 font-english truncate mt-0.5">
+                          <p dir="ltr" lang="en" className="text-start text-xs text-ink-3 font-english truncate mt-0.5">
                             {translationText}
                           </p>
                         )}
@@ -321,8 +322,8 @@ export default function CommandPalette() {
               onClick={() =>
                 navigate(`/search?q=${encodeURIComponent(query.trim())}`)
               }
-              className="w-full p-3 text-center text-xs text-emerald-400 hover:text-emerald-300
-                hover:bg-white/[0.03] transition-colors border-t border-white/[0.06] font-english"
+              className="w-full p-3 text-center text-xs text-accent
+                hover:bg-ink/5 transition-colors duration-150 border-t border-line font-english"
             >
               {t("seeAllResults", { query: query.trim() })}
             </button>
@@ -333,7 +334,7 @@ export default function CommandPalette() {
             verseResults.length === 0 &&
             filteredSurahs.length === 0 && (
               <div className="py-8 text-center">
-                <p className="text-sm text-gray-500 font-english">
+                <p className="text-sm text-ink-3 font-english">
                   {t("searching")}
                 </p>
               </div>
@@ -342,7 +343,7 @@ export default function CommandPalette() {
           {/* No results */}
           {query.trim().length >= 3 && !searching && !hasResults && (
             <div className="py-8 text-center">
-              <p className="text-sm text-gray-500 font-english">
+              <p className="text-sm text-ink-3 font-english">
                 {t("noResults")}
               </p>
             </div>
@@ -351,10 +352,10 @@ export default function CommandPalette() {
           {/* Empty state */}
           {query === "" && (
             <div className="py-12 px-6 text-center">
-              <p className="text-sm text-gray-300 font-english">
+              <p className="text-sm text-ink-2 font-english">
                 {t("searchQuran")}
               </p>
-              <p className="mt-1 text-xs text-gray-600 font-english">
+              <p className="mt-1 text-xs text-ink-3 font-english text-pretty">
                 {t("searchByName")}
               </p>
             </div>
@@ -366,7 +367,7 @@ export default function CommandPalette() {
             !directJump &&
             filteredSurahs.length === 0 && (
               <div className="py-8 text-center">
-                <p className="text-xs text-gray-500 font-english">
+                <p className="text-xs text-ink-3 font-english">
                   {t("typeAtLeast")}
                 </p>
               </div>

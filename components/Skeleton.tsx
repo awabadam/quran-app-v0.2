@@ -1,39 +1,28 @@
 "use client";
-import { motion } from "framer-motion";
 
-// Base Skeleton Component with Shimmer
+// Base Skeleton Component
 interface SkeletonProps {
   className?: string;
   style?: React.CSSProperties;
 }
 
 export function Skeleton({ className = "", style }: SkeletonProps) {
+  // Calm opacity pulse on a tokenised surface; Tailwind's animate-pulse is
+  // disabled under prefers-reduced-motion via motion-reduce.
   return (
-    <div 
-      className={`relative overflow-hidden bg-gray-800/50 rounded-lg ${className}`}
+    <div
+      aria-hidden="true"
+      className={`bg-ink/[0.06] rounded-lg animate-pulse motion-reduce:animate-none ${className}`}
       style={style}
-    >
-      <motion.div
-        className="absolute inset-0 -translate-x-full"
-        animate={{ translateX: ["0%", "100%"] }}
-        transition={{
-          duration: 1.5,
-          repeat: Infinity,
-          ease: "linear",
-        }}
-        style={{
-          background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.04), transparent)",
-        }}
-      />
-    </div>
+    />
   );
 }
 
 // Chapter Card Skeleton
 export function ChapterCardSkeleton() {
   return (
-    <div className="relative w-full rounded-2xl overflow-hidden min-h-[160px] p-5
-      bg-gray-900/60 backdrop-blur-sm border border-white/[0.06]">
+    <div className="relative w-full rounded-xl overflow-hidden min-h-[160px] p-5
+      bg-surface border border-line">
       
       {/* Top Row */}
       <div className="flex justify-between items-start">
@@ -58,14 +47,9 @@ export function SurahsGridSkeleton({ count = 12 }: { count?: number }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 md:gap-5">
       {[...Array(count)].map((_, i) => (
-        <motion.div
-          key={i}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: i * 0.05 }}
-        >
+        <div key={i}>
           <ChapterCardSkeleton />
-        </motion.div>
+        </div>
       ))}
     </div>
   );
@@ -124,7 +108,7 @@ export function VerseSkeleton() {
 // Thikr Skeleton
 export function ThikrSkeleton() {
   return (
-    <div className="w-full p-6 rounded-2xl border border-gray-800 bg-gray-900/50">
+    <div className="w-full p-6 rounded-xl border border-line bg-surface">
       <div className="flex justify-between items-center mb-5">
         <div className="flex items-center gap-3">
           <Skeleton className="h-14 w-14 rounded-full" />
@@ -141,7 +125,7 @@ export function ThikrSkeleton() {
         <Skeleton className="h-6 w-3/4" />
       </div>
       
-      <div className="pt-4 mt-4 border-t border-gray-800/50">
+      <div className="pt-4 mt-4 border-t border-line">
         <Skeleton className="h-4 w-32" />
       </div>
     </div>
@@ -153,14 +137,9 @@ export function AthkarGridSkeleton({ count = 5 }: { count?: number }) {
   return (
     <div className="grid gap-4">
       {[...Array(count)].map((_, i) => (
-        <motion.div
-          key={i}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: i * 0.1 }}
-        >
+        <div key={i}>
           <ThikrSkeleton />
-        </motion.div>
+        </div>
       ))}
     </div>
   );
@@ -189,12 +168,12 @@ export function HeroSkeleton() {
           <Skeleton className="h-8 w-16 mx-auto mb-2" />
           <Skeleton className="h-3 w-12 mx-auto" />
         </div>
-        <div className="w-px bg-gray-800" />
+        <div className="w-px bg-line" />
         <div className="text-center">
           <Skeleton className="h-8 w-16 mx-auto mb-2" />
           <Skeleton className="h-3 w-12 mx-auto" />
         </div>
-        <div className="w-px bg-gray-800" />
+        <div className="w-px bg-line" />
         <div className="text-center">
           <Skeleton className="h-8 w-16 mx-auto mb-2" />
           <Skeleton className="h-3 w-12 mx-auto" />
@@ -207,31 +186,11 @@ export function HeroSkeleton() {
 // Full Page Loading
 export function PageLoadingSkeleton() {
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <motion.div
-        className="flex flex-col items-center gap-4"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-      >
-        {/* Animated Logo Placeholder */}
-        <motion.div
-          className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-500/40"
-          animate={{ 
-            scale: [1, 1.1, 1],
-            borderColor: ['rgba(16, 185, 129, 0.4)', 'rgba(16, 185, 129, 0.8)', 'rgba(16, 185, 129, 0.4)']
-          }}
-          transition={{ duration: 1.5, repeat: Infinity }}
-        />
-        
-        {/* Loading Text */}
-        <motion.p 
-          className="text-gray-500 font-english text-sm"
-          animate={{ opacity: [0.5, 1, 0.5] }}
-          transition={{ duration: 1.5, repeat: Infinity }}
-        >
-          Loading...
-        </motion.p>
-      </motion.div>
+    <div className="min-h-screen flex items-center justify-center" role="status">
+      <div className="flex flex-col items-center gap-4">
+        <div className="w-10 h-10 rounded-full border-2 border-accent-line border-t-accent animate-spin motion-reduce:animate-none" />
+        <p className="text-ink-3 font-english text-sm">Loading…</p>
+      </div>
     </div>
   );
 }

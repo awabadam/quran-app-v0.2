@@ -45,6 +45,12 @@ export function ReadingNavProvider({ children }: { children: React.ReactNode }) 
   );
 }
 
+const READING_MODES = [
+  { mode: "flow", Icon: AlignRight },
+  { mode: "line", Icon: Rows3 },
+  { mode: "spread", Icon: BookOpen },
+] as const;
+
 export default function Navbar() {
   const { setIsSearchOpen, readingMode, setReadingMode } = useSettings();
   const pathname = usePathname();
@@ -52,7 +58,10 @@ export default function Navbar() {
   const t = useTranslations("nav");
   const tSettings = useTranslations("settings");
 
+  // next-intl's usePathname strips the locale prefix: "/1", "/bypage/3"
   const isSurahPage = /^\/\d+$/.test(pathname);
+  // Reading-mode toggle only applies to the surah reader; the mushaf page view has a fixed layout.
+  const isReadingPage = isSurahPage;
   const currentSurah = useMemo(() => {
     if (!isSurahPage) return null;
     const id = parseInt(pathname.slice(1), 10);
@@ -71,48 +80,54 @@ export default function Navbar() {
     return pathname.startsWith(href);
   };
 
+  const openSettings = () => readingNav?.setSettingsOpen(true);
+
+  const tabClass =
+    "flex flex-1 flex-col items-center justify-center gap-1 h-full min-w-0 transition-colors duration-150";
+
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-50 bg-[hsl(240,6%,7%)]/92 backdrop-blur-2xl border-b border-white/[0.06]">
+      <header className="fixed top-0 inset-x-0 z-50 bg-bg/85 backdrop-blur-xl border-b border-line">
         <div className="w-full px-4 md:px-6">
           <div className="flex md:grid md:grid-cols-[1fr_auto_1fr] items-center justify-between gap-3 h-14">
-            {/* Left: Brand + Surah breadcrumb */}
+            {/* Start: brand + surah breadcrumb */}
             <div className="flex items-center gap-2.5 min-w-0">
-              <Link href="/" className="flex items-center gap-2.5 group flex-shrink-0">
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center border border-white/15 text-white/75">
-                  <span className="font-bold font-english text-sm text-white/80">Q</span>
-                </div>
+              <Link href="/" className="flex items-center gap-2.5 flex-shrink-0 rounded-lg">
+                <span className="w-8 h-8 rounded-lg flex items-center justify-center border border-line-strong text-ink-2 font-bold font-english text-sm">
+                  Q
+                </span>
                 {!currentSurah && (
-                  <span className="hidden md:block text-sm font-english text-white/70">
+                  <span className="hidden md:block text-sm font-english text-ink-2">
                     {t("appName")}
                   </span>
                 )}
               </Link>
               {currentSurah && (
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-gray-700">/</span>
-                  <span dir="rtl" className="font-Scheherazade_New text-base text-white/55 truncate">
+                  <span aria-hidden="true" className="text-ink-4">/</span>
+                  <span lang="ar" dir="rtl" className="font-Scheherazade_New text-base text-ink-2 truncate">
                     {currentSurah.arabic}
                   </span>
-                  <span className="hidden sm:inline text-xs text-gray-500 font-english truncate">
+                  <bdi className="hidden sm:inline text-xs text-ink-3 font-english truncate">
                     {currentSurah.name}
-                  </span>
+                  </bdi>
                 </div>
               )}
             </div>
 
-            {/* Center: Perfectly centered primary nav */}
-            <nav className="hidden md:flex items-center gap-0.5 p-1 rounded-xl bg-white/[0.025] border border-white/[0.05]">
+            {/* Centre: primary nav */}
+            <nav className="hidden md:flex items-center gap-1">
               {navLinks.map((link) => {
                 const active = isActive(link.href);
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`px-3.5 py-1 rounded-lg font-english text-xs transition-all duration-200 ${
+                    aria-current={active ? "page" : undefined}
+                    className={`px-3 py-1.5 rounded-lg font-english text-[13px] transition-colors duration-150 ${
                       active
-                        ? "bg-white/[0.08] text-white font-medium"
-                        : "text-gray-400 hover:text-gray-200 hover:bg-white/[0.03]"
+                        ? "bg-ink/5 text-ink font-medium"
+                        : "text-ink-3 hover:text-ink"
                     }`}
                   >
                     {link.label}
@@ -121,55 +136,38 @@ export default function Navbar() {
               })}
             </nav>
 
-            {/* Right: Reading controls + global utilities */}
+            {/* End: reading controls + global utilities */}
             <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-              {readingNav && (
+              {isReadingPage && (
                 <div className="hidden md:flex items-center gap-1.5">
-                  {/* 1-click Flow / Book switcher */}
                   <div
-                    className="inline-flex items-center p-0.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"
+                    className="inline-flex items-center p-0.5 rounded-lg bg-surface border border-line"
                     role="group"
                     aria-label={tSettings("layout")}
                   >
-                    <button
-                      onClick={() => setReadingMode("flow")}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-english transition-all ${
-                        readingMode === "flow"
-                          ? "bg-white/[0.08] text-white font-medium"
-                          : "text-white/45 hover:text-white"
-                      }`}
-                      title={tSettings("flow")}
-                    >
-                      <AlignRight className="w-3 h-3" />
-                      <span>{tSettings("flow")}</span>
-                    </button>
-                    <button
-                      onClick={() => setReadingMode("line")}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-english transition-all ${
-                        readingMode === "line"
-                          ? "bg-white/[0.08] text-white font-medium"
-                          : "text-white/45 hover:text-white"
-                      }`}
-                      title={tSettings("line")}
-                    >
-                      <Rows3 className="w-3 h-3" />
-                      <span>{tSettings("line")}</span>
-                    </button>
-                    <button
-                      onClick={() => setReadingMode("spread")}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-english transition-all ${
-                        readingMode === "spread"
-                          ? "bg-white/[0.08] text-white font-medium"
-                          : "text-white/45 hover:text-white"
-                      }`}
-                      title={tSettings("spread")}
-                    >
-                      <BookOpen className="w-3 h-3" />
-                      <span>{tSettings("spread")}</span>
-                    </button>
+                    {READING_MODES.map(({ mode, Icon }) => {
+                      const active = readingMode === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setReadingMode(mode)}
+                          aria-pressed={active}
+                          title={tSettings(mode)}
+                          className={`inline-flex items-center gap-1 px-2.5 h-7 rounded-md text-[11px] font-english transition-colors duration-150 ${
+                            active
+                              ? "bg-surface-2 text-ink font-medium"
+                              : "text-ink-3 hover:text-ink"
+                          }`}
+                        >
+                          <Icon className="w-3 h-3" aria-hidden="true" />
+                          <span>{tSettings(mode)}</span>
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  {isSurahPage && (
+                  {isSurahPage && readingNav && (
                     <Button
                       size="sm"
                       variant="secondary"
@@ -181,18 +179,22 @@ export default function Navbar() {
                       <span className="hidden lg:inline">{t("index")}</span>
                     </Button>
                   )}
-
-                  <Button
-                    size="icon"
-                    variant="secondary"
-                    onClick={() => readingNav.setSettingsOpen(true)}
-                    className="h-8 w-8 rounded-xl"
-                    title={t("settings")}
-                    aria-label={t("settings")}
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                  </Button>
                 </div>
+              )}
+
+              {/* Settings holds appearance too, so it is reachable on every page.
+                  On mobile surah pages the bottom bar already carries it. */}
+              {readingNav && (
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  onClick={openSettings}
+                  className={`h-8 w-8 rounded-lg ${isSurahPage ? "hidden md:inline-flex" : ""}`}
+                  title={t("settings")}
+                  aria-label={t("settings")}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                </Button>
               )}
               <InstallPWA />
               <LanguageSwitcher />
@@ -204,7 +206,7 @@ export default function Navbar() {
               >
                 <Search className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{t("search")}</span>
-                <kbd className="hidden lg:inline text-[10px] text-gray-500 font-english ms-0.5">
+                <kbd className="hidden lg:inline text-[10px] text-ink-3 font-english ms-0.5">
                   ⌘K
                 </kbd>
               </Button>
@@ -213,48 +215,49 @@ export default function Navbar() {
         </div>
       </header>
 
-      {/* Mobile bottom nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[hsl(240,6%,7%)]/95 backdrop-blur-2xl border-t border-white/[0.06] px-4 py-1.5 safe-area-bottom">
-        <div className="flex items-center justify-around">
+      {/* Mobile bottom tab bar (fixed 4rem tall + safe area; AudioPlayer sits above it) */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-bg/90 backdrop-blur-xl border-t border-line safe-area-bottom">
+        <div className="flex items-stretch h-16 px-2">
           {isSurahPage && readingNav ? (
             <>
-              <button
-                onClick={() => readingNav.setSettingsOpen(true)}
-                className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-gray-300 active:text-emerald-400 transition-colors"
-              >
-                <SlidersHorizontal className="w-5 h-5" strokeWidth={1.75} />
-                <span className="text-[11px] font-english">{t("settings")}</span>
-              </button>
-
-              <Link
-                href="/"
-                className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-gray-300 active:text-emerald-400 transition-colors"
-              >
+              <Link href="/" className={`${tabClass} text-ink-3 active:text-ink`}>
                 <Home className="w-5 h-5" strokeWidth={1.75} />
                 <span className="text-[11px] font-english">{t("home")}</span>
               </Link>
 
               <button
+                type="button"
                 onClick={() => readingNav.setSideMenuOpen(true)}
-                className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-gray-300 active:text-emerald-400 transition-colors"
+                className={`${tabClass} text-ink-3 active:text-ink`}
               >
                 <List className="w-5 h-5" strokeWidth={1.75} />
                 <span className="text-[11px] font-english">{t("index")}</span>
               </button>
+
+              <button
+                type="button"
+                onClick={openSettings}
+                className={`${tabClass} text-ink-3 active:text-ink`}
+              >
+                <SlidersHorizontal className="w-5 h-5" strokeWidth={1.75} />
+                <span className="text-[11px] font-english">{t("settings")}</span>
+              </button>
             </>
           ) : (
-            navLinks.map(({ href, label, Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                className={`flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl transition-colors ${
-                  isActive(href) ? "text-emerald-400" : "text-gray-400"
-                }`}
-              >
-                <Icon className="w-5 h-5" strokeWidth={1.75} />
-                <span className="text-[11px] font-english">{label}</span>
-              </Link>
-            ))
+            navLinks.map(({ href, label, Icon }) => {
+              const active = isActive(href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={`${tabClass} ${active ? "text-accent" : "text-ink-3 active:text-ink"}`}
+                >
+                  <Icon className="w-5 h-5" strokeWidth={1.75} />
+                  <span className="text-[11px] font-english truncate max-w-full px-1">{label}</span>
+                </Link>
+              );
+            })
           )}
         </div>
       </nav>

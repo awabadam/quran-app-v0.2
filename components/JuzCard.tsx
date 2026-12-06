@@ -23,24 +23,23 @@ export default function JuzCard({
   return (
     <Link
       href={`/${firstSurahId}?verse=${firstVerse}`}
-      className="group flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl
-        bg-white/[0.02] border border-white/[0.06]
-        hover:bg-white/[0.06] transition-colors"
+      className="flex items-center gap-3 border-t border-line px-3 py-3 hover:bg-surface-2 transition-colors duration-150"
     >
-      <div className="flex items-center gap-3 min-w-0">
-        <span className="w-6 text-center text-[11px] tabular-nums text-white/40 font-english flex-shrink-0">
-          {juzNumber}
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm text-white/80 font-english truncate group-hover:text-white">
-            {t("juzNumber", { number: juzNumber })}
-          </p>
-          <p className="text-[11px] text-white/40 font-english mt-0.5 truncate">
-            {surahRange}
-          </p>
-        </div>
+      <span className="w-7 shrink-0 text-xs tabular-nums text-ink-3 font-english">
+        {juzNumber}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] leading-snug text-ink font-english">
+          {t("juzNumber", { number: juzNumber })}
+        </p>
+        <p
+          dir="ltr"
+          className="mt-0.5 truncate text-xs text-ink-3 font-english rtl:text-right"
+        >
+          {surahRange}
+        </p>
       </div>
-      <span className="text-[11px] text-white/40 font-english tabular-nums flex-shrink-0">
+      <span className="shrink-0 text-xs tabular-nums text-ink-3 font-english">
         {t("verses", { count: versesCount })}
       </span>
     </Link>

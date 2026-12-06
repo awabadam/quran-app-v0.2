@@ -2,6 +2,8 @@
 
 import { useBookmarks } from "@/context/BookmarkContext";
 import { toast } from "sonner";
+import AyahMarker from "./AyahMarker";
+import { cn } from "@/lib/utils";
 
 interface VerseCountProps {
   count: number;
@@ -53,51 +55,32 @@ export default function VerseCount({
     }
   };
 
-  const digits = String(count).length;
-  const wide = digits >= 3;
-  const size =
-    mark === "page"
-      ? {
-          fontSize: "0.8em",
-          height: "1.5em",
-          minWidth: wide ? "2em" : "1.5em",
-          paddingInline: wide ? "0.26em" : "0.1em",
-        }
-      : {
-          fontSize: "0.56em",
-          height: "1.72em",
-          minWidth: wide ? "2.2em" : "1.72em",
-          paddingInline: wide ? "0.32em" : "0.16em",
-        };
+  const markClass = mark === "page" ? "text-[1em]" : "text-[0.9em]";
+
+  if (!canBookmark) {
+    return <AyahMarker number={count} className={cn("mx-[0.12em]", markClass)} />;
+  }
 
   return (
     <span
-      role={canBookmark ? "button" : undefined}
-      tabIndex={canBookmark ? 0 : undefined}
-      onClick={canBookmark ? handleClick : undefined}
-      onKeyDown={canBookmark ? onKeyDown : undefined}
-      aria-pressed={canBookmark ? bookmarked : undefined}
+      role="button"
+      tabIndex={0}
+      onClick={handleClick}
+      onKeyDown={onKeyDown}
+      aria-pressed={bookmarked}
       aria-label={
-        canBookmark
-          ? bookmarked
-            ? `Remove bookmark ${surahId}:${count}`
-            : `Bookmark verse ${surahId}:${count}`
-          : undefined
+        bookmarked
+          ? `Remove bookmark ${surahId}:${count}`
+          : `Bookmark verse ${surahId}:${count}`
       }
-      title={canBookmark ? (bookmarked ? "Remove bookmark" : "Bookmark this verse") : undefined}
-      className={`relative inline-flex items-center justify-center align-middle mx-[0.32em] select-none
-        font-english font-medium tabular-nums leading-none rounded-full border-[1.5px]
-        focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-white/40
-        ${canBookmark ? "cursor-pointer" : ""}
-        ${
-          bookmarked
-            ? "border-[hsl(43_46%_58%)] text-[hsl(43_55%_74%)] bg-[hsl(43_40%_48%/0.16)]"
-            : "border-white/40 text-white/80 bg-white/[0.06] hover:text-white hover:border-white/60"
-        }`}
-      style={size}
+      title={bookmarked ? "Remove bookmark" : "Bookmark this verse"}
+      className={cn(
+        "relative inline-block leading-none mx-[0.06em] px-[0.08em] py-[0.12em] rounded-md cursor-pointer select-none transition-colors duration-150",
+        bookmarked ? "bg-accent-soft ring-1 ring-inset ring-accent-line" : "hover:bg-ink/5"
+      )}
     >
-      {count}
-      {canBookmark && <span className="absolute -inset-x-1.5 -inset-y-2" aria-hidden />}
+      <AyahMarker number={count} className={markClass} />
+      <span className="absolute -inset-x-1.5 -inset-y-2" aria-hidden />
     </span>
   );
 }

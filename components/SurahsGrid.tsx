@@ -1,5 +1,5 @@
 "use client";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import ChapterCard from "./ChapterCard";
 
 interface Chapter {
@@ -19,20 +19,21 @@ const containerVariants = {
 } as const;
 
 const itemVariants = {
-  hidden: { opacity: 0, y: 16 },
+  hidden: { opacity: 0, y: 6 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { type: "spring" as const, stiffness: 150, damping: 20 },
+    transition: { duration: 0.24, ease: [0.25, 1, 0.5, 1] as const },
   },
 } as const;
 
 export default function SurahsGrid({ chapters }: { chapters: Chapter[] }) {
+  const reduceMotion = useReducedMotion();
   return (
     <motion.div
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 md:gap-4"
+      className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-3 lg:gap-x-10 xl:grid-cols-4"
       variants={containerVariants}
-      initial="hidden"
+      initial={reduceMotion ? false : "hidden"}
       whileInView="visible"
       viewport={{ once: true, margin: "-50px" }}
     >

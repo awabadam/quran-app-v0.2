@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useTranslations } from "next-intl";
-import { motion, AnimatePresence } from "framer-motion";
+import { useTranslations, useLocale } from "next-intl";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import StreakBanner from "@/components/StreakBanner";
 import { PageShell, PageHeader } from "@/components/PageShell";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -10,7 +10,7 @@ import { getStreakData, getTodayKey, markCategoryCompleted, type StreakData } fr
 
 const STORAGE_KEY = "athkar-counts";
 const STORAGE_DATE_KEY = "athkar-counts-date";
-const RING_RADIUS = 52;
+const RING_RADIUS = 54;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 const DEFAULT_STREAK: StreakData = {
@@ -43,18 +43,17 @@ function vibrate(pattern: number | number[]) {
 
 export default function AthkarPage() {
   const t = useTranslations("athkar");
+  const locale = useLocale();
+  const isArabicUI = locale === "ar";
+  const reduceMotion = useReducedMotion();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedThikr, setSelectedThikr] = useState<any>(null);
   const [counts, setCounts] = useState<{ [key: string]: number }>({});
   const [streakData, setStreakData] = useState<StreakData>(DEFAULT_STREAK);
   const hydratedRef = useRef(false);
+  const [countsLoaded, setCountsLoaded] = useState(false);
   const completedCategoriesRef = useRef<Set<string>>(new Set());
 
-  useEffect(() => {
-    if (!hydratedRef.current) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(counts));
-    localStorage.setItem(STORAGE_DATE_KEY, getTodayKey());
-  }, [counts]);
 
   const tabs = [
     {
@@ -165,7 +164,16 @@ export default function AthkarPage() {
       }
     }
     hydratedRef.current = true;
+    setCountsLoaded(true);
   }, []);
+
+  // Persist only once the loaded counts are in state (a ref here let a dev
+  // StrictMode effect replay overwrite storage with the initial {}).
+  useEffect(() => {
+    if (!countsLoaded) return;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(counts));
+    localStorage.setItem(STORAGE_DATE_KEY, getTodayKey());
+  }, [counts, countsLoaded]);
 
   // --- Modal helpers ---
   const modalTab = selectedThikr ? tabs.find(t => t.key === selectedThikr.category) : null;
@@ -206,45 +214,55 @@ export default function AthkarPage() {
     handleCountChange(selectedThikr.id, newCount, selectedThikr.count);
   }, [selectedThikr, counts, handleCountChange, goToNextThikr]);
 
+  const countOnCard = (wird: any) => {
+    const current = getCount(wird.id);
+    if (current >= wird.count) return;
+    handleCountChange(wird.id, current + 1, wird.count);
+  };
+
+  // Close the sheet with Escape
+  useEffect(() => {
+    if (!selectedThikr) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedThikr(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedThikr]);
+
+  const sheetEase = [0.25, 1, 0.5, 1] as const;
+  const chevron = "rtl:-scale-x-100";
+
   return (
     <PageShell size="wide">
-      <PageHeader
-        title={t("title")}
-        subtitle={t("subtitle")}
-        className="mb-5"
-      />
-
-        {/* Streak Banner */}
-        <StreakBanner streakData={streakData} categories={categoryKeys} />
+      <div className="mx-auto max-w-6xl">
+        <PageHeader
+          title={t("title")}
+          action={<StreakBanner streakData={streakData} categories={categoryKeys} />}
+          className="mb-6 md:mb-8"
+        />
 
         <Tabs
           value={String(selectedIndex)}
           onValueChange={(val) => setSelectedIndex(Number(val))}
           className="flex flex-col gap-6"
         >
-          {/* Scrollable Tab List */}
-          <TabsList className="flex overflow-x-auto scrollbar-hide mx-auto max-w-full">
+          {/* Four equal columns on mobile (label over count), a row from sm up */}
+          <TabsList className="grid w-full grid-cols-4 bg-surface border-line backdrop-blur-none sm:inline-flex sm:w-auto sm:self-start">
             {tabs.map((tab, index) => {
               const completedCount = getCompletedCount(tab.data);
               const allDone = completedCount === tab.data.length;
               return (
-                <TabsTrigger key={tab.key} value={String(index)}>
-                  {tab.icon}
+                <TabsTrigger
+                  key={tab.key}
+                  value={String(index)}
+                  className="min-w-0 flex-col gap-0.5 px-1 py-1.5 whitespace-normal text-center leading-tight sm:whitespace-nowrap text-ink-3 hover:text-ink hover:bg-ink/5 data-[state=active]:bg-surface-2 data-[state=active]:text-ink focus-visible:ring-0 sm:flex-row sm:gap-2 sm:px-3 sm:py-2"
+                >
+                  <span className="hidden sm:inline-flex">{tab.icon}</span>
                   <span>{tab.title}</span>
-                  {/* Completion indicator: dot on mobile, count on sm+ */}
-                  {allDone && selectedIndex !== index ? (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 sm:hidden" />
-                  ) : null}
                   <span
-                    className={`
-                      hidden sm:inline text-[10px] px-1.5 py-0.5 rounded-full tabular-nums
-                      ${selectedIndex === index
-                        ? "bg-white/10 text-white"
-                        : allDone
-                          ? "text-emerald-300"
-                          : "text-white/35"
-                      }
-                    `}
+                    dir="ltr"
+                    className={`text-[11px] font-normal tabular-nums ${allDone ? "text-accent" : "text-ink-3"}`}
                   >
                     {completedCount}/{tab.data.length}
                   </span>
@@ -253,7 +271,6 @@ export default function AthkarPage() {
             })}
           </TabsList>
 
-          {/* Tab Panels */}
           {tabs.map((tab, index) => (
             <TabsContent key={tab.key} value={String(index)}>
               <AnimatePresence mode="wait">
@@ -263,111 +280,87 @@ export default function AthkarPage() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 0.2 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
                   >
-                    {/* Section Header */}
-                    <div className="text-center mb-6">
-                      <h2 className="text-xl sm:text-2xl font-Scheherazade_New text-white mb-1">
+                    {/* Category heading — same family as the page title */}
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
+                      <h2 className="text-lg font-english font-medium text-ink text-balance">
                         {t(`${tab.key}Title`)}
                       </h2>
-                      <div className="flex items-center justify-center gap-3">
-                        <p className="text-white/45 text-xs sm:text-sm font-english">
-                          {t("completedOf", { completed: getCompletedCount(tab.data), total: tab.data.length })}
-                        </p>
-                        {getCompletedCount(tab.data) > 0 && (
-                          <button
-                            onClick={() => {
-                              const keys = tab.data.map((w: any) => w.id);
-                              setCounts(prev => {
-                                const next = { ...prev };
-                                keys.forEach((k: number) => delete next[k]);
-                                return next;
-                              });
-                            }}
-                            className="text-[11px] text-white/35 hover:text-red-300 font-english
-                              px-2 py-0.5 rounded-md hover:bg-red-500/10 transition-colors"
-                          >
-                            {t("resetAll")}
-                          </button>
-                        )}
-                      </div>
+                      <p className="text-[13px] text-ink-3 font-english tabular-nums">
+                        {t("completedOf", { completed: getCompletedCount(tab.data), total: tab.data.length })}
+                      </p>
+                      {getCompletedCount(tab.data) > 0 && (
+                        <button
+                          onClick={() => {
+                            const keys = tab.data.map((w: any) => w.id);
+                            setCounts(prev => {
+                              const next = { ...prev };
+                              keys.forEach((k: number) => delete next[k]);
+                              return next;
+                            });
+                          }}
+                          className="ms-auto text-xs text-ink-3 hover:text-red-400 font-english
+                            px-2 py-1 rounded-lg hover:bg-red-500/10 transition-colors"
+                        >
+                          {t("resetAll")}
+                        </button>
+                      )}
                     </div>
 
-                    {/* Cards Grid — compact on mobile */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                       {tab.data.map((wird: any) => {
                         const currentCount = getCount(wird.id);
                         const completed = isCompleted(wird.id, wird.count);
-                        const progress = (currentCount / wird.count) * 100;
 
                         return (
-                          <button
+                          <div
                             key={`${index}-${wird.id}`}
-                            onClick={() => setSelectedThikr({ ...wird, category: tab.key })}
-                            className={`group relative flex flex-col p-3.5 sm:p-5 h-[120px] sm:h-[180px] rounded-2xl
-                              border text-left transition-colors
-                              ${completed
-                                ? "bg-white/[0.04] border-white/[0.08]"
-                                : "bg-white/[0.02] border-white/[0.06] hover:bg-white/[0.04]"
-                              }`}
+                            className="group relative flex flex-col gap-2 p-4 sm:p-5 rounded-xl border border-line
+                              bg-surface hover:border-line-strong transition-colors"
                           >
-                            {/* Progress Bar */}
-                            {!completed && currentCount > 0 && (
-                              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-white/10 rounded-b-2xl overflow-hidden">
-                                <div
-                                  className="h-full bg-emerald-400"
-                                  style={{ width: `${progress}%` }}
-                                />
-                              </div>
-                            )}
-
-                            {/* Count Badge */}
-                            <div className={`absolute top-3 right-3 sm:top-4 sm:right-4
-                              text-xs sm:text-sm font-medium font-english tabular-nums
-                              ${completed ? "text-emerald-300" : "text-white/40"}`}
+                            {/* Whole card opens the thikr; the counter below sits above it */}
+                            <button
+                              onClick={() => setSelectedThikr({ ...wird, category: tab.key })}
+                              className="text-start after:absolute after:inset-0 after:rounded-xl after:content-['']"
                             >
-                              {completed ? (
-                                <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                                </svg>
-                              ) : (
-                                <span>{wird.count - currentCount}</span>
-                              )}
+                              <h3 className="font-english font-medium text-sm text-ink">
+                                {t(`${tab.key}_${wird.id}_title`)}
+                              </h3>
+                            </button>
+
+                            <p
+                              lang="ar"
+                              dir="rtl"
+                              className={`font-Scheherazade_New text-arabic-base leading-[2] line-clamp-2 text-start transition-colors
+                                ${completed ? "text-ink-3" : "text-ink-2"}`}
+                            >
+                              {wird.text}
+                            </p>
+
+                            <div className="mt-auto flex items-center justify-end pt-1">
+                              <button
+                                onClick={() => countOnCard(wird)}
+                                disabled={completed}
+                                aria-label={t("countLabel", { current: currentCount, total: wird.count })}
+                                className={`relative z-10 inline-flex items-center gap-1.5 h-8 min-w-14 px-3 rounded-lg
+                                  text-xs font-english font-medium tabular-nums transition-colors
+                                  ${completed
+                                    ? "bg-accent-soft text-accent cursor-default"
+                                    : currentCount > 0
+                                      ? "border border-accent-line text-ink hover:bg-accent-soft"
+                                      : "border border-line text-ink-2 hover:bg-surface-2 hover:text-ink"
+                                  }`}
+                              >
+                                {completed && (
+                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                                  </svg>
+                                )}
+                                <span dir="ltr">{currentCount} / {wird.count}</span>
+                              </button>
                             </div>
-
-                            {/* Title */}
-                            <h3 className="font-english font-medium text-xs sm:text-sm mb-1.5 sm:mb-2 pr-10 sm:pr-12 text-white/85">
-                              {t(`${tab.key}_${wird.id}_title`)}
-                            </h3>
-
-                            {/* Arabic Text Preview */}
-                            <div className="flex-1 pr-10 sm:pr-12">
-                              <p dir="rtl" className={`font-Scheherazade_New text-sm sm:text-base leading-relaxed line-clamp-1 sm:line-clamp-2 text-right
-                                ${completed ? "text-white/45" : "text-white/55"}`}>
-                                {wird.text}
-                              </p>
-                            </div>
-
-                            {/* Footer */}
-                            <div className="flex items-center justify-between mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-white/[0.06]">
-                              {currentCount > 0 && !completed ? (
-                                <p className="text-[10px] text-white/55 font-english">
-                                  {t("done", { current: currentCount, total: wird.count })}
-                                </p>
-                              ) : (
-                                <p className="text-[10px] text-white/35 font-english">
-                                  {wird.count === 1 ? t("once") : t("times", { count: wird.count })}
-                                </p>
-                              )}
-                              <svg className={`w-3.5 h-3.5 sm:w-4 sm:h-4
-                                ${completed ? "text-emerald-300" : "text-white/25"}`}
-                                fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                              </svg>
-                            </div>
-
-                            {/* Completed Overlay */}
-                          </button>
+                          </div>
                         );
                       })}
                     </div>
@@ -377,63 +370,68 @@ export default function AthkarPage() {
             </TabsContent>
           ))}
         </Tabs>
+      </div>
 
-      {/* Bottom Sheet Modal */}
+      {/* Bottom sheet */}
       <AnimatePresence>
         {selectedThikr && (
           <>
-            {/* Backdrop */}
             <motion.div
               key="backdrop"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
               onClick={() => setSelectedThikr(null)}
-              className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
+              className="fixed inset-0 z-50 bg-black/50"
             />
 
-            {/* Sheet */}
             <motion.div
               key="sheet"
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 30, stiffness: 300 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="thikr-sheet-title"
+              initial={reduceMotion ? { opacity: 0 } : { y: "100%" }}
+              animate={reduceMotion ? { opacity: 1 } : { y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { y: "100%" }}
+              transition={{ duration: 0.3, ease: sheetEase }}
               onClick={(e) => e.stopPropagation()}
-              className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-xl
-                bg-[hsl(240,6%,8%)] rounded-t-[1.75rem] border-t border-x border-white/[0.08]
+              className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-2xl
+                bg-bg rounded-t-2xl border-t border-x border-line shadow-pop
                 flex flex-col overflow-hidden
-                h-[90vh] sm:h-[85vh] sm:max-h-[700px]"
+                h-[90vh] sm:h-[85vh] sm:max-h-[760px]"
             >
-              {/* Position progress bar */}
-              <div className="h-0.5 bg-white/10 flex-shrink-0">
+              {/* Position in the category */}
+              <div className="h-0.5 bg-line flex-shrink-0">
                 <motion.div
-                  className="h-full bg-emerald-500/80"
+                  className="h-full bg-accent"
                   animate={{ width: `${((modalIndex + 1) / Math.max(modalTotal, 1)) * 100}%` }}
-                  transition={{ duration: 0.3 }}
+                  transition={{ duration: 0.3, ease: "easeOut" }}
                 />
               </div>
 
-              {/* Handle + Header */}
+              {/* Handle + header */}
               <div className="pt-2.5 pb-2 px-4 flex-shrink-0">
-                <div className="w-9 h-1 rounded-full bg-white/15 mx-auto mb-3" />
+                <div className="w-9 h-1 rounded-full bg-line-strong mx-auto mb-3" />
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[11px] text-white/40 font-english tabular-nums flex-shrink-0">
+                  <span dir="ltr" className="text-xs text-ink-3 font-english tabular-nums flex-shrink-0 w-12 text-start">
                     {modalIndex + 1} / {modalTotal}
                   </span>
-                  <h3 className="text-sm text-white font-english font-medium truncate text-center flex-1">
+                  <h3 id="thikr-sheet-title" className="text-sm text-ink font-english font-medium truncate text-center flex-1">
                     {t(`${selectedThikr.category}_${selectedThikr.id}_title`)}
                   </h3>
-                  <button
-                    onClick={() => setSelectedThikr(null)}
-                    className="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.08]
-                      flex items-center justify-center text-white/50 hover:text-white
-                      transition-colors flex-shrink-0"
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
+                  <div className="w-12 flex justify-end flex-shrink-0">
+                    <button
+                      onClick={() => setSelectedThikr(null)}
+                      aria-label={t("close")}
+                      className="w-9 h-9 rounded-lg hover:bg-surface-2
+                        flex items-center justify-center text-ink-3 hover:text-ink transition-colors"
+                    >
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -445,119 +443,127 @@ export default function AthkarPage() {
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={selectedThikr.id}
-                    initial={{ opacity: 0, y: 12 }}
+                    initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.15 }}
-                    className="flex flex-col items-center px-6 sm:px-8 py-6 min-h-full"
+                    exit={{ opacity: 0, y: reduceMotion ? 0 : -8 }}
+                    transition={{ duration: 0.15, ease: "easeOut" }}
+                    className="flex flex-col items-center px-6 sm:px-10 py-6 min-h-full"
                   >
-                    {/* Circular Progress Counter */}
-                    <div className="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center mb-2 flex-shrink-0">
-                      <svg className="absolute inset-0 -rotate-90" viewBox="0 0 120 120">
+                    {/* Counter — the primary control */}
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); handleModalTap(); }}
+                      aria-label={t("countLabel", { current: getCount(selectedThikr.id), total: selectedThikr.count })}
+                      className="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center mb-2 flex-shrink-0 rounded-full"
+                    >
+                      <svg className="absolute inset-0 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
                         <circle
                           cx="60" cy="60" r={RING_RADIUS} fill="none"
-                          stroke="currentColor" className="text-white/10" strokeWidth="3"
+                          stroke="currentColor" className="text-line-strong" strokeWidth="2.5"
                         />
                         <motion.circle
                           cx="60" cy="60" r={RING_RADIUS} fill="none"
                           stroke="currentColor"
-                          className={isCompleted(selectedThikr.id, selectedThikr.count) ? "text-emerald-400" : "text-emerald-500"}
-                          strokeWidth="3"
+                          className="text-accent"
+                          strokeWidth="2.5"
                           strokeLinecap="round"
                           strokeDasharray={RING_CIRCUMFERENCE}
+                          initial={false}
                           animate={{
                             strokeDashoffset: RING_CIRCUMFERENCE * (1 - Math.min(getCount(selectedThikr.id) / selectedThikr.count, 1))
                           }}
                           transition={{ duration: 0.3, ease: "easeOut" }}
                         />
                       </svg>
-                      <AnimatePresence mode="wait">
+                      <AnimatePresence mode="wait" initial={false}>
                         {isCompleted(selectedThikr.id, selectedThikr.count) ? (
-                          <motion.div
+                          <motion.span
                             key="check"
-                            initial={{ scale: 0, rotate: -180 }}
-                            animate={{ scale: 1, rotate: 0 }}
-                            transition={{ type: "spring", stiffness: 200, damping: 15 }}
-                            className="text-emerald-400"
+                            initial={{ opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ duration: 0.2, ease: "easeOut" }}
+                            className="text-accent"
                           >
-                            <svg className="w-10 h-10 sm:w-12 sm:h-12" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                             </svg>
-                          </motion.div>
+                          </motion.span>
                         ) : (
                           <motion.span
-                            key={getCount(selectedThikr.id)}
-                            initial={{ scale: 1.4, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            exit={{ scale: 0.7, opacity: 0 }}
+                            key="count"
+                            dir="ltr"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
                             transition={{ duration: 0.15 }}
-                            className="text-3xl sm:text-4xl font-bold text-white font-english tabular-nums"
+                            className="flex items-baseline gap-1 font-english tabular-nums"
                           >
-                            {selectedThikr.count - getCount(selectedThikr.id)}
+                            <span className="text-3xl sm:text-4xl font-medium text-ink">{getCount(selectedThikr.id)}</span>
+                            <span className="text-sm text-ink-3">/ {selectedThikr.count}</span>
                           </motion.span>
                         )}
                       </AnimatePresence>
-                    </div>
+                    </button>
 
-                    {/* Tap hint */}
-                    <p className="text-[11px] text-white/35 font-english mb-6 sm:mb-8">
+                    <p className="text-xs text-ink-3 font-english mb-6 sm:mb-8">
                       {isCompleted(selectedThikr.id, selectedThikr.count)
                         ? getNextThikr(selectedThikr.id) ? t("tapToContinue") : t("completed")
                         : t("tapToCount")}
                     </p>
 
-                    {/* Arabic text — large, readable */}
+                    {/* Arabic text — the hero */}
                     <p
+                      lang="ar"
                       dir="rtl"
-                      className={`text-arabic-lg leading-arabic font-Scheherazade_New text-center w-full transition-colors duration-300
-                        ${isCompleted(selectedThikr.id, selectedThikr.count) ? "text-white/55" : "text-white"}`}
+                      className={`font-Scheherazade_New text-arabic-lg sm:text-arabic-xl text-center text-balance w-full transition-colors duration-300
+                        ${isCompleted(selectedThikr.id, selectedThikr.count) ? "text-ink-2" : "text-ink"}`}
                     >
                       {selectedThikr.text}
                     </p>
 
-                    {/* Source & Benefit */}
+                    {/* Source & benefit — in the interface language */}
                     {(() => {
                       const source = t(`${selectedThikr.category}_${selectedThikr.id}_source`);
                       const benefit = t(`${selectedThikr.category}_${selectedThikr.id}_benefit`);
                       if (!source && !benefit) return null;
                       return (
-                        <div dir="rtl" className="mt-6 pt-4 border-t border-white/[0.06] w-full space-y-2 text-right">
-                          {source && (
-                            <div className="flex items-center gap-2 justify-end">
-                              <span className="text-sm text-white/45 font-Scheherazade_New">{source}</span>
-                              <span className="w-1 h-1 rounded-full bg-white/30 flex-shrink-0" />
-                            </div>
-                          )}
+                        <div
+                          className={`mt-8 pt-5 border-t border-line w-full max-w-prose space-y-2 text-start
+                            ${isArabicUI ? "font-Scheherazade_New" : "font-english"}`}
+                        >
                           {benefit && (
-                            <p className="text-xs text-white/35 leading-relaxed font-Scheherazade_New">{benefit}</p>
+                            <p className={`text-ink-2 text-pretty ${isArabicUI ? "text-base leading-loose" : "text-sm leading-relaxed"}`}>
+                              {benefit}
+                            </p>
+                          )}
+                          {source && (
+                            <p className={`text-ink-3 ${isArabicUI ? "text-sm" : "text-xs"}`}>{source}</p>
                           )}
                         </div>
                       );
                     })()}
 
-                    {/* Next indicator — ghost hint while counting, solid button on completion */}
-                    <div className="mt-8 flex justify-center">
+                    {/* Next — appears once this thikr is complete */}
+                    <div className="mt-8 h-11 flex justify-center">
                       <AnimatePresence mode="wait">
-                        {isCompleted(selectedThikr.id, selectedThikr.count) ? (
+                        {isCompleted(selectedThikr.id, selectedThikr.count) && (
                           getNextThikr(selectedThikr.id) ? (
                             <motion.button
                               key="next-btn"
-                              initial={{ opacity: 0, scale: 0.9 }}
-                              animate={{ opacity: 1, scale: 1 }}
-                              exit={{ opacity: 0, scale: 0.9 }}
-                              transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.2, ease: "easeOut" }}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 goToNextThikr();
                               }}
-                              className="flex items-center gap-2 px-6 py-3 rounded-xl
-                                bg-white/[0.04] border border-white/[0.08]
-                                hover:bg-white/[0.08]
-                                text-white text-sm font-english
-                                transition-colors"
+                              className="flex items-center gap-2 h-11 px-5 rounded-lg
+                                bg-accent-soft border border-accent-line text-ink hover:bg-accent/20
+                                text-sm font-english transition-colors"
                             >
                               {t("next")}
-                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <svg className={`w-4 h-4 ${chevron}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                               </svg>
                             </motion.button>
@@ -566,26 +572,11 @@ export default function AthkarPage() {
                               key="all-done"
                               initial={{ opacity: 0 }}
                               animate={{ opacity: 1 }}
-                              className="text-sm text-white/70 font-english"
+                              className="self-center text-sm text-accent font-english"
                             >
                               {t("allDone")}
                             </motion.p>
                           )
-                        ) : (
-                          <motion.div
-                            key="ghost-hint"
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            className="flex items-center gap-2 px-6 py-3 rounded-xl
-                              border border-dashed border-white/[0.08]
-                              text-white/30 text-sm font-english"
-                          >
-                            <span>{t("next")}</span>
-                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                            </svg>
-                          </motion.div>
                         )}
                       </AnimatePresence>
                     </div>
@@ -593,16 +584,17 @@ export default function AthkarPage() {
                 </AnimatePresence>
               </div>
 
-              {/* Bottom Navigation */}
-              <div className="flex items-center justify-between px-4 py-3 border-t border-white/[0.06] flex-shrink-0 safe-area-bottom">
+              {/* Bottom navigation */}
+              <div className="flex items-center justify-between px-4 py-3 border-t border-line flex-shrink-0 safe-area-bottom">
                 <button
                   onClick={(e) => { e.stopPropagation(); navigateModal(-1); }}
                   disabled={modalIndex <= 0}
-                  className="w-10 h-10 rounded-xl flex items-center justify-center
-                    text-white/45 hover:text-white hover:bg-white/[0.06] transition-colors
-                    disabled:opacity-20 disabled:pointer-events-none"
+                  aria-label={t("previous")}
+                  className="w-10 h-10 rounded-lg flex items-center justify-center
+                    text-ink-3 hover:text-ink hover:bg-surface-2 transition-colors
+                    disabled:opacity-30 disabled:pointer-events-none"
                 >
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <svg className={`w-5 h-5 ${chevron}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                   </svg>
                 </button>
@@ -613,7 +605,7 @@ export default function AthkarPage() {
                       e.stopPropagation();
                       handleCountChange(selectedThikr.id, 0);
                     }}
-                    className="text-xs text-white/35 hover:text-red-300 transition-colors
+                    className="text-xs text-ink-3 hover:text-red-400 transition-colors
                       px-3 py-1.5 rounded-lg hover:bg-red-500/10 font-english"
                   >
                     {t("reset")}
@@ -623,11 +615,12 @@ export default function AthkarPage() {
                 <button
                   onClick={(e) => { e.stopPropagation(); navigateModal(1); }}
                   disabled={modalIndex >= modalTotal - 1}
-                  className="w-10 h-10 rounded-xl flex items-center justify-center
-                    text-white/45 hover:text-white hover:bg-white/[0.06] transition-colors
-                    disabled:opacity-20 disabled:pointer-events-none"
+                  aria-label={t("next")}
+                  className="w-10 h-10 rounded-lg flex items-center justify-center
+                    text-ink-3 hover:text-ink hover:bg-surface-2 transition-colors
+                    disabled:opacity-30 disabled:pointer-events-none"
                 >
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <svg className={`w-5 h-5 ${chevron}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                   </svg>
                 </button>

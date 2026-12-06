@@ -11,7 +11,7 @@ export default async function Page({
   setRequestLocale(locale);
 
   return (
-    <div className="text-white flex justify-center items-center">
+    <div className="text-ink flex justify-center">
       <Qpage surah={qpage} />
     </div>
   );

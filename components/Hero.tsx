@@ -5,6 +5,7 @@ import { Play, Share2, Loader2 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useAudio } from "@/context/AudioContext";
 import { Button } from "@/components/ui/button";
+import AyahMarker from "@/components/AyahMarker";
 
 interface DailyVerse {
   text_uthmani: string;
@@ -107,7 +108,8 @@ function drawOrnament(
 export default function Hero({ dailyVerse, surahName }: HeroProps) {
   const t = useTranslations("hero");
   const tAudio = useTranslations("audio");
-  const { playSurah, activeVerseKey, isPlaying } = useAudio();
+  const tVerse = useTranslations("continueReading");
+  const { playSurah } = useAudio();
   const [sharing, setSharing] = useState(false);
   const cleanTranslation =
     dailyVerse?.translations?.[0]?.text?.replace(/<[^>]*>/g, "") || "";
@@ -329,52 +331,62 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
 
   if (!dailyVerse) return null;
 
-  const verseHref = `/${dailyVerse.chapter_id}?verse=${dailyVerse.verse_key.split(":")[1]}`;
-  const isThisPlaying = isPlaying && activeVerseKey === dailyVerse.verse_key;
+  const verseNumber = Number(dailyVerse.verse_key.split(":")[1]);
+  const verseHref = `/${dailyVerse.chapter_id}?verse=${verseNumber}`;
 
   return (
-    <div className="h-full flex flex-col justify-between gap-6 p-6 md:p-8 rounded-2xl bg-white/[0.02] border border-white/[0.06]">
-      <div>
-        <Link href={verseHref} className="block">
-          <p
-            dir="rtl"
-            className="font-Scheherazade_New text-[1.85rem] md:text-[2.35rem] text-white leading-[2.15]"
-          >
-            {dailyVerse.text_uthmani}
-          </p>
-        </Link>
-        <p className="mt-4 text-[13px] text-white/55 font-english">
-          {surahName}
-          <span className="mx-2 text-white/20" aria-hidden="true">·</span>
-          <span className="tabular-nums">{dailyVerse.verse_key}</span>
-          <span className="mx-2 text-white/20" aria-hidden="true">·</span>
+    <article className="flex h-full flex-col gap-7 md:gap-8 md:rounded-2xl md:border md:border-line md:p-10">
+      <Link href={verseHref} className="block rounded-lg">
+        <p
+          lang="ar"
+          dir="rtl"
+          className="font-Scheherazade_New text-start text-[1.6rem] leading-[2.05] text-ink md:text-[2.1rem] md:leading-[2.15]"
+        >
+          {dailyVerse.text_uthmani}{" "}
+          <AyahMarker
+            number={verseNumber}
+            label={tVerse("verse", { number: verseNumber })}
+            className="text-[0.9em]"
+          />
+        </p>
+      </Link>
+
+      <div className="flex flex-col gap-3">
+        <p className="text-[13px] text-ink-3 font-english">
+          <bdi>{surahName}</bdi>
+          <span className="mx-2 text-ink-4" aria-hidden="true">·</span>
+          <bdi className="tabular-nums">{dailyVerse.verse_key}</bdi>
+          <span className="mx-2 text-ink-4" aria-hidden="true">·</span>
           {t("verseOfTheDay")}
         </p>
         {cleanTranslation && (
-          <p className="mt-4 max-w-[68ch] text-[15px] leading-relaxed text-white/60 font-english line-clamp-3">
+          <p
+            dir="auto"
+            className="max-w-[65ch] text-start text-[15px] leading-relaxed text-ink-2 text-pretty font-english line-clamp-4 md:line-clamp-none"
+          >
             {cleanTranslation}
           </p>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="mt-auto flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          variant={isThisPlaying ? "primary" : "secondary"}
+          variant="primary"
           onClick={() => playSurah(dailyVerse.chapter_id, dailyVerse.verse_key)}
         >
-          <Play className="w-3.5 h-3.5 fill-current" />
+          <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
           <span>{tAudio("listen")}</span>
         </Button>
         <Button size="sm" variant="secondary" onClick={handleShare} disabled={sharing}>
           {sharing ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
           ) : (
-            <Share2 className="w-3.5 h-3.5" />
+            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
           )}
           <span>{sharing ? t("generating") : t("shareWhatsApp")}</span>
         </Button>
       </div>
-    </div>
+    </article>
   );
 }

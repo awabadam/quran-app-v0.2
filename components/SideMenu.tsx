@@ -64,7 +64,7 @@ export default function SideMenu() {
               value={sideTab}
               onValueChange={(v) => setSideTab(v as "surahs" | "juz")}
             >
-              <TabsList className="bg-white/[0.03] border-white/[0.06]">
+              <TabsList>
                 <TabsTrigger value="surahs" className="py-1">
                   {t("surahs")}
                 </TabsTrigger>
@@ -80,11 +80,12 @@ export default function SideMenu() {
         {sideTab === "surahs" && (
           <div className="px-3 pt-3 pb-1">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-gray-500 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-ink-3 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <Input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder={t("searchPlaceholder")}
+                aria-label={t("searchPlaceholder")}
                 className="h-9 ps-9 text-xs"
               />
             </div>
@@ -100,39 +101,30 @@ export default function SideMenu() {
                 <Link
                   key={chapter.id}
                   href={`/${chapter.id}`}
-                  className={`flex items-center justify-between gap-3 px-3 py-2 rounded-xl transition-colors group ${
-                    isCurrent
-                      ? "bg-emerald-500/12 border border-emerald-500/25"
-                      : "border border-transparent hover:bg-white/[0.04]"
+                  aria-current={isCurrent ? "page" : undefined}
+                  className={`flex items-center justify-between gap-3 px-3 py-2 rounded-lg transition-colors duration-150 group ${
+                    isCurrent ? "bg-accent-soft" : "hover:bg-ink/5"
                   }`}
                   onClick={() => setOpen(false)}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-english tabular-nums flex-shrink-0 ${
-                        isCurrent
-                          ? "bg-emerald-500 text-gray-950 font-semibold"
-                          : "bg-white/[0.04] text-gray-500 group-hover:text-emerald-400"
-                      }`}
-                    >
+                    <span className="w-7 text-center text-xs font-english tabular-nums text-ink-3 flex-shrink-0">
                       {chapter.id}
                     </span>
                     <span
-                      className={`text-xs font-english truncate ${
-                        isCurrent
-                          ? "text-emerald-300 font-medium"
-                          : "text-gray-300 group-hover:text-white"
+                      dir="ltr"
+                      className={`text-sm font-english truncate transition-colors duration-150 ${
+                        isCurrent ? "text-ink font-medium" : "text-ink-2 group-hover:text-ink"
                       }`}
                     >
                       {chapter.name}
                     </span>
                   </div>
                   <span
+                    lang="ar"
                     dir="rtl"
-                    className={`font-Scheherazade_New text-base flex-shrink-0 ${
-                      isCurrent
-                        ? "text-emerald-200"
-                        : "text-gray-400 group-hover:text-gray-200"
+                    className={`font-Scheherazade_New text-base flex-shrink-0 transition-colors duration-150 ${
+                      isCurrent ? "text-ink" : "text-ink-3 group-hover:text-ink-2"
                     }`}
                   >
                     {chapter.arabic}
@@ -149,20 +141,20 @@ export default function SideMenu() {
                 <Link
                   key={juzNum}
                   href={`/${startSurahId}?verse=${startVerse}`}
-                  className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl border border-transparent hover:bg-white/[0.04] transition-colors group"
+                  className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg hover:bg-ink/5 transition-colors duration-150 group"
                   onClick={() => setOpen(false)}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-7 h-7 rounded-lg bg-white/[0.04] flex items-center justify-center text-xs text-gray-500 font-english tabular-nums group-hover:text-emerald-400 flex-shrink-0">
+                    <span className="w-7 text-center text-xs text-ink-3 font-english tabular-nums flex-shrink-0">
                       {juzNum}
                     </span>
-                    <span className="text-xs text-gray-300 font-english group-hover:text-white truncate">
+                    <span className="text-sm text-ink-2 font-english group-hover:text-ink truncate transition-colors duration-150">
                       {t("juzNumber", { number: juzNum })}
                     </span>
                   </div>
                   {startSurah && (
-                    <span className="text-[11px] text-gray-500 font-english tabular-nums flex-shrink-0">
-                      {startSurah.name} {startSurahId}:{startVerse}
+                    <span className="text-[11px] text-ink-3 font-english tabular-nums flex-shrink-0">
+                      <bdi>{startSurah.name}</bdi> <span dir="ltr">{startSurahId}:{startVerse}</span>
                     </span>
                   )}
                 </Link>

@@ -7,14 +7,14 @@ const ChaptersList: any = await fetch(
 
 export default function Sidebar() {
   return (
-    <aside className="fixed top-20 right-0 w-72 h-[92vh] bg-slate-950/10 overflow-y-scroll border-l border-slate-800 text-gray-400 text-xl hidden md:block font">
+    <aside className="fixed top-20 end-0 w-72 h-[92vh] bg-bg overflow-y-scroll border-s border-line text-ink-3 text-xl hidden md:block">
       <div>
-        <div className="sticky top-0 py-4 pr-14 text-gray-400 bg-slate-900 border-b border-slate-800 rounded-t text-right">
+        <div className="sticky top-0 py-4 pe-14 text-ink-3 bg-surface border-b border-line rounded-t text-end">
           <Link href={"/"} scroll={false}>
             السورة
           </Link>
         </div>
-        <div className="text-right mt-2">
+        <div className="text-end mt-2">
           <div className=" flex flex-col ">
             {ChaptersList.chapters?.map((chapter: any) => (
               <Link
@@ -23,11 +23,11 @@ export default function Sidebar() {
                 className="w-full cursor-pointer flex flex-col justify-center items-center"
                 scroll={false}
               >
-                <div className="flex ml-4 justify-between rounded w-full pr-16 pl-4 duration-500 transition-all py-2.5 hover:bg-slate-800 text-slate-500 hover:text-slate-300">
-                  <div className="text-slate-600 ml-2">{chapter.id}</div>
-                  <div className="">سورة {chapter.name_arabic}</div>
+                <div className="flex ms-4 justify-between rounded-lg w-full pe-16 ps-4 transition-colors duration-150 py-2.5 hover:bg-ink/5 text-ink-3 hover:text-ink-2">
+                  <div className="text-ink-3 ms-2 tabular-nums">{chapter.id}</div>
+                  <div lang="ar" dir="rtl">سورة {chapter.name_arabic}</div>
                 </div>
-                <hr className="my-2 ml-4 border-0.5 w-full border-slate-800/50 " />
+                <hr className="my-2 ms-4 w-full border-line" />
               </Link>
             ))}
           </div>

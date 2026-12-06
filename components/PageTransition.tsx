@@ -1,38 +1,43 @@
 "use client";
-import { motion, AnimatePresence, Variants } from "framer-motion";
+import { motion, AnimatePresence, Variants, useReducedMotion } from "framer-motion";
 import { usePathname } from "next/navigation";
 
 interface PageTransitionProps {
   children: React.ReactNode;
 }
 
+// ease-out-quart; short distances and durations so navigation never feels sluggish
+const EASE_OUT = [0.25, 1, 0.5, 1] as [number, number, number, number];
+
 const pageVariants: Variants = {
   initial: {
     opacity: 0,
-    y: 20,
+    y: 8,
   },
   enter: {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.5,
-      ease: [0.4, 0, 0.2, 1] as [number, number, number, number],
+      duration: 0.25,
+      ease: EASE_OUT,
       when: "beforeChildren",
-      staggerChildren: 0.1,
+      staggerChildren: 0.04,
     },
   },
   exit: {
     opacity: 0,
-    y: -10,
     transition: {
-      duration: 0.3,
-      ease: [0.4, 0, 0.2, 1] as [number, number, number, number],
+      duration: 0.15,
+      ease: EASE_OUT,
     },
   },
 };
 
 export default function PageTransition({ children }: PageTransitionProps) {
   const pathname = usePathname();
+  const reduceMotion = useReducedMotion();
+
+  if (reduceMotion) return <>{children}</>;
 
   return (
     <AnimatePresence mode="wait">
@@ -66,14 +71,14 @@ export const staggerContainerVariants: Variants = {
 export const staggerItemVariants: Variants = {
   initial: {
     opacity: 0,
-    y: 20,
+    y: 8,
   },
   enter: {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.4,
-      ease: [0.4, 0, 0.2, 1] as [number, number, number, number],
+      duration: 0.25,
+      ease: EASE_OUT,
     },
   },
 };
@@ -83,36 +88,36 @@ export const fadeInVariants: Variants = {
   initial: { opacity: 0 },
   enter: { 
     opacity: 1,
-    transition: { duration: 0.5, ease: "easeOut" }
+    transition: { duration: 0.25, ease: "easeOut" }
   },
 };
 
 // Scale in animation
 export const scaleInVariants: Variants = {
-  initial: { opacity: 0, scale: 0.9 },
+  initial: { opacity: 0, scale: 0.97 },
   enter: { 
     opacity: 1, 
     scale: 1,
-    transition: { duration: 0.4, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] }
+    transition: { duration: 0.2, ease: EASE_OUT }
   },
 };
 
 // Slide in from right
 export const slideInRightVariants: Variants = {
-  initial: { opacity: 0, x: 30 },
+  initial: { opacity: 0, x: 12 },
   enter: { 
     opacity: 1, 
     x: 0,
-    transition: { duration: 0.5, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] }
+    transition: { duration: 0.25, ease: EASE_OUT }
   },
 };
 
 // Slide in from left
 export const slideInLeftVariants: Variants = {
-  initial: { opacity: 0, x: -30 },
+  initial: { opacity: 0, x: -12 },
   enter: { 
     opacity: 1, 
     x: 0,
-    transition: { duration: 0.5, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] }
+    transition: { duration: 0.25, ease: EASE_OUT }
   },
 };

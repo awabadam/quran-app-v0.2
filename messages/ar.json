@@ -53,7 +53,7 @@
   },
   "search": {
     "placeholder": "ابحث عن سور، آيات، أو ترجمات...",
-    "pagePlaceholder": "ابحث في القرآن...",
+    "pagePlaceholder": "كلمة أو عبارة…",
     "surahs": "السور",
     "verses": "الآيات",
     "seeAllResults": "عرض جميع النتائج لـ \"{query}\" ←",
@@ -68,7 +68,9 @@
     "next": "التالي",
     "noResultsFor": "لا توجد نتائج لـ \"{query}\"",
     "trySearching": "حاول البحث بالإنجليزية (مثل \"mercy\"، \"patience\")",
-    "searchByTranslation": "ابحث في القرآن بالترجمة الإنجليزية",
+    "searchByTranslation": "ابحث بنص الآية العربي أو بالترجمة الإنجليزية",
+    "tryLabel": "جرّب",
+    "examples": "رحمة,نور,الجنة",
     "pageTitle": "البحث في القرآن",
     "pageDescription": "ابحث في القرآن الكريم بالترجمة"
   },
@@ -98,6 +100,9 @@
     "longestStreak": "الأطول: {count} يوم",
     "noStreak": "ابدأ سلسلتك!",
     "streakToday": "اليوم",
+    "previous": "السابق",
+    "close": "إغلاق",
+    "countLabel": "العدد: {current} من {total}",
     "morning_1_title": "آية الكرسي",
     "morning_1_source": "آية الكرسي - سورة البقرة: 255",
     "morning_1_benefit": "من قالها حين يصبح أُجير من الجن حتى يمسي، ومن قالها حين يمسي أُجير من الجن حتى يصبح.",
@@ -318,7 +323,9 @@
     "title": "المرجعيات",
     "savedVerses": "{count} آية محفوظة",
     "noBookmarks": "لا توجد مرجعيات بعد",
-    "hoverToBookmark": "مرر على رقم الآية أثناء القراءة لحفظها"
+    "hoverToBookmark": "أثناء القراءة، اضغط على علامة نهاية الآية لحفظها هنا.",
+    "startReading": "ابدأ القراءة",
+    "remove": "إزالة المرجعية"
   },
   "about": {
     "title": "حول التطبيق",

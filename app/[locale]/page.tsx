@@ -54,63 +54,78 @@ export default async function Home({
     : undefined;
 
   return (
-    <PageShell size="wide" className="space-y-10 md:space-y-12">
-      {/* Editorial Top Grid: Verse of the Day (8 cols) + Utility Rail (4 cols) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div className="lg:col-span-8 flex flex-col">
-          <Hero dailyVerse={dailyVerse} surahName={surahName} />
-        </div>
+    <PageShell size="wide">
+      <div className="flex flex-col gap-14 md:gap-20">
+        {/* Verse of the day + a quiet utility column. On mobile, Continue
+            reading comes first so a long verse never hides it. */}
+        <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-6">
+          <div className="lg:col-span-8 lg:row-span-2 lg:row-start-1">
+            <Hero dailyVerse={dailyVerse} surahName={surahName} />
+          </div>
 
-        <aside className="lg:col-span-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] p-2 flex flex-col">
-          <FeatureCards />
+          <div className="order-first empty:hidden lg:order-none lg:col-span-4 lg:col-start-9 lg:row-start-1">
+            <FeatureCards />
+          </div>
 
-          <Link
-            href="/bookmarks"
-            className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/[0.04] transition-colors"
+          <nav
+            aria-label={tHero("quickRead")}
+            className="flex flex-col lg:col-span-4 lg:col-start-9"
           >
-            <Bookmark className="w-3.5 h-3.5 text-white/40" />
-            <span className="text-sm text-white/70 font-english">{t("bookmarks")}</span>
-          </Link>
-          <Link
-            href="/athkar"
-            className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/[0.04] transition-colors"
-          >
-            <Heart className="w-3.5 h-3.5 text-white/40" />
-            <span className="text-sm text-white/70 font-english">{t("athkar")}</span>
-          </Link>
+            <div className="hidden md:flex flex-col">
+              <Link
+                href="/bookmarks"
+                className="flex items-center gap-3 px-3 py-2 -mx-3 rounded-lg text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-150 font-english"
+              >
+                <Bookmark className="w-4 h-4 text-ink-3" aria-hidden="true" />
+                {t("bookmarks")}
+              </Link>
+              <Link
+                href="/athkar"
+                className="flex items-center gap-3 px-3 py-2 -mx-3 rounded-lg text-sm text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors duration-150 font-english"
+              >
+                <Heart className="w-4 h-4 text-ink-3" aria-hidden="true" />
+                {t("athkar")}
+              </Link>
+              <div className="my-3 h-px bg-line" />
+            </div>
 
-          <div className="mx-3 my-2 h-px bg-white/[0.06]" />
+            <h2 className="pb-2 text-xs text-ink-3 font-english">
+              {tHero("quickRead")}
+            </h2>
+            <ul className="flex flex-col">
+              {QUICK_SURAHS.map((s) => (
+                <li key={s.id}>
+                  <Link
+                    href={`/${s.id}`}
+                    className="flex items-center gap-3 px-3 py-2 -mx-3 rounded-lg hover:bg-surface-2 transition-colors duration-150"
+                  >
+                    <span className="w-5 shrink-0 text-xs tabular-nums text-ink-3 font-english">
+                      {s.id}
+                    </span>
+                    <bdi className="min-w-0 flex-1 truncate text-sm text-ink-2 font-english">
+                      {s.name}
+                    </bdi>
+                    <span
+                      lang="ar"
+                      dir="rtl"
+                      className="font-Scheherazade_New text-lg leading-none text-ink-2"
+                    >
+                      {s.arabic}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </section>
 
-          <p className="px-3 pt-1 pb-1.5 text-xs text-white/45 font-english">
-            {tHero("quickRead")}
-          </p>
-          {QUICK_SURAHS.map((s) => (
-            <Link
-              key={s.id}
-              href={`/${s.id}`}
-              className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl hover:bg-white/[0.04] transition-colors"
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <span className="w-6 text-center text-[11px] tabular-nums text-white/40 font-english">
-                  {s.id}
-                </span>
-                <span className="text-sm text-white/70 font-english truncate">{s.name}</span>
-              </span>
-              <span dir="rtl" className="font-Scheherazade_New text-base text-white/55">
-                {s.arabic}
-              </span>
-            </Link>
-          ))}
-        </aside>
-      </section>
-
-      {/* Surah / Juz Browser */}
-      <section id="surahs">
-        <SurahBrowser
-          chapters={chaptersData?.chapters ?? []}
-          juzs={juzData?.juzs ?? []}
-        />
-      </section>
+        <section id="surahs" className="scroll-mt-24">
+          <SurahBrowser
+            chapters={chaptersData?.chapters ?? []}
+            juzs={juzData?.juzs ?? []}
+          />
+        </section>
+      </div>
     </PageShell>
   );
 }

@@ -49,24 +49,29 @@ export default function ContinueReading() {
   return (
     <Link
       href={`/${lastRead.surahId}${lastRead.verseNumber ? `?verse=${lastRead.verseNumber}` : ""}`}
-      className="block px-3 py-3 rounded-xl hover:bg-white/[0.04] transition-colors"
+      className="group flex items-center justify-between gap-4 -mx-3 rounded-lg px-3 py-3 hover:bg-surface-2 transition-colors duration-150"
     >
-      <p dir="rtl" className="font-Scheherazade_New text-[1.65rem] text-white leading-none">
+      <span className="min-w-0">
+        <span className="block text-sm text-ink font-english">{t("label")}</span>
+        <span className="mt-1 block truncate text-xs text-ink-3 font-english">
+          <bdi>{lastRead.surahName}</bdi>
+          {lastRead.verseNumber && (
+            <>
+              <span className="mx-1.5 text-ink-4" aria-hidden="true">·</span>
+              <span className="tabular-nums">{t("verse", { number: lastRead.verseNumber })}</span>
+            </>
+          )}
+          <span className="mx-1.5 text-ink-4" aria-hidden="true">·</span>
+          <span className="tabular-nums">{getRelativeTime(lastRead.timestamp)}</span>
+        </span>
+      </span>
+      <span
+        lang="ar"
+        dir="rtl"
+        className="shrink-0 font-Scheherazade_New text-[1.6rem] leading-none text-ink"
+      >
         {lastRead.surahArabic}
-      </p>
-      <p className="mt-2 text-[13px] text-white/55 font-english">
-        {t("label")}
-        <span className="mx-2 text-white/20" aria-hidden="true">·</span>
-        {lastRead.surahName}
-        {lastRead.verseNumber && (
-          <>
-            <span className="mx-2 text-white/20" aria-hidden="true">·</span>
-            {t("verse", { number: lastRead.verseNumber })}
-          </>
-        )}
-        <span className="mx-2 text-white/20" aria-hidden="true">·</span>
-        {getRelativeTime(lastRead.timestamp)}
-      </p>
+      </span>
     </Link>
   );
 }

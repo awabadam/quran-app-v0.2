@@ -10,9 +10,9 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
     <div
       ref={ref}
       className={cn(
-        "rounded-2xl bg-white/[0.025] border border-white/[0.06]",
+        "rounded-xl bg-surface border border-line",
         interactive &&
-          "transition-colors duration-200 hover:bg-white/[0.045]",
+          "transition-colors duration-150 hover:bg-surface-2 hover:border-line-strong",
         className
       )}
       {...props}

@@ -37,11 +37,11 @@ export function PageHeader({
   return (
     <div className={cn("flex items-end justify-between gap-4 mb-8", className)}>
       <div className="min-w-0">
-        <h1 className="text-2xl md:text-[1.75rem] font-english text-white leading-none truncate">
+        <h1 className="text-2xl md:text-[1.75rem] font-english text-ink leading-tight truncate text-balance">
           {title}
         </h1>
         {subtitle && (
-          <p className="text-[13px] text-white/45 font-english mt-2 truncate">
+          <p className="text-[13px] text-ink-3 font-english mt-2 truncate">
             {subtitle}
           </p>
         )}

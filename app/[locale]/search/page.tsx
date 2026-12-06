@@ -21,6 +21,7 @@ export async function generateMetadata({
 interface SearchResult {
   verse_key: string;
   text: string;
+  highlighted?: string | null;
   translations: { text: string; name: string }[];
 }
 
@@ -45,7 +46,7 @@ function decodeBasicEntities(text: string): string {
     .replace(/&#39;/g, "'");
 }
 
-function renderHighlightedTranslation(html: string) {
+function renderHighlightedTranslation(html: string, script: "latin" | "arabic" = "latin") {
   // Split only on <em>...</em> highlight tags and strip all other HTML tags to prevent XSS
   const parts = html.split(/(<em>[\s\S]*?<\/em>)/gi);
   return parts.map((part, idx) => {
@@ -53,9 +54,14 @@ function renderHighlightedTranslation(html: string) {
     if (emMatch) {
       const clean = decodeBasicEntities(emMatch[1].replace(/<[^>]*>/g, ""));
       return (
-        <em key={idx} className="text-white not-italic font-medium">
+        <mark
+          key={idx}
+          className={script === "arabic"
+            ? "bg-transparent text-accent"
+            : "bg-accent-soft text-ink rounded-sm px-0.5"}
+        >
           {clean}
-        </em>
+        </mark>
       );
     }
     const clean = decodeBasicEntities(part.replace(/<[^>]*>/g, ""));
@@ -96,123 +102,126 @@ export default async function SearchPage(props: {
   const page = Math.max(1, parseInt(searchParams.page || "1", 10) || 1);
   const data = await searchQuran(query, page, locale);
 
+  const examples = t("examples").split(",").map((w) => w.trim()).filter(Boolean);
+  const searchHref = (q: string, p?: number) =>
+    `/search?q=${encodeURIComponent(q)}${p && p > 1 ? `&page=${p}` : ""}`;
+
+  const exampleChips = (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-[13px] text-ink-3 font-english me-1">{t("tryLabel")}</span>
+      {examples.map((word) => (
+        <Link
+          key={word}
+          href={searchHref(word)}
+          dir="auto"
+          className="h-8 inline-flex items-center px-3 rounded-lg border border-line bg-surface
+            text-[13px] text-ink-2 hover:text-ink hover:bg-surface-2 hover:border-line-strong transition-colors"
+        >
+          {word}
+        </Link>
+      ))}
+    </div>
+  );
+
+  const pagerLink =
+    "h-9 inline-flex items-center px-4 rounded-lg text-sm border border-line text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors";
+
   return (
-    <PageShell size="narrow">
-      <PageHeader
-        title={t("pageTitle")}
-        subtitle={t("searchByTranslation")}
-      />
+    <PageShell size="wide">
+      <div className="mx-auto max-w-2xl">
+        <PageHeader title={t("pageTitle")} subtitle={t("searchByTranslation")} />
 
-      {/* Search input */}
-      <form action={`/${locale}/search`} method="GET" className="mb-8">
-        <div className="relative">
-          <svg
-            className="absolute start-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/35 pointer-events-none"
-            fill="none" viewBox="0 0 24 24" stroke="currentColor"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <Input
-            name="q"
-            defaultValue={query}
-            placeholder={t("pagePlaceholder")}
-            autoFocus
-            className="ps-11"
-          />
-        </div>
-      </form>
-
-      {/* Results */}
-      {data && data.search.total_results > 0 && (
-        <>
-          <p className="text-xs text-white/45 font-english mb-5">
-            {t("resultsFor", { count: data.search.total_results, query })}
-          </p>
-
-          <div className="space-y-3">
-            {data.search.results.map((result) => {
-              const [surahId, verseNum] = result.verse_key.split(":");
-              const translationHtml = result.translations[0]?.text || "";
-
-              return (
-                <Link
-                  key={result.verse_key}
-                  href={`/${surahId}?verse=${verseNum}`}
-                  className="block p-4 rounded-2xl
-                    bg-white/[0.02] border border-white/[0.06]
-                    hover:bg-white/[0.04]
-                    transition-colors"
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xs font-english text-white/40 tabular-nums">
-                      {result.verse_key}
-                    </span>
-                  </div>
-                  <p dir="rtl" className="text-white/85 font-Scheherazade_New text-lg leading-loose mb-2">
-                    {result.text}
-                  </p>
-                  <p className="text-sm text-white/50 font-english leading-relaxed">
-                    {renderHighlightedTranslation(translationHtml)}
-                  </p>
-                </Link>
-              );
-            })}
+        <form action={`/${locale}/search`} method="GET" role="search" className="mb-6">
+          <div className="relative">
+            <svg
+              className="absolute start-4 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-3 pointer-events-none"
+              fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <Input
+              name="q"
+              defaultValue={query}
+              placeholder={t("pagePlaceholder")}
+              aria-label={t("pageTitle")}
+              autoFocus
+              className="ps-11 h-12 text-[15px]"
+            />
           </div>
+        </form>
 
-          {/* Pagination */}
-          {data.search.total_pages > 1 && (
-            <div className="flex items-center justify-center gap-4 mt-10 font-english">
-              {page > 1 && (
-                <Link
-                  href={`/search?q=${encodeURIComponent(query)}&page=${page - 1}`}
-                  className="px-4 py-2 rounded-xl text-sm
-                    bg-white/[0.03] border border-white/[0.06]
-                    text-white/70 hover:text-white hover:bg-white/[0.06]
-                    transition-all duration-200"
-                >
-                  {t("previous")}
-                </Link>
-              )}
-              <span className="text-sm text-white/45 tabular-nums">
-                {t("pageOf", { page, total: data.search.total_pages })}
-              </span>
-              {page < data.search.total_pages && (
-                <Link
-                  href={`/search?q=${encodeURIComponent(query)}&page=${page + 1}`}
-                  className="px-4 py-2 rounded-xl text-sm
-                    bg-white/[0.03] border border-white/[0.06]
-                    text-white/70 hover:text-white hover:bg-white/[0.06]
-                    transition-all duration-200"
-                >
-                  {t("next")}
-                </Link>
-              )}
-            </div>
-          )}
-        </>
-      )}
+        {/* Empty state: example queries that run a search */}
+        {!query && exampleChips}
 
-      {/* No results */}
-      {data && data.search.total_results === 0 && (
-        <div className="text-center py-20 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
-          <p className="text-white/70 font-english text-sm">
-            {t("noResultsFor", { query })}
-          </p>
-          <p className="text-xs text-white/35 font-english mt-1">
-            {t("trySearching")}
-          </p>
-        </div>
-      )}
+        {/* Results */}
+        {data && data.search.total_results > 0 && (
+          <>
+            <p className="text-[13px] text-ink-3 font-english tabular-nums mb-2">
+              {t("resultsFor", { count: data.search.total_results, query })}
+            </p>
 
-      {/* Empty state */}
-      {!query && (
-        <div className="text-center py-20 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
-          <p className="text-white/55 font-english text-sm">
-            {t("searchByTranslation")}
-          </p>
-        </div>
-      )}
+            <ol className="divide-y divide-line">
+              {data.search.results.map((result) => {
+                const [surahId, verseNum] = result.verse_key.split(":");
+                const translationHtml = result.translations?.[0]?.text || "";
+
+                return (
+                  <li key={result.verse_key}>
+                    <Link
+                      href={`/${surahId}?verse=${verseNum}`}
+                      className="block -mx-3 px-3 py-5 rounded-xl hover:bg-surface transition-colors"
+                    >
+                      <p className="text-xs font-english text-ink-3 tabular-nums mb-2">
+                        <span dir="ltr">{result.verse_key}</span>
+                      </p>
+                      <p lang="ar" dir="rtl" className="text-ink font-Scheherazade_New text-arabic-base text-start mb-2">
+                        {renderHighlightedTranslation(result.highlighted || result.text, "arabic")}
+                      </p>
+                      {translationHtml && (
+                        <p dir="ltr" lang={locale === "tr" ? "tr" : "en"} className="text-sm text-ink-2 font-english leading-relaxed text-pretty text-start">
+                          {renderHighlightedTranslation(translationHtml)}
+                        </p>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+
+            {data.search.total_pages > 1 && (
+              <nav className="flex items-center justify-center gap-4 mt-10 font-english">
+                {page > 1 && (
+                  <Link href={searchHref(query, page - 1)} className={pagerLink}>
+                    {t("previous")}
+                  </Link>
+                )}
+                <span className="text-sm text-ink-3 tabular-nums">
+                  {t("pageOf", { page, total: data.search.total_pages })}
+                </span>
+                {page < data.search.total_pages && (
+                  <Link href={searchHref(query, page + 1)} className={pagerLink}>
+                    {t("next")}
+                  </Link>
+                )}
+              </nav>
+            )}
+          </>
+        )}
+
+        {/* No results (or the request failed) */}
+        {query && (!data || data.search.total_results === 0) && (
+          <div className="pt-6">
+            <p className="text-ink font-english text-[15px]">
+              {t("noResultsFor", { query })}
+            </p>
+            <p className="text-sm text-ink-3 font-english mt-1 mb-6 text-pretty">
+              {t("trySearching")}
+            </p>
+            {exampleChips}
+          </div>
+        )}
+      </div>
     </PageShell>
   );
 }

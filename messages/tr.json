@@ -53,7 +53,7 @@
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",
-    "pagePlaceholder": "Kur'an'da ara...",
+    "pagePlaceholder": "Bir kelime veya ifade…",
     "surahs": "Sureler",
     "verses": "Ayetler",
     "seeAllResults": "\"{query}\" için tüm sonuçları gör →",
@@ -69,6 +69,8 @@
     "noResultsFor": "\"{query}\" için sonuç bulunamadı",
     "trySearching": "Türkçe veya Arapça aramayı deneyin (örn. \"rahmet\", \"sabır\")",
     "searchByTranslation": "Kur'an'da Türkçe çeviri veya Arapça metin ile arayın",
+    "tryLabel": "Deneyin",
+    "examples": "rahmet,sabır,nur,cennet",
     "pageTitle": "Kur'an'da Ara",
     "pageDescription": "Kur'an-ı Kerim'de çeviri metni ile arayın"
   },
@@ -98,6 +100,9 @@
     "longestStreak": "En uzun: {count} gün",
     "noStreak": "Serini başlat!",
     "streakToday": "Bugün",
+    "previous": "Önceki",
+    "close": "Kapat",
+    "countLabel": "Sayı: {current} / {total}",
     "morning_1_title": "Ayetü'l-Kürsi",
     "morning_1_source": "Ayetü'l-Kürsi - Bakara: 255",
     "morning_1_benefit": "Sabah okuyan akşama kadar cinlerden korunur, akşam okuyan sabaha kadar cinlerden korunur.",
@@ -318,7 +323,9 @@
     "title": "Yer İmleri",
     "savedVerses": "{count} kayıtlı ayet",
     "noBookmarks": "Henüz yer imi yok",
-    "hoverToBookmark": "Okurken ayet numarasının üzerine gelerek yer imi ekleyin"
+    "hoverToBookmark": "Okurken ayet sonu işaretine dokunarak ayeti buraya kaydedin.",
+    "startReading": "Okumaya başla",
+    "remove": "Yer imini kaldır"
   },
   "about": {
     "title": "Hakkında",
