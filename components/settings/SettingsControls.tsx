@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Download, Upload, RotateCcw, Minus, Plus } from "lucide-react";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { toast } from "sonner";
 import {
   useSettings,
@@ -13,7 +14,6 @@ import {
 import { useAudio } from "@/context/AudioContext";
 import { RECITERS, reciterLabel } from "@/lib/reciters";
 import { cn } from "@/lib/utils";
-import { ResourcePicker } from "./ResourcePicker";
 import ColorWheel from "@/components/ColorWheel";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -25,8 +25,11 @@ import {
 } from "@/components/ui/select";
 
 /*
- * Settings controls. They all live in one place: the settings popover / sheet
- * opened from the audio player (and the header / tab bar), see SettingsButton.
+ * Settings controls, shared by the two settings surfaces:
+ *  - the "Aa" reading panel (ReadingPanel.tsx), view-aware reading options;
+ *  - app settings (AppSettingsContent below), opened from the navbar gear:
+ *    theme, accent, language and backup.
+ * Reciter / auto-scroll live on the audio player, tajweed on the reader toolbar.
  */
 
 const THEME_SWATCHES: { id: ReadingTheme; bg: string; ink: string; key: string }[] = [
@@ -61,8 +64,8 @@ export function Row({ label, children, className }: { label: string; children: R
   );
 }
 
-function GroupLabel({ children }: { children: React.ReactNode }) {
-  return <p className="text-[11px] text-ink-4 font-english mb-1">{children}</p>;
+export function GroupLabel({ children }: { children: React.ReactNode }) {
+  return <p className="text-[11px] text-ink-3 font-english mb-0.5">{children}</p>;
 }
 
 export function ThemePicker() {
@@ -78,11 +81,11 @@ export function ThemePicker() {
             role="radio"
             aria-checked={active}
             onClick={() => setTheme(sw.id)}
-            className={cn(segment, "h-8 inline-flex items-center gap-1.5 ps-1.5 pe-2.5 text-xs font-english", active ? segmentActive : segmentIdle)}
+            className={cn(segment, "h-8 inline-flex items-center gap-1.5 ps-1.5 pe-2 text-xs font-english", active ? segmentActive : segmentIdle)}
           >
             <span
               aria-hidden="true"
-              className="size-5 rounded-md border border-black/15 inline-flex items-center justify-center text-[10px] font-english font-semibold"
+              className="size-5 rounded-md shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)] inline-flex items-center justify-center text-[10px] font-english font-semibold"
               style={{ backgroundColor: sw.bg, color: sw.ink }}
             >
               A
@@ -165,13 +168,13 @@ export function AccentPicker() {
   );
 }
 
-export function FontSizeControl() {
+export function FontSizeControl({ label }: { label?: string } = {}) {
   const { fontSize, setFontSize } = useSettings();
   const t = useTranslations("settings");
   const step = (dir: 1 | -1) => setFontSize(Math.min(FONT_MAX, Math.max(FONT_MIN, fontSize + dir * FONT_STEP)));
   const btn = cn(segment, segmentIdle, "size-8 inline-flex items-center justify-center disabled:opacity-40 disabled:pointer-events-none");
   return (
-    <Row label={t("fontSize")}>
+    <Row label={label ?? t("fontSize")}>
       <button type="button" onClick={() => step(-1)} disabled={fontSize <= FONT_MIN} aria-label={t("smaller")} className={btn}>
         <Minus className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
@@ -190,15 +193,21 @@ export function ToggleRow({
   hint,
   checked,
   onChange,
+  showHint = false,
 }: {
   title: string;
   hint?: string;
   checked: boolean;
   onChange: (v: boolean) => void;
+  /** Show the hint as a second line instead of only as a tooltip. */
+  showHint?: boolean;
 }) {
   return (
-    <label className="flex items-center justify-between gap-3 min-h-9 cursor-pointer" title={hint}>
-      <span className="text-[13px] text-ink-2 font-english">{title}</span>
+    <label className="flex items-center justify-between gap-3 min-h-9 py-1 cursor-pointer" title={hint}>
+      <span className="min-w-0">
+        <span className="block text-[13px] text-ink-2 font-english">{title}</span>
+        {showHint && hint && <span className="block text-[11px] text-ink-3 font-english text-pretty">{hint}</span>}
+      </span>
       <Switch checked={checked} onCheckedChange={onChange} aria-label={title} />
     </label>
   );
@@ -251,6 +260,7 @@ const BACKUP_KEYS = [
   "quran-auto-scroll",
   "quran-reciter-id",
   "quran-playback-rate",
+  "quran-repeat-mode",
   "quran-theme",
   "quran-accent",
   "quran-tajweed",
@@ -263,12 +273,19 @@ const BACKUP_KEYS = [
 
 const smallButton =
   "h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-english transition-colors duration-150";
+const quietButton = cn(smallButton, "text-ink-3 hover:text-ink hover:bg-ink/5");
 
-/** Export / import a JSON backup of bookmarks, progress and preferences; reset preferences. */
+/**
+ * Export / import a JSON backup of bookmarks, progress and preferences; reset
+ * preferences (after an inline confirmation that replaces the row).
+ */
 export function DataControls() {
   const { resetSettings } = useSettings();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const t = useTranslations("settings");
+  const [confirming, setConfirming] = useState(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const resetRef = useRef<HTMLButtonElement>(null);
 
   const handleExport = () => {
     try {
@@ -310,27 +327,49 @@ export function DataControls() {
     }
   };
 
+  if (confirming) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-h-9" role="group" aria-label={t("resetConfirm")}>
+        <span className="text-[13px] text-ink-2 font-english me-auto">{t("resetConfirm")}</span>
+        <div className="flex items-center gap-1">
+          <button
+            ref={cancelRef}
+            autoFocus
+            onClick={() => {
+              setConfirming(false);
+              requestAnimationFrame(() => resetRef.current?.focus());
+            }}
+            className={quietButton}
+          >
+            {t("cancel")}
+          </button>
+          <button
+            onClick={() => {
+              resetSettings();
+              setConfirming(false);
+              toast(t("resetDone"));
+            }}
+            className={cn(smallButton, "text-ink font-medium bg-ink/[0.06] hover:bg-ink/10")}
+          >
+            {t("reset")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-wrap items-center gap-1" title={t("backupHint")}>
-      <button onClick={handleExport} className={cn(smallButton, "text-ink-3 hover:text-ink hover:bg-ink/5")}>
+    <div className="flex items-center gap-1 min-h-9 -ms-2.5" title={t("backupHint")}>
+      <button onClick={handleExport} className={quietButton}>
         <Download className="w-3.5 h-3.5" aria-hidden="true" />
         {t("export")}
       </button>
-      <button
-        onClick={() => fileInputRef.current?.click()}
-        className={cn(smallButton, "text-ink-3 hover:text-ink hover:bg-ink/5")}
-      >
+      <button onClick={() => fileInputRef.current?.click()} className={quietButton}>
         <Upload className="w-3.5 h-3.5" aria-hidden="true" />
         {t("import")}
       </button>
       <input ref={fileInputRef} type="file" accept="application/json" onChange={handleImport} className="hidden" />
-      <button
-        onClick={() => {
-          resetSettings();
-          toast(t("resetDone"));
-        }}
-        className={cn(smallButton, "ms-auto text-ink-3 hover:text-ink hover:bg-ink/5")}
-      >
+      <button ref={resetRef} onClick={() => setConfirming(true)} className={cn(quietButton, "ms-auto -me-2.5")}>
         <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
         {t("reset")}
       </button>
@@ -338,34 +377,70 @@ export function DataControls() {
   );
 }
 
+const LOCALES = [
+  { code: "en", label: "English", short: "EN" },
+  { code: "ar", label: "عربي", short: "عربي" },
+  { code: "tr", label: "Türkçe", short: "TR" },
+] as const;
+
+/** Interface language as a compact segmented control (same switch as LanguageSwitcher). */
+export function LanguagePicker() {
+  const t = useTranslations("settings");
+  const locale = useLocale();
+  const router = useRouter();
+  const pathname = usePathname();
+  return (
+    <Row label={t("language")}>
+      <div className="inline-flex gap-1" role="radiogroup" aria-label={t("language")}>
+        {LOCALES.map((l) => {
+          const active = l.code === locale;
+          return (
+            <button
+              key={l.code}
+              role="radio"
+              aria-checked={active}
+              aria-label={l.label}
+              title={l.label}
+              lang={l.code}
+              onClick={() => {
+                if (!active) router.replace(pathname, { locale: l.code });
+              }}
+              className={cn(
+                segment,
+                "h-8 min-w-10 px-2.5 text-xs font-english",
+                active ? segmentActive : segmentIdle
+              )}
+            >
+              {l.short}
+            </button>
+          );
+        })}
+      </div>
+    </Row>
+  );
+}
+
 /**
- * Every setting as compact rows. Two columns (appearance | reading) when the
- * container is wide enough (desktop popover), one column in the mobile sheet.
+ * App-wide settings (navbar gear, the non-reader Settings tab, and the
+ * reading panel's "App settings" drill-in): theme, accent, language, backup.
+ * Sized for a ~20rem popover; the accent wheel grows it rather than scrolling.
  */
-export function SettingsContent() {
+export function AppSettingsContent() {
   const t = useTranslations("settings");
   return (
-    <div className="@container">
-      <div className="grid gap-x-6 gap-y-4 @[34rem]:grid-cols-2">
-        <section>
-          <GroupLabel>{t("appearance")}</GroupLabel>
-          <Row label={t("theme")}>
-            <ThemePicker />
-          </Row>
-          <AccentPicker />
-          <FontSizeControl />
-          <ReadingToggles />
-        </section>
-        <section className="space-y-2">
-          <GroupLabel>{t("reading")}</GroupLabel>
-          <ResourcePicker kind="translations" />
-          <ResourcePicker kind="tafsirs" />
-          <ReciterSelect />
-        </section>
-      </div>
+    <div>
+      <Row label={t("theme")}>
+        <ThemePicker />
+      </Row>
+      <AccentPicker />
+      <LanguagePicker />
       <div className="mt-3">
+        <GroupLabel>{t("backup")}</GroupLabel>
         <DataControls />
       </div>
     </div>
   );
 }
+
+/** @deprecated Kept for older imports; app settings now live in AppSettingsContent. */
+export const SettingsContent = AppSettingsContent;

@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { FocusSlot, useFocusSlots } from "./focusSlots";
 import { isControlTarget } from "./utils";
+import { isWordTarget } from "./mushaf";
 import { ARRIVAL_KEY, useSurahStep } from "./surahStep";
 import { cn } from "@/lib/utils";
 import { MushafPage, PageData, useMushafPages, type MarginFit } from "./mushaf";
@@ -70,7 +71,7 @@ export function SpreadView({
   const { activeVerseKey, isPlaying } = useAudio();
   // Focus mode on wide screens: the key and page info move to the side columns.
   const sideSlots = !!useFocusSlots().right;
-  const { showTajweed, autoScroll } = useSettings();
+  const { showTajweed, autoScroll, showTranslation } = useSettings();
   const [startPage, endPage] = surahPages;
   const [selected, setSelected] = useState<WordSelection | null>(null);
   const [fits, setFits] = useState<Record<string, MarginFit>>({});
@@ -82,7 +83,7 @@ export function SpreadView({
   }, []);
   const onWordClick = useCallback(
     (word: WordSelection["word"], el: HTMLElement) =>
-      setSelected((cur) => (cur?.word.id === word.id ? null : { word, rect: el.getBoundingClientRect() })),
+      setSelected((cur) => (cur?.word.id === word.id ? null : { word, rect: el.getBoundingClientRect(), el })),
     []
   );
 
@@ -255,7 +256,8 @@ export function SpreadView({
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isControlTarget(e.target)) return;
+      // A focused mushaf word keeps its arrows (it moves between words).
+      if (e.defaultPrevented || isControlTarget(e.target) || isWordTarget(e.target)) return;
       if (e.key === "ArrowRight" && canGoPrev) goPrev();
       else if (e.key === "ArrowLeft" && canGoNext) goNext();
     };
@@ -284,6 +286,44 @@ export function SpreadView({
     setTimeout(() => (dragged.current = false), 0);
   };
 
+  // Phones: the page turn sits in the page's own foot, beside the page number, instead of
+  // a separate row under the page (the screen is short; the player and tabs sit below).
+  const flipClass =
+    "size-8 inline-flex items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150 disabled:opacity-30";
+  // Desktop and the focus side column: ‹ 4 – 5 / 49 › (next is on the left: RTL book).
+  const pageTurn = (
+    <div dir="ltr" className="inline-flex items-center gap-1 whitespace-nowrap">
+      <button onClick={goNext} disabled={!canGoNext} aria-label={t("next")} title={`${t("next")} (←)`} className={flipClass}>
+        <ChevronLeft className="w-4 h-4" />
+      </button>
+      <span className="min-w-[4.5rem] text-center text-[11px] font-english tabular-nums select-none">
+        <span className="text-ink-2">
+          {rightPageNum}
+          {leftPageNum ? ` – ${leftPageNum}` : ""}
+        </span>
+        <span className="text-ink-3"> / {endPage}</span>
+      </span>
+      <button onClick={goPrev} disabled={!canGoPrev} aria-label={t("previous")} title={`${t("previous")} (→)`} className={flipClass}>
+        <ChevronRight className="w-4 h-4" />
+      </button>
+    </div>
+  );
+  const phoneFolio = (
+    <div dir="ltr" className="flex items-center gap-1 -my-1.5">
+      <button onClick={goNext} disabled={!canGoNext} aria-label={t("next")} title={t("next")} className={flipClass}>
+        <ChevronLeft className="w-4 h-4" />
+      </button>
+      <span className="min-w-16 text-center text-[11px] font-english tabular-nums select-none">
+        <span className="text-ink-2">{rightPageNum}</span>
+        <span className="text-ink-3"> / {endPage}</span>
+      </span>
+      <button onClick={goPrev} disabled={!canGoPrev} aria-label={t("previous")} title={t("previous")} className={flipClass}>
+        <ChevronRight className="w-4 h-4" />
+      </button>
+      {showTajweed && legendHidden && <LegendButton />}
+    </div>
+  );
+
   return (
     <div className="h-full min-h-0">
       {arabicName && (
@@ -293,23 +333,10 @@ export function SpreadView({
       )}
       {/* ─── Book Stage ─── */}
       <div
-        className="min-w-0 min-h-0 h-full flex flex-col items-center px-1 sm:px-2 py-2"
+        className="min-w-0 min-h-0 h-full flex flex-col items-center pb-2"
       >
-        {/* Book + Side Edge Page-Flip Controls */}
-        <div className="flex-1 min-h-0 w-full flex items-center gap-2.5">
-          {/* Left-edge button (Next page in RTL book) */}
-          <button
-            onClick={goNext}
-            disabled={!canGoNext}
-            title={t("next")}
-            aria-label={t("next")}
-            className="hidden lg:flex size-10 rounded-full items-center justify-center flex-shrink-0
-              text-ink-3 hover:text-ink hover:bg-ink/5 transition-colors duration-150
-              disabled:opacity-0 disabled:pointer-events-none"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
+        {/* The spread takes the full width; the page turn sits under it with the counter. */}
+        <div className="flex-1 min-h-0 w-full flex items-center">
           {/* The Mushaf Book Spread — grows to fill the space between the side rails */}
           <div className="relative h-full min-h-0 flex-1 min-w-0 overflow-hidden [perspective:1800px]">
             <AnimatePresence initial={!!arrival} mode="popLayout" custom={direction}>
@@ -355,6 +382,7 @@ export function SpreadView({
                   onWordClick={onWordClick}
                   // Single page (mobile): its one margin carries the legend too.
                   legend={showTajweed && !leftPageNum && !sideSlots ? <MushafLegend waqf={false} /> : undefined}
+                  folio={isDesktop ? undefined : phoneFolio}
                   onMarginFit={(f) => reportFit("right", f)}
                 />
 
@@ -381,19 +409,6 @@ export function SpreadView({
               </motion.div>
             </AnimatePresence>
           </div>
-
-          {/* Right-edge button (Previous page in RTL book) */}
-          <button
-            onClick={goPrev}
-            disabled={!canGoPrev}
-            title={t("previous")}
-            aria-label={t("previous")}
-            className="hidden lg:flex size-10 rounded-full items-center justify-center flex-shrink-0
-              text-ink-3 hover:text-ink hover:bg-ink/5 transition-colors duration-150
-              disabled:opacity-0 disabled:pointer-events-none"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
         </div>
 
         {sideSlots && (
@@ -403,11 +418,7 @@ export function SpreadView({
             </FocusSlot>
             <FocusSlot side="right">
               <div className="flex flex-col items-start gap-3 font-english">
-                <span className="text-[13px] text-ink-2 tabular-nums" dir="ltr">
-                  {rightPageNum}
-                  {leftPageNum ? ` – ${leftPageNum}` : ""}
-                  <span className="text-ink-3"> / {endPage}</span>
-                </span>
+                {pageTurn}
                 {spreadMarks.length > 0 && (
                   <PageMarksInline marks={spreadMarks} className="flex-col items-start gap-2 text-[12px] text-ink-2" />
                 )}
@@ -417,41 +428,15 @@ export function SpreadView({
         )}
 
         {/* Minimal Page Indicator + Focus Mode Toggle + Mobile Flip Buttons */}
-        <div className={cn("flex-shrink-0 flex items-center justify-center gap-4 pt-2", sideSlots && "hidden")}>
-          <button
-            onClick={goNext}
-            disabled={!canGoNext}
-            className="lg:hidden inline-flex items-center gap-1 h-8 px-3 rounded-lg text-xs font-english
-              text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150 disabled:opacity-30"
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-            {t("next")}
-          </button>
+        <div className={cn("flex-shrink-0 hidden lg:flex items-center justify-center gap-5 pt-2", sideSlots && "!hidden")}>
 
           {/* The spread's notes, where the page margins are too narrow for their labels. */}
           {marksInline.length > 0 && (
             <PageMarksInline marks={marksInline} className="hidden sm:inline-flex text-[11px] font-english" />
           )}
 
-          <div className="inline-flex items-center gap-2 h-8 px-1 whitespace-nowrap">
-            <span className="text-[11px] text-ink-2 font-english tabular-nums">
-              {rightPageNum}
-              {leftPageNum ? ` – ${leftPageNum}` : ""}
-            </span>
-            <span className="text-[11px] text-ink-3 font-english tabular-nums">
-              / {endPage}
-            </span>
-          </div>
+          {pageTurn}
 
-          <button
-            onClick={goPrev}
-            disabled={!canGoPrev}
-            className="lg:hidden inline-flex items-center gap-1 h-8 px-3 rounded-lg text-xs font-english
-              text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150 disabled:opacity-30"
-          >
-            {t("previous")}
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
 
           {showTajweed && legendHidden && <LegendButton />}
         </div>
@@ -464,6 +449,7 @@ export function SpreadView({
         surahName={surahName}
         arabicName={arabicName}
         verseTextMap={verseTextMap}
+        showTranslation={showTranslation}
       />
 
     </div>

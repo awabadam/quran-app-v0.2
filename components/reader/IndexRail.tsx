@@ -32,7 +32,7 @@ export function FlowIndexRail({ activeSurahId }: { activeSurahId?: number }) {
 
   return (
     <aside className="h-full flex flex-col overflow-hidden">
-      <div className="px-1.5 pt-1 pb-3 space-y-2.5 flex-shrink-0">
+      <div className="pb-3 space-y-2.5 flex-shrink-0">
         <Tabs value={tab} onValueChange={(v) => setTab(v as "surahs" | "juz")}>
           <TabsList className="w-full grid grid-cols-2 border-0 bg-ink/[0.04]">
             <TabsTrigger value="surahs" className="py-1">

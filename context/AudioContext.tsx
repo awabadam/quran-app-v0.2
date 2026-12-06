@@ -125,7 +125,9 @@ interface AudioContextType {
   duration: number;
   playbackRate: number;
   setPlaybackRate: (rate: number) => void;
+  /** Verse repeat: "1" = each verse plays once more (2×), "3" = three more (4×), "inf" = until changed. Persisted. */
   repeatMode: RepeatMode;
+  setRepeatMode: (mode: RepeatMode) => void;
   cycleRepeatMode: () => void;
   activeVerseKey: string | null;
   playSurah: (surahId: number, startVerseKey?: string) => Promise<void>;
@@ -140,6 +142,7 @@ const AudioContext = createContext<AudioContextType | undefined>(undefined);
 
 const RECITER_STORAGE_KEY = "quran-reciter-id";
 const SPEED_STORAGE_KEY = "quran-playback-rate";
+const REPEAT_STORAGE_KEY = "quran-repeat-mode";
 const REPEAT_ORDER: RepeatMode[] = ["off", "1", "3", "inf"];
 
 export function AudioProvider({ children }: { children: React.ReactNode }) {
@@ -151,7 +154,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playbackRate, setPlaybackRateState] = useState(1);
-  const [repeatMode, setRepeatMode] = useState<RepeatMode>("off");
+  const [repeatMode, setRepeatModeState] = useState<RepeatMode>("off");
   const [timestamps, setTimestamps] = useState<VerseTimestamp[]>([]);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -185,6 +188,10 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     if ([0.75, 1, 1.25, 1.5].includes(savedRate)) {
       setPlaybackRateState(savedRate);
     }
+    const savedRepeat = localStorage.getItem(REPEAT_STORAGE_KEY) as RepeatMode | null;
+    if (savedRepeat && REPEAT_ORDER.includes(savedRepeat)) {
+      setRepeatModeState(savedRepeat);
+    }
   }, []);
 
   // Create persistent audio element with Hifz verse repeat + auto-advance to next surah
@@ -199,8 +206,39 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const syncWord = () => {
       setActiveWord(audio.src ? findWordAt(wordsRef.current, audio.currentTime * 1000) : null);
     };
+    // Verse repeat. Runs from timeupdate and every animation frame: timeupdate alone can be
+    // ~250ms apart, which skips the end-of-verse window. Overshoot-tolerant: the loop verse is
+    // looked up by key, so crossing into the next verse between checks still snaps back.
+    // Manual seeks / verse skips clear loopVerseRef, so they never snap back.
+    const checkVerseLoop = () => {
+      const mode = repeatModeRef.current;
+      const list = timestampsRef.current;
+      if (mode === "off" || list.length === 0) return;
+
+      const ms = audio.currentTime * 1000;
+      const loop = loopVerseRef.current;
+      if (loop && loop.remaining > 0) {
+        const verse = list.find((ts) => ts.verse_key === loop.key);
+        // Loop cleanly right before the verse ends
+        if (verse && ms >= verse.timestamp_to - 120) {
+          if (Number.isFinite(loop.remaining)) loop.remaining -= 1;
+          audio.currentTime = verse.timestamp_from / 1000;
+          return;
+        }
+      }
+
+      const current = list.find((ts) => ms >= ts.timestamp_from && ms < ts.timestamp_to);
+      if (current && (!loop || loop.key !== current.verse_key)) {
+        loopVerseRef.current = {
+          key: current.verse_key,
+          remaining: mode === "inf" ? Infinity : mode === "3" ? 3 : 1,
+        };
+      }
+    };
+
     const tick = () => {
       syncWord();
+      checkVerseLoop();
       rafId = audio.paused ? null : requestAnimationFrame(tick);
     };
     const startWordLoop = () => {
@@ -213,32 +251,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     };
 
     const handleTimeUpdate = () => {
-      const tSec = audio.currentTime;
-      setCurrentTime(tSec);
+      setCurrentTime(audio.currentTime);
       syncWord();
-
-      const mode = repeatModeRef.current;
-      const list = timestampsRef.current;
-      if (mode === "off" || list.length === 0) return;
-
-      const ms = tSec * 1000;
-      const current = list.find((ts) => ms >= ts.timestamp_from && ms < ts.timestamp_to);
-      if (!current) return;
-
-      if (!loopVerseRef.current || loopVerseRef.current.key !== current.verse_key) {
-        loopVerseRef.current = {
-          key: current.verse_key,
-          remaining: mode === "inf" ? Infinity : mode === "3" ? 2 : 1,
-        };
-      }
-
-      // Loop cleanly right before the verse ends
-      if (ms >= current.timestamp_to - 120 && loopVerseRef.current.remaining > 0) {
-        if (Number.isFinite(loopVerseRef.current.remaining)) {
-          loopVerseRef.current.remaining -= 1;
-        }
-        audio.currentTime = current.timestamp_from / 1000;
-      }
+      checkVerseLoop();
     };
 
     const handleLoadedMetadata = () => setDuration(audio.duration || 0);
@@ -252,6 +267,17 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       syncWord();
     };
     const handleEnded = () => {
+      // The last verse can reach the end of the file before a loop check lands in its tail.
+      const loop = loopVerseRef.current;
+      if (repeatModeRef.current !== "off" && loop && loop.remaining > 0) {
+        const verse = timestampsRef.current.find((ts) => ts.verse_key === loop.key);
+        if (verse) {
+          if (Number.isFinite(loop.remaining)) loop.remaining -= 1;
+          audio.currentTime = verse.timestamp_from / 1000;
+          audio.play().catch(() => {});
+          return;
+        }
+      }
       setIsPlaying(false);
       stopWordLoop();
       setActiveWord(null);
@@ -466,13 +492,16 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(SPEED_STORAGE_KEY, String(rate));
   }, []);
 
-  const cycleRepeatMode = useCallback(() => {
+  const setRepeatMode = useCallback((mode: RepeatMode) => {
     loopVerseRef.current = null;
-    setRepeatMode((prev) => {
-      const idx = REPEAT_ORDER.indexOf(prev);
-      return REPEAT_ORDER[(idx + 1) % REPEAT_ORDER.length];
-    });
+    setRepeatModeState(mode);
+    localStorage.setItem(REPEAT_STORAGE_KEY, mode);
   }, []);
+
+  const cycleRepeatMode = useCallback(() => {
+    const idx = REPEAT_ORDER.indexOf(repeatModeRef.current);
+    setRepeatMode(REPEAT_ORDER[(idx + 1) % REPEAT_ORDER.length]);
+  }, [setRepeatMode]);
 
   const togglePlay = useCallback(() => {
     const audio = audioRef.current;
@@ -548,6 +577,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         playbackRate,
         setPlaybackRate,
         repeatMode,
+        setRepeatMode,
         cycleRepeatMode,
         activeVerseKey,
         playSurah,

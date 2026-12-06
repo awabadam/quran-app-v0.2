@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
-import { Play, Pause, SkipBack, SkipForward, Loader2, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
+import { Play, Pause, SkipBack, SkipForward, Loader2, X, MoreHorizontal } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
-import { useAudio } from "@/context/AudioContext";
+import { useAudio, type RepeatMode } from "@/context/AudioContext";
+import { useSettings } from "@/context/SettingsContext";
 import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { RECITERS, reciterLabel } from "@/lib/reciters";
 import { surahs } from "@/lib/surahs";
@@ -12,7 +14,8 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import SettingsButton from "@/components/settings/SettingsButton";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -21,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const SPEEDS = [1, 1.25, 1.5, 0.75];
+const SPEEDS = [0.75, 1, 1.25, 1.5];
 
 // next-intl's usePathname strips the locale prefix: "/1", not "/en/1"
 const READER_ROUTE = /^\/\d+$/;
@@ -41,6 +44,102 @@ function getSurahIdFromPathname(pathname: string): number | null {
   return num >= 1 && num <= 114 ? num : null;
 }
 
+function ReciterSelect({ triggerClassName }: { triggerClassName: string }) {
+  const { reciterId, setReciterId } = useAudio();
+  const t = useTranslations("audio");
+  const isArabicLocale = useLocale() === "ar";
+  return (
+    <Select value={String(reciterId)} onValueChange={(v) => setReciterId(Number(v))}>
+      <SelectTrigger className={triggerClassName} aria-label={t("reciter")}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent side="top" align="end">
+        {RECITERS.map((reciter) => (
+          <SelectItem key={reciter.id} value={String(reciter.id)}>
+            {reciterLabel(reciter, isArabicLocale)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+interface SegmentOption<T> {
+  value: T;
+  label: ReactNode;
+  ariaLabel?: string;
+}
+
+/** Compact single-choice row (radiogroup with roving focus; arrows follow reading direction). */
+function Segmented<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: SegmentOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const labelId = useId();
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const selected = Math.max(0, options.findIndex((o) => o.value === value));
+
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
+    let step = 0;
+    if (e.key === "ArrowDown") step = 1;
+    else if (e.key === "ArrowUp") step = -1;
+    else if (e.key === "ArrowRight") step = rtl ? -1 : 1;
+    else if (e.key === "ArrowLeft") step = rtl ? 1 : -1;
+    else return;
+    e.preventDefault();
+    const next = (selected + step + options.length) % options.length;
+    onChange(options[next].value);
+    refs.current[next]?.focus();
+  };
+
+  return (
+    <div>
+      <p id={labelId} className="mb-1.5 text-[11px] text-ink-3">
+        {label}
+      </p>
+      <div
+        role="radiogroup"
+        aria-labelledby={labelId}
+        className="grid gap-0.5 rounded-lg bg-ink/[0.04] p-0.5"
+        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      >
+        {options.map((opt, i) => {
+          const checked = i === selected;
+          return (
+            <button
+              key={String(opt.value)}
+              ref={(el) => {
+                refs.current[i] = el;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              aria-label={opt.ariaLabel}
+              tabIndex={checked ? 0 : -1}
+              onClick={() => onChange(opt.value)}
+              onKeyDown={onKeyDown}
+              className={cn(
+                "h-7 rounded-md text-[12px] tabular-nums transition-colors duration-150",
+                checked ? "bg-accent-soft text-accent" : "text-ink-2 hover:text-ink"
+              )}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 interface AudioPlayerProps {
   /**
    * docked: rendered in normal flow inside the surah reader shell — always
@@ -56,8 +155,6 @@ interface AudioPlayerProps {
 export default function AudioPlayer({ docked = false, minimal = false }: AudioPlayerProps) {
   const {
     surahId,
-    reciterId,
-    setReciterId,
     isPlaying,
     isLoading,
     error,
@@ -65,6 +162,8 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
     duration,
     playbackRate,
     setPlaybackRate,
+    repeatMode,
+    setRepeatMode,
     activeVerseKey,
     playSurah,
     togglePlay,
@@ -78,6 +177,13 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
   const { lastRead } = useReadingProgress();
   const pathname = usePathname();
   const t = useTranslations("audio");
+  const tSettings = useTranslations("settings");
+  const { autoScroll, setAutoScroll } = useSettings();
+  const autoScrollId = useId();
+  // Speed and reciter join the overflow menu when the bar hides them. The menu is
+  // portaled out of the bar's @container, so read the bar's own CSS verdict on open.
+  const speedButtonRef = useRef<HTMLButtonElement>(null);
+  const [menuNarrow, setMenuNarrow] = useState(false);
   const locale = useLocale();
   const isArabicLocale = locale === "ar";
 
@@ -127,6 +233,18 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
   const showDuration = docked ? "hidden @sm:inline" : "hidden sm:inline";
   const showSurahLink = docked ? "hidden @md:block" : "hidden sm:block";
   const showReciter = docked ? "hidden @lg:flex" : "hidden md:flex";
+  const showSpeed = docked ? "hidden @lg:block" : "hidden md:block";
+
+  const repeatOptions: SegmentOption<RepeatMode>[] = [
+    { value: "off", label: t("repeatOff") },
+    { value: "1", label: <span className="font-english">1×</span>, ariaLabel: t("repeatOnce") },
+    { value: "3", label: <span className="font-english">3×</span>, ariaLabel: t("repeatThrice") },
+    { value: "inf", label: <span className="font-english">∞</span>, ariaLabel: t("repeatForever") },
+  ];
+  const speedOptions: SegmentOption<number>[] = SPEEDS.map((rate) => ({
+    value: rate,
+    label: <span className="font-english">{rate}×</span>,
+  }));
 
   const errorBubble = error ? (
     <p
@@ -216,30 +334,20 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
         )}
       </Link>
 
-      <Select value={String(reciterId)} onValueChange={(v) => setReciterId(Number(v))}>
-        <SelectTrigger
-          className={cn(
-            showReciter,
-            "h-8 w-[8rem] shrink-0 px-2.5 text-[11px] text-ink-2 border-transparent bg-transparent hover:bg-ink/5 hover:border-transparent",
-            ghostShape
-          )}
-          aria-label={t("reciter")}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent side="top" align="end">
-          {RECITERS.map((reciter) => (
-            <SelectItem key={reciter.id} value={String(reciter.id)}>
-              {reciterLabel(reciter, isArabicLocale)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <ReciterSelect
+        triggerClassName={cn(
+          showReciter,
+          "h-8 w-[8rem] shrink-0 px-2.5 text-[11px] text-ink-2 border-transparent bg-transparent hover:bg-ink/5 hover:border-transparent",
+          ghostShape
+        )}
+      />
 
       <button
+        ref={speedButtonRef}
         type="button"
         onClick={cycleSpeed}
         className={cn(
+          showSpeed,
           "h-8 min-w-9 px-1.5 text-[11px] tabular-nums text-ink-3 hover:text-ink hover:bg-ink/5 font-english shrink-0 transition-colors duration-150",
           ghostShape
         )}
@@ -248,7 +356,62 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
       >
         {playbackRate}x
       </button>
-      <SettingsButton side="top" className={ghostShape} />
+
+      <Popover
+        onOpenChange={(open) => {
+          if (open) setMenuNarrow(speedButtonRef.current?.offsetWidth === 0);
+        }}
+      >
+        <PopoverTrigger asChild>
+          <Button
+            size="icon"
+            variant="ghost"
+            className={cn("relative h-8 w-8 shrink-0 text-ink-3 hover:text-ink", ghostShape)}
+            aria-label={t("more")}
+            title={t("more")}
+          >
+            <MoreHorizontal className="w-4 h-4" />
+            {repeatMode !== "off" && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1.5 end-1.5 size-1.5 rounded-full bg-accent"
+              />
+            )}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          side="top"
+          align="end"
+          className="w-56 space-y-3.5 border-0 p-3 font-english"
+        >
+          <Segmented
+            label={t("repeat")}
+            options={repeatOptions}
+            value={repeatMode}
+            onChange={setRepeatMode}
+          />
+          {menuNarrow && (
+            <Segmented
+              label={t("speed")}
+              options={speedOptions}
+              value={playbackRate}
+              onChange={setPlaybackRate}
+            />
+          )}
+          {menuNarrow && (
+            <div>
+              <p className="mb-1.5 text-[11px] text-ink-3">{t("reciter")}</p>
+              <ReciterSelect triggerClassName="h-8 w-full rounded-lg px-2.5 text-[12px] text-ink-2 border-transparent bg-ink/[0.04] hover:border-transparent hover:bg-ink/[0.06]" />
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor={autoScrollId} className="text-[12px] text-ink-2">
+              {tSettings("autoScroll")}
+            </label>
+            <Switch id={autoScrollId} checked={autoScroll} onCheckedChange={setAutoScroll} />
+          </div>
+        </PopoverContent>
+      </Popover>
     </>
   );
 

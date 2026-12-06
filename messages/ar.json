@@ -18,7 +18,9 @@
     "hideIndex": "إخفاء الفهرس",
     "showIndex": "إظهار الفهرس",
     "hideTranslation": "إخفاء الترجمة",
-    "showTranslation": "إظهار الترجمة"
+    "showTranslation": "إظهار الترجمة",
+    "showTranslationPanel": "إظهار لوحة الترجمة",
+    "hideTranslationPanel": "إخفاء لوحة الترجمة"
   },
   "hero": {
     "verseOfTheDay": "آية اليوم",
@@ -80,7 +82,18 @@
     "smaller": "أصغر",
     "larger": "أكبر",
     "moreColours": "اختر أي لون",
-    "tajweedShort": "تجويد"
+    "tajweedShort": "تجويد",
+    "display": "العرض",
+    "textSize": "حجم النص",
+    "maxTextSize": "أقصى حجم للنص",
+    "translationText": "نص الترجمة",
+    "translationTextHint": "تحت كل آية وفي تفاصيل الكلمة",
+    "appSettings": "إعدادات التطبيق",
+    "back": "رجوع",
+    "language": "اللغة",
+    "backup": "نسخ احتياطي",
+    "resetConfirm": "إعادة ضبط كل التفضيلات؟",
+    "cancel": "إلغاء"
   },
   "search": {
     "placeholder": "ابحث عن سور، آيات، أو ترجمات...",
@@ -477,7 +490,13 @@
     "speed": "سرعة التشغيل",
     "speedLabel": "سرعة التشغيل {rate}x",
     "loadFailed": "تعذّر تحميل الصوت. تحقّق من اتصالك وحاول مجددًا.",
-    "recitationFailed": "تعذّر تحميل هذه التلاوة. حاول مجددًا أو اختر قارئًا آخر."
+    "recitationFailed": "تعذّر تحميل هذه التلاوة. حاول مجددًا أو اختر قارئًا آخر.",
+    "more": "خيارات صوت إضافية",
+    "repeat": "تكرار الآية",
+    "repeatOff": "إيقاف",
+    "repeatOnce": "تكرار مرة واحدة",
+    "repeatThrice": "تكرار ٣ مرات",
+    "repeatForever": "تكرار مستمر"
   },
   "share": {
     "share": "مشاركة",
@@ -519,5 +538,23 @@
       "waqf": "الوقف أولى",
       "muanaqa": "قف على أحدهما"
     }
+  },
+  "shortcuts": {
+    "title": "اختصارات لوحة المفاتيح",
+    "description": "مفاتيح يمكنك استخدامها أثناء القراءة",
+    "reading": "القراءة",
+    "layout": "التخطيط",
+    "general": "عام",
+    "turnPage": "قلب الصفحة (ينتقل إلى السورة التالية)",
+    "modes": "الصفحات، الأسطر، الكتاب",
+    "textSize": "تصغير / تكبير النص",
+    "tajweed": "ألوان التجويد",
+    "index": "الفهرس",
+    "translation": "لوحة الترجمة",
+    "focus": "وضع التركيز",
+    "exitFocus": "الخروج من وضع التركيز",
+    "playPause": "تشغيل / إيقاف التلاوة",
+    "search": "البحث",
+    "shortcuts": "هذه القائمة"
   }
 }

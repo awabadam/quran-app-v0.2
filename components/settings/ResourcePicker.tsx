@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
 import {
   languageLabel,
@@ -15,10 +15,11 @@ import {
 import { cn } from "@/lib/utils";
 
 /*
- * Translation / tafsir picker for the settings popover and sheet. Collapsed it
- * is one row naming the current choice; expanded it shows a search field and
- * the api.quran.com catalogue grouped by language, inline (no nested popover,
- * so it behaves the same inside the desktop popover and the mobile sheet).
+ * Translation / tafsir picker for the settings panels, as a drill-in: a
+ * ResourceRow names the current choice; tapping it swaps the panel's content
+ * for a ResourceList (search + the api.quran.com catalogue grouped by
+ * language) in a bounded, internally scrolling box, so the panel itself never
+ * scrolls and no nested popover is needed (same in the popover and the sheet).
  */
 
 interface Group {
@@ -27,15 +28,78 @@ interface Group {
   items: QuranResource[];
 }
 
-export function ResourcePicker({ kind }: { kind: ResourceKind }) {
+/** One settings row: label at the start, the current choice + chevron at the end. */
+export const ResourceRow = forwardRef<HTMLButtonElement, { kind: ResourceKind; onOpen: () => void }>(
+  function ResourceRow({ kind, onOpen }, ref) {
+    const t = useTranslations("settings");
+    const active = useActiveResource(kind);
+    const title = kind === "translations" ? t("translation") : t("tafsir");
+    return (
+      <button
+        ref={ref}
+        type="button"
+        onClick={onOpen}
+        aria-haspopup="true"
+        className="w-full flex items-center gap-3 min-h-9 -mx-2 px-2 rounded-lg text-start hover:bg-ink/[0.04] transition-[background-color] duration-150"
+        style={{ width: "calc(100% + 1rem)" }}
+      >
+        <span className="text-[13px] text-ink-2 font-english shrink-0">{title}</span>
+        <span className="min-w-0 flex-1 truncate text-end text-[13px] text-ink-3 font-english">
+          <bdi>{active.label || t("loadingList")}</bdi>
+        </span>
+        <ChevronRight className="w-3.5 h-3.5 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden="true" />
+      </button>
+    );
+  }
+);
+
+/** Back-arrow header for a drill-in view. */
+export function DrillHeader({
+  title,
+  onBack,
+  autoFocus = false,
+}: {
+  title: string;
+  onBack: () => void;
+  autoFocus?: boolean;
+}) {
+  const t = useTranslations("settings");
+  return (
+    <div className="flex items-center gap-1 min-h-9 -ms-2 mb-1">
+      <button
+        type="button"
+        onClick={onBack}
+        autoFocus={autoFocus}
+        aria-label={t("back")}
+        title={t("back")}
+        className="size-8 inline-flex items-center justify-center rounded-lg text-ink-3 hover:text-ink hover:bg-ink/5 transition-colors duration-150"
+      >
+        <ChevronLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+      </button>
+      <span className="text-[13px] font-medium text-ink font-english">{title}</span>
+    </div>
+  );
+}
+
+/**
+ * The full catalogue for one kind, with search. Choosing an item saves it and
+ * calls onDone. listClassName bounds the scrolling list's height.
+ */
+export function ResourceList({
+  kind,
+  onDone,
+  listClassName,
+}: {
+  kind: ResourceKind;
+  onDone: () => void;
+  listClassName?: string;
+}) {
   const t = useTranslations("settings");
   const locale = useLocale();
   const { setTranslationId, setTafsirId } = useSettings();
   const active = useActiveResource(kind);
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const { items, error } = useCatalogue(kind, open);
-  const listId = useId();
+  const { items, error } = useCatalogue(kind, true);
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const setId = kind === "translations" ? setTranslationId : setTafsirId;
@@ -70,119 +134,80 @@ export function ResourcePicker({ kind }: { kind: ResourceKind }) {
   // Opening: bring the current choice into view; focus search on pointer devices only
   // (on phones that would throw up the keyboard over the sheet).
   useEffect(() => {
-    if (!open || !items) return;
-    listRef.current
-      ?.querySelector<HTMLElement>('[aria-checked="true"]')
-      ?.scrollIntoView({ block: "nearest" });
+    if (!items) return;
+    const list = listRef.current;
+    const current = list?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (list && current) list.scrollTop = current.offsetTop - list.clientHeight / 3;
     if (window.matchMedia("(pointer: fine)").matches) searchRef.current?.focus({ preventScroll: true });
-  }, [open, items]);
+  }, [items]);
 
   const choose = (id: number | null) => {
     setId(id === null || id === active.defaultId ? null : id);
-    setOpen(false);
-    setQuery("");
+    onDone();
   };
 
-  const secondary = active.isDefault
-    ? t("defaultForLanguage")
-    : active.resource
-      ? languageLabel(active.resource, locale)
-      : "";
-
   return (
-    <div className="space-y-1">
-      <span className="block text-[13px] text-ink-2 font-english">{title}</span>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-controls={listId}
-        className={cn(
-          "w-full flex items-center gap-2 h-9 px-2.5 rounded-lg text-start transition-[background-color] duration-150",
-          open ? "bg-accent-soft" : "bg-ink/[0.04] hover:bg-ink/[0.07]"
-        )}
-      >
-        <span className="min-w-0 flex-1 truncate text-[13px] font-english">
-          <bdi className="text-ink">{active.label || t("loadingList")}</bdi>
-          {secondary && <span className="text-ink-3"> · {secondary}</span>}
-        </span>
-        <ChevronDown
-          className={cn("w-4 h-4 flex-shrink-0 text-ink-3 transition-transform duration-200", open && "rotate-180")}
+    <div>
+      <div className="relative mb-1">
+        <Search
+          className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-3"
           aria-hidden="true"
         />
-      </button>
+        <input
+          ref={searchRef}
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={kind === "translations" ? t("searchTranslations") : t("searchTafsirs")}
+          aria-label={kind === "translations" ? t("searchTranslations") : t("searchTafsirs")}
+          className="w-full h-9 ps-8 pe-3 rounded-lg bg-ink/[0.04] text-ink placeholder:text-ink-3 font-english text-base md:text-[13px] focus:outline-none focus-visible:bg-ink/[0.06]"
+        />
+      </div>
 
-      {open && (
-        <div id={listId} className="rounded-lg bg-ink/[0.03] overflow-hidden">
-          <div className="relative border-b border-line">
-            <Search
-              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-3"
-              aria-hidden="true"
-            />
-            <input
-              ref={searchRef}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && query) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setQuery("");
-                }
-              }}
-              placeholder={kind === "translations" ? t("searchTranslations") : t("searchTafsirs")}
-              aria-label={kind === "translations" ? t("searchTranslations") : t("searchTafsirs")}
-              className="w-full h-10 ps-9 pe-3 bg-transparent text-ink placeholder:text-ink-3 font-english text-base md:text-sm focus:outline-none"
-            />
-          </div>
+      <div
+        ref={listRef}
+        role="radiogroup"
+        aria-label={title}
+        className={cn("relative overflow-y-auto overscroll-contain scrollbar-thin -mx-1 px-1", listClassName)}
+      >
+        {!query && (
+          <Option
+            checked={active.isDefault}
+            primary={t("defaultForLanguage")}
+            secondary={active.defaultLabel}
+            onSelect={() => choose(null)}
+          />
+        )}
 
-          <div
-            ref={listRef}
-            role="radiogroup"
-            aria-label={title}
-            className="max-h-64 overflow-y-auto overscroll-contain scrollbar-thin p-1"
-          >
-            {!query && (
-              <Option
-                checked={active.isDefault}
-                primary={t("defaultForLanguage")}
-                secondary={active.defaultLabel}
-                onSelect={() => choose(null)}
-              />
-            )}
-
-            {!items ? (
-              <p className="px-2.5 py-4 text-[12px] text-ink-3 font-english text-center" aria-live="polite">
-                {error ? t("catalogueError") : t("loadingList")}
+        {!items ? (
+          <p className="px-2.5 py-4 text-[12px] text-ink-3 font-english text-center" aria-live="polite">
+            {error ? t("catalogueError") : t("loadingList")}
+          </p>
+        ) : groups.length === 0 ? (
+          <p className="px-2.5 py-4 text-[12px] text-ink-3 font-english text-center">{t("noMatches")}</p>
+        ) : (
+          groups.map((g) => (
+            <div key={g.key} role="group" aria-label={g.label}>
+              <p className="sticky top-0 z-10 bg-surface px-2 pt-2.5 pb-1 text-[11px] text-ink-3 font-english">
+                {g.label}
               </p>
-            ) : groups.length === 0 ? (
-              <p className="px-2.5 py-4 text-[12px] text-ink-3 font-english text-center">{t("noMatches")}</p>
-            ) : (
-              groups.map((g) => (
-                <div key={g.key} role="group" aria-label={g.label}>
-                  <p className="sticky top-0 z-10 bg-surface px-2.5 pt-2.5 pb-1 text-[11px] font-medium text-ink-3 font-english">
-                    {g.label}
-                  </p>
-                  {g.items.map((r) => {
-                    const primary = resourceLabel(kind, r);
-                    const other = kind === "translations" ? r.name : r.author;
-                    return (
-                      <Option
-                        key={r.id}
-                        checked={!active.isDefault && active.id === r.id}
-                        primary={primary}
-                        secondary={other && other !== primary ? other : undefined}
-                        onSelect={() => choose(r.id)}
-                      />
-                    );
-                  })}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
+              {g.items.map((r) => {
+                const primary = resourceLabel(kind, r);
+                const other = kind === "translations" ? r.name : r.author;
+                return (
+                  <Option
+                    key={r.id}
+                    checked={!active.isDefault && active.id === r.id}
+                    primary={primary}
+                    secondary={other && other !== primary ? other : undefined}
+                    onSelect={() => choose(r.id)}
+                  />
+                );
+              })}
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 }
@@ -205,8 +230,8 @@ function Option({
       aria-checked={checked}
       onClick={onSelect}
       className={cn(
-        "w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-start transition-colors duration-150",
-        checked ? "bg-accent-soft" : "hover:bg-ink/5"
+        "w-full flex items-center gap-2 px-2 py-1.5 min-h-9 rounded-lg text-start transition-colors duration-150",
+        checked ? "bg-accent-soft" : "hover:bg-ink/[0.04]"
       )}
     >
       <span className="min-w-0 flex-1">

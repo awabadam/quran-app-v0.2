@@ -382,6 +382,45 @@ export interface MarginFit {
   legend: boolean;
 }
 
+// ─── Keyboard ──────────────────────────────────────────────────
+
+const WORD = "[data-word-pos]";
+
+/**
+ * The word an arrow key moves to from `from`, in reading order across every rendered page
+ * (a spread's facing page, the next page in Pages). The text is RTL: Left is the next
+ * word, Right the previous; Up/Down take the nearest word on the line above/below.
+ */
+function wordFrom(from: HTMLElement, key: string): HTMLElement | null {
+  if (key === "ArrowLeft" || key === "ArrowRight") {
+    const all = Array.from(document.querySelectorAll<HTMLElement>(WORD));
+    const i = all.indexOf(from);
+    return i < 0 ? null : (all[i + (key === "ArrowLeft" ? 1 : -1)] ?? null);
+  }
+  const lines = Array.from(document.querySelectorAll<HTMLElement>("[data-line]")).filter((l) => l.querySelector(WORD));
+  const line = from.closest<HTMLElement>("[data-line]");
+  const i = line ? lines.indexOf(line) : -1;
+  const target = i < 0 ? null : lines[i + (key === "ArrowDown" ? 1 : -1)];
+  if (!target) return null;
+  const r = from.getBoundingClientRect();
+  const x = r.left + r.width / 2;
+  let best: HTMLElement | null = null;
+  let bestDist = Infinity;
+  for (const w of target.querySelectorAll<HTMLElement>(WORD)) {
+    const b = w.getBoundingClientRect();
+    const d = Math.abs(b.left + b.width / 2 - x);
+    if (d < bestDist) [best, bestDist] = [w, d];
+  }
+  return best;
+}
+
+const ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+
+/** A mushaf word has focus: its arrow keys move between words, not pages. */
+export function isWordTarget(target: EventTarget | null) {
+  return target instanceof HTMLElement && target.matches(WORD);
+}
+
 // ─── Lines ─────────────────────────────────────────────────────
 
 /**
@@ -437,6 +476,25 @@ export function MushafLines({
     .filter((l) => l.words.length > 0);
   const isSparsePage = populatedLines.length <= 8;
   const flow = variant === "flow";
+
+  // Roving tabindex: the page is one tab stop (the last word focused here, else its first
+  // word); arrows move between words from there.
+  const [tabWordId, setTabWordId] = useState<number | null>(null);
+  const wordIds = populatedLines.flatMap((l) => l.words.filter((w) => w.char_type_name !== "end").map((w) => w.id));
+  const rovingId = tabWordId !== null && wordIds.includes(tabWordId) ? tabWordId : wordIds[0];
+  const onWordKey = (word: WordData, e: React.KeyboardEvent<HTMLElement>) => {
+    if (!onWordClick || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) onWordClick(word, e.currentTarget);
+    } else if (ARROWS.has(e.key)) {
+      // The word's arrows, not the reader's page turn / scroll.
+      e.preventDefault();
+      e.stopPropagation();
+      wordFrom(e.currentTarget, e.key)?.focus();
+    }
+  };
 
   const marksRoom = marksSide ? space[marksSide] : 0;
   const markMode = marksRoom >= LABEL_SPACE ? "label" : marksRoom >= GLYPH_SPACE ? "glyph" : null;
@@ -497,7 +555,9 @@ export function MushafLines({
     >
       {populatedLines.map(({ lineNum, words }, li) => {
         const first = words.find((w) => w.char_type_name === "word");
-        const startsSurah = flow && first && first.position === 1 && first.verse_key.endsWith(":1");
+        // A surah opening on this line: its title (mid-page) and bismillah go right above it,
+        // as in the printed mushaf. Pages draws its own intro above the reader's first page.
+        const startsSurah = first && first.position === 1 && first.verse_key.endsWith(":1");
         const startSurahId = startsSurah ? Number(first!.verse_key.split(":")[0]) : 0;
         const startSurah = startsSurah ? surahs.find((x) => x.id === startSurahId) : undefined;
         const lineSurahId = first ? Number(first.verse_key.split(":")[0]) : surahId;
@@ -505,9 +565,9 @@ export function MushafLines({
         const lineMarks = markMode ? marksByLine.get(lineNum) : undefined;
         return (
           <div key={lineNum} className="contents">
-            {startsSurah && (li > 0 || startSurahId !== surahId) && (
+            {startsSurah && (!flow || li > 0 || startSurahId !== surahId) && (
               <div className={cn("flex flex-col items-center gap-2 self-stretch", li > 0 && "mt-[0.9em]")}>
-                {startSurahId !== surahId && startSurah && (
+                {(li > 0 || startSurahId !== surahId) && startSurah && (
                   <span className="text-[0.9em] text-ink-2 font-Scheherazade_New">{`سورة ${startSurah.arabic}`}</span>
                 )}
                 {startSurahId !== 1 && startSurahId !== 9 && (
@@ -570,9 +630,18 @@ export function MushafLines({
                     data-verse-key={word.verse_key}
                     data-word-pos={word.position}
                     onClick={onWordClick ? (e) => onWordClick(word, e.currentTarget) : undefined}
+                    {...(onWordClick && {
+                      role: "button",
+                      tabIndex: word.id === rovingId ? 0 : -1,
+                      "aria-haspopup": "dialog" as const,
+                      "aria-label": word.translation?.text || word.text_uthmani || word.text,
+                      onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => onWordKey(word, e),
+                      onFocus: () => setTabWordId(word.id),
+                    })}
                     className={cn(
                       "inline-block overflow-visible rounded-sm transition-colors duration-200",
-                      onWordClick && "cursor-pointer",
+                      onWordClick &&
+                        "cursor-pointer focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-1",
                       isWord
                         ? "bg-ink/15"
                         : isReciting
@@ -620,6 +689,7 @@ export function MushafPage({
   onWordClick,
   legend,
   onMarginFit,
+  folio,
 }: {
   pageData: PageData | null;
   position: "right" | "left";
@@ -636,6 +706,8 @@ export function MushafPage({
   /** Shown in this page's outer margin when it fits. */
   legend?: React.ReactNode;
   onMarginFit?: (fit: MarginFit) => void;
+  /** Replaces the plain page number at the foot (phones put the page turn here). */
+  folio?: React.ReactNode;
 }) {
   const t = useTranslations("surah");
   const tSurah = t;
@@ -677,7 +749,8 @@ export function MushafPage({
   // the fallback); slightly under the maximum so the text never runs edge to edge.
   // (cq units here are the page's content box, so the header is inside 100cqh.)
   const byHeight = `calc((93cqh - 4.5rem) / ${isSparsePage ? 19 : 28})`;
-  const byWidth = pageData.exactFont ? "5.7cqw" : "4.5cqw";
+  // The text block is 88% of the page; the longest exact lines run ~18em, fallback ~20em.
+  const byWidth = pageData.exactFont ? "4.85cqw" : "4.35cqw";
 
   return (
     <div
@@ -686,22 +759,18 @@ export function MushafPage({
       style={{ containerType: "size" }}
       className={`h-full min-h-0 ${paperClass} ${spineClass} flex flex-col py-4 sm:py-5 lg:py-7 px-[6%] ${roundedClass}`}
     >
+      {/* Head, text and folio share one column as wide as the text block, so the running
+          head and the page number line up with the text edges. */}
+      <div className="flex-1 min-h-0 flex flex-col self-center w-fit max-w-full">
       {/* Running head: surah at the start, juz at the end (RTL, like the printed page). */}
       <div dir="rtl" className="flex items-baseline justify-between gap-3 mb-[3.5cqh] flex-shrink-0 select-none">
-        <span lang="ar" className="font-Scheherazade_New text-[15px] leading-none text-ink-2 truncate">
+        <span lang="ar" className="font-Scheherazade_New text-[13px] sm:text-[15px] leading-none text-ink-2 truncate">
           {headSurah ? `${tSurah("surahPrefix")} ${headSurah.arabic}` : ""}
         </span>
         <span dir={locale === "ar" ? "rtl" : "ltr"} className="text-[11px] font-english text-ink-3 whitespace-nowrap">
           {pageData.juz ? tMushaf("juz", { n: pageData.juz }) : ""}
         </span>
       </div>
-
-      {/* Bismillah ornament when starting a surah */}
-      {showBismillah && (
-        <div className="flex justify-center py-1 mb-0.5 flex-shrink-0">
-          <BismillahMark className="h-6 sm:h-7 w-auto text-ink-2" />
-        </div>
-      )}
 
       <MushafLines
         page={pageData}
@@ -724,7 +793,8 @@ export function MushafPage({
 
       {/* Folio */}
       <div className="flex justify-center mt-[3.5cqh] flex-shrink-0">
-        <span className="text-[11px] font-english text-ink-3 tabular-nums select-none">{pageNumber}</span>
+        {folio ?? <span className="text-[11px] font-english text-ink-3 tabular-nums select-none">{pageNumber}</span>}
+      </div>
       </div>
     </div>
   );

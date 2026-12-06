@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Play, Volume2 } from "lucide-react";
@@ -12,6 +12,8 @@ import { VerseShareButtons } from "./VerseShareButtons";
 export interface WordSelection {
   word: WordData;
   rect: DOMRect;
+  /** The word's element: keyboard focus returns here when the popover closes. */
+  el?: HTMLElement;
 }
 
 const WBW_AUDIO = "https://audio.qurancdn.com/";
@@ -81,6 +83,16 @@ export function WordPopover({
     setTimeout(() => setCopiedKey(null), 1500);
   };
 
+  // The selection is already cleared by the time the popover finishes closing.
+  const wordEl = useRef<HTMLElement | null>(null);
+  const clickedOutside = useRef(false);
+  useEffect(() => {
+    if (selection) {
+      wordEl.current = selection.el ?? null;
+      clickedOutside.current = false;
+    }
+  }, [selection]);
+
   const rect = selection?.rect;
   return (
     <Popover open={!!selection} onOpenChange={(open) => !open && onClose()}>
@@ -101,7 +113,20 @@ export function WordPopover({
         collisionPadding={12}
         className="w-auto max-w-none p-0 bg-transparent border-0 shadow-none"
         // Opened by a tap on the text: don't jump focus (and its ring) onto the first button.
-        onOpenAutoFocus={(e) => e.preventDefault()}
+        // Opened from the keyboard (the word shows its focus ring): move into the card.
+        onOpenAutoFocus={(e) => {
+          if (!selection?.el?.matches(":focus-visible")) e.preventDefault();
+        }}
+        onInteractOutside={() => {
+          clickedOutside.current = true;
+        }}
+        // Escape or an action closed it: back to the word (the anchor is not focusable).
+        onCloseAutoFocus={(e) => {
+          const el = wordEl.current;
+          if (clickedOutside.current || !el?.isConnected) return;
+          e.preventDefault();
+          el.focus({ preventScroll: true });
+        }}
       >
         {word && verseKey && (
           // One card: the word, the verse's translation, then the verse actions.

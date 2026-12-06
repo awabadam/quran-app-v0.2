@@ -18,7 +18,9 @@
     "hideIndex": "Hide index",
     "showIndex": "Show index",
     "hideTranslation": "Hide translation",
-    "showTranslation": "Show translation"
+    "showTranslation": "Show translation",
+    "showTranslationPanel": "Show translation panel",
+    "hideTranslationPanel": "Hide translation panel"
   },
   "hero": {
     "verseOfTheDay": "Verse of the Day",
@@ -80,7 +82,18 @@
     "smaller": "Smaller",
     "larger": "Larger",
     "moreColours": "Pick any colour",
-    "tajweedShort": "Tajweed"
+    "tajweedShort": "Tajweed",
+    "display": "Display",
+    "textSize": "Text size",
+    "maxTextSize": "Max text size",
+    "translationText": "Translation text",
+    "translationTextHint": "Under each verse and in word details",
+    "appSettings": "App settings",
+    "back": "Back",
+    "language": "Language",
+    "backup": "Backup",
+    "resetConfirm": "Reset all preferences?",
+    "cancel": "Cancel"
   },
   "search": {
     "placeholder": "Search surahs, verses, or translations...",
@@ -477,7 +490,13 @@
     "speed": "Playback speed",
     "speedLabel": "Playback speed {rate}x",
     "loadFailed": "Couldn't load the audio. Check your connection and try again.",
-    "recitationFailed": "Couldn't load this recitation. Try again or pick another reciter."
+    "recitationFailed": "Couldn't load this recitation. Try again or pick another reciter.",
+    "more": "More audio options",
+    "repeat": "Repeat verse",
+    "repeatOff": "Off",
+    "repeatOnce": "Repeat once",
+    "repeatThrice": "Repeat 3 times",
+    "repeatForever": "Repeat continuously"
   },
   "share": {
     "share": "Share",
@@ -519,5 +538,23 @@
       "waqf": "Better to stop",
       "muanaqa": "Stop at one of the pair"
     }
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "description": "Keys you can use while reading",
+    "reading": "Reading",
+    "layout": "Layout",
+    "general": "General",
+    "turnPage": "Turn the page (crosses into the next surah)",
+    "modes": "Pages, Lines, Book",
+    "textSize": "Smaller / larger text",
+    "tajweed": "Tajweed colours",
+    "index": "Index",
+    "translation": "Translation panel",
+    "focus": "Focus mode",
+    "exitFocus": "Leave focus mode",
+    "playPause": "Play / pause recitation",
+    "search": "Search",
+    "shortcuts": "This list"
   }
 }

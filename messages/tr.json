@@ -18,7 +18,9 @@
     "hideIndex": "Fihristi gizle",
     "showIndex": "Fihristi göster",
     "hideTranslation": "Meali gizle",
-    "showTranslation": "Meali göster"
+    "showTranslation": "Meali göster",
+    "showTranslationPanel": "Meal panelini göster",
+    "hideTranslationPanel": "Meal panelini gizle"
   },
   "hero": {
     "verseOfTheDay": "Günün Ayeti",
@@ -80,7 +82,18 @@
     "smaller": "Küçült",
     "larger": "Büyüt",
     "moreColours": "Herhangi bir renk seç",
-    "tajweedShort": "Tecvid"
+    "tajweedShort": "Tecvid",
+    "display": "Görünüm",
+    "textSize": "Yazı boyutu",
+    "maxTextSize": "En büyük yazı boyutu",
+    "translationText": "Çeviri metni",
+    "translationTextHint": "Her ayetin altında ve kelime ayrıntılarında",
+    "appSettings": "Uygulama ayarları",
+    "back": "Geri",
+    "language": "Dil",
+    "backup": "Yedekleme",
+    "resetConfirm": "Tüm tercihler sıfırlansın mı?",
+    "cancel": "İptal"
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",
@@ -477,7 +490,13 @@
     "speed": "Oynatma hızı",
     "speedLabel": "Oynatma hızı {rate}x",
     "loadFailed": "Ses yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
-    "recitationFailed": "Bu tilavet yüklenemedi. Tekrar deneyin veya başka bir kâri seçin."
+    "recitationFailed": "Bu tilavet yüklenemedi. Tekrar deneyin veya başka bir kâri seçin.",
+    "more": "Diğer ses seçenekleri",
+    "repeat": "Ayeti tekrarla",
+    "repeatOff": "Kapalı",
+    "repeatOnce": "Bir kez tekrarla",
+    "repeatThrice": "3 kez tekrarla",
+    "repeatForever": "Sürekli tekrarla"
   },
   "share": {
     "share": "Paylaş",
@@ -519,5 +538,23 @@
       "waqf": "Durmak daha iyi",
       "muanaqa": "İkisinden birinde dur"
     }
+  },
+  "shortcuts": {
+    "title": "Klavye kısayolları",
+    "description": "Okurken kullanabileceğiniz tuşlar",
+    "reading": "Okuma",
+    "layout": "Düzen",
+    "general": "Genel",
+    "turnPage": "Sayfa çevir (sonraki sureye geçer)",
+    "modes": "Sayfalar, Satırlar, Kitap",
+    "textSize": "Metni küçült / büyüt",
+    "tajweed": "Tecvid renkleri",
+    "index": "Fihrist",
+    "translation": "Meal paneli",
+    "focus": "Odak modu",
+    "exitFocus": "Odak modundan çık",
+    "playPause": "Tilaveti oynat / duraklat",
+    "search": "Ara",
+    "shortcuts": "Bu liste"
   }
 }

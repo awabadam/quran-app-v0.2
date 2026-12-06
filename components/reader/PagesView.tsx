@@ -6,7 +6,7 @@ import { getLocaleTranslation } from "@/lib/translations";
 import { useLocale, useTranslations } from "next-intl";
 import { SurahIntro, SurahFooterNav, type SurahMeta } from "@/components/SurahHeader";
 import { isControlTarget } from "./utils";
-import { MushafLines, useMushafPages, type MarginFit } from "./mushaf";
+import { isWordTarget, MushafLines, useMushafPages, type MarginFit } from "./mushaf";
 import { PageMarksInline } from "./MushafMargin";
 import { LegendButton, MushafLegend } from "./TajweedLegend";
 import { useSurahStep } from "./surahStep";
@@ -92,12 +92,14 @@ export function FlowView({
   const { nextSurah, prevSurah } = useSurahStep(surahId);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isControlTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.defaultPrevented || isControlTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       const scroller = scrollerRef.current;
       if (!scroller) return;
       const forward = e.key === "ArrowDown" || e.key === "PageDown" || e.key === "ArrowLeft";
       const back = e.key === "ArrowUp" || e.key === "PageUp" || e.key === "ArrowRight";
       if (!forward && !back) return;
+      // A focused mushaf word keeps its arrows (it moves between words); Page Up/Down still scroll.
+      if (e.key.startsWith("Arrow") && isWordTarget(e.target)) return;
       e.preventDefault();
       if (forward && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) nextSurah();
       else if (back && scroller.scrollTop <= 4) prevSurah();
@@ -214,7 +216,7 @@ export function FlowView({
                       verseTextMap={verseTextMap}
                       onWordClick={(word, el) => {
                         const rect = el.getBoundingClientRect();
-                        setSelected(selected?.word.id === word.id ? null : { word, rect });
+                        setSelected(selected?.word.id === word.id ? null : { word, rect, el });
                       }}
                       // Notes beside the line's start, the legend on the far side.
                       marksSide="right"

@@ -1,29 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Settings2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useReadingNav } from "@/components/Navbar";
-import { SettingsContent } from "./SettingsControls";
+import { AppSettingsContent } from "./SettingsControls";
+import { useIsDesktop } from "./useIsDesktop";
 import { cn } from "@/lib/utils";
 
-function useIsDesktop() {
-  const [desktop, setDesktop] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 768px)");
-    const update = () => setDesktop(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return desktop;
-}
-
 /**
- * The one way into settings. Desktop: a popover anchored to the button
- * (opening upward from the player). Mobile: opens the shared bottom sheet.
+ * App settings (theme, accent, language, backup) behind the navbar gear.
+ * Desktop: a popover anchored to the button. Mobile: opens the shared bottom
+ * sheet (SettingsSheet, mounted in the Navbar). Reading options live in the
+ * "Aa" panel (ReadingPanel.tsx), audio options on the player.
  */
 export default function SettingsButton({
   side = "top",
@@ -69,31 +60,28 @@ export default function SettingsButton({
         // From the header, clear its bottom border rather than sitting on it.
         sideOffset={side === "bottom" ? 14 : 10}
         collisionPadding={12}
-        className="w-[min(40rem,calc(100vw-2rem))] p-0 overflow-hidden"
+        className="w-[min(20rem,calc(100vw-2rem))] p-4 pt-3 border-0"
         aria-label={t("title")}
       >
-        <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto scrollbar-thin p-4">
-          <SettingsContent />
-        </div>
+        <AppSettingsContent />
       </PopoverContent>
     </Popover>
   );
 }
 
-/** Mobile settings sheet, mounted once (in the Navbar) and opened via context. */
+/** Mobile app-settings sheet, mounted once (in the Navbar) and opened via context. */
 export function SettingsSheet() {
   const t = useTranslations("settings");
   const readingNav = useReadingNav();
   if (!readingNav) return null;
   return (
     <Sheet open={readingNav.settingsOpen} onOpenChange={readingNav.setSettingsOpen}>
-      <SheetContent side="bottom" className="max-h-[85dvh] p-0 md:hidden flex flex-col">
-        <SheetHeader className="px-4 pt-4 pb-3 border-b border-line text-start">
-          <SheetTitle className="text-sm font-medium text-ink font-english">{t("title")}</SheetTitle>
-          <SheetDescription className="sr-only">{t("subtitle")}</SheetDescription>
-        </SheetHeader>
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-thin p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-          <SettingsContent />
+      <SheetContent side="bottom" aria-describedby={undefined} className="max-h-[90dvh] border-0 md:hidden">
+        <div className="h-[3.75rem] ps-4 pe-14 flex items-center shrink-0">
+          <SheetTitle className="text-sm font-medium">{t("title")}</SheetTitle>
+        </div>
+        <div className="px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <AppSettingsContent />
         </div>
       </SheetContent>
     </Sheet>

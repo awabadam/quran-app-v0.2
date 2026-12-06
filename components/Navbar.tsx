@@ -19,6 +19,7 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import InstallPWA from "@/components/InstallPWA";
 import { Button } from "@/components/ui/button";
 import SettingsButton, { SettingsSheet } from "@/components/settings/SettingsButton";
+import { ReadingPanelButton } from "@/components/settings/ReadingPanel";
 
 // Reader chrome that the navbar / mobile tab bar can open: the surah index
 // sheet (SideMenu) and, on small screens, the reader panel sheet
@@ -30,6 +31,11 @@ export const ReadingNavContext = createContext<{
   setReaderPanelOpen: (v: boolean) => void;
   settingsOpen: boolean;
   setSettingsOpen: (v: boolean) => void;
+  /** Spots in the header the reader toolbar moves into on wide screens. */
+  toolbarStart: HTMLElement | null;
+  setToolbarStart: (el: HTMLElement | null) => void;
+  toolbarEnd: HTMLElement | null;
+  setToolbarEnd: (el: HTMLElement | null) => void;
 } | null>(null);
 
 export function useReadingNav() {
@@ -40,9 +46,14 @@ export function ReadingNavProvider({ children }: { children: React.ReactNode }) 
   const [sideMenuOpen, setSideMenuOpen] = useState(false);
   const [readerPanelOpen, setReaderPanelOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [toolbarStart, setToolbarStart] = useState<HTMLElement | null>(null);
+  const [toolbarEnd, setToolbarEnd] = useState<HTMLElement | null>(null);
   return (
     <ReadingNavContext.Provider
-      value={{ sideMenuOpen, setSideMenuOpen, readerPanelOpen, setReaderPanelOpen, settingsOpen, setSettingsOpen }}
+      value={{
+        sideMenuOpen, setSideMenuOpen, readerPanelOpen, setReaderPanelOpen, settingsOpen, setSettingsOpen,
+        toolbarStart, setToolbarStart, toolbarEnd, setToolbarEnd,
+      }}
     >
       {children}
     </ReadingNavContext.Provider>
@@ -50,7 +61,7 @@ export function ReadingNavProvider({ children }: { children: React.ReactNode }) 
 }
 
 export default function Navbar() {
-  const { setIsSearchOpen, focusMode } = useSettings();
+  const { setIsSearchOpen, focusMode, readingMode } = useSettings();
   const pathname = usePathname();
   const readingNav = useReadingNav();
   const t = useTranslations("nav");
@@ -70,7 +81,8 @@ export default function Navbar() {
     { href: "/about", label: t("about"), Icon: Info },
   ];
 
-  // Reader focus mode: the reader owns the whole screen.
+  // Reader focus mode: the reader owns the whole screen (no settings chrome;
+  // the closed app-settings sheet renders nothing).
   if (isSurahPage && focusMode) return <SettingsSheet />;
 
   const isActive = (href: string) => {
@@ -109,6 +121,10 @@ export default function Navbar() {
                   </bdi>
                 </div>
               )}
+              {/* Reader controls (index, layout) on wide screens: filled by SurahView. */}
+              {isSurahPage && (
+                <div ref={readingNav?.setToolbarStart} className="hidden xl:flex items-center gap-1 ps-4" />
+              )}
             </div>
 
             {/* Centre: primary nav */}
@@ -134,9 +150,13 @@ export default function Navbar() {
 
             {/* End: global utilities (reader controls live in the reader shell) */}
             <div className="flex items-center justify-end gap-1.5 sm:gap-2">
+              {/* Reader toggles (tajweed, display, translation, focus) on wide screens. */}
+              {isSurahPage && (
+                <div ref={readingNav?.setToolbarEnd} className="hidden xl:flex items-center gap-0.5 pe-3" />
+              )}
               <InstallPWA />
               <LanguageSwitcher />
-              {/* Settings also sit on the audio player; this keeps them one tap away everywhere. */}
+              {/* App settings (theme, accent, language, backup); reading options are in the reader's "Aa" panel. */}
               <SettingsButton side="bottom" className="hidden md:inline-flex" />
               <Button
                 size="sm"
@@ -157,7 +177,8 @@ export default function Navbar() {
 
       {/* Mobile bottom tab bar (fixed 4rem tall + safe area). On surah pages it
           drives the reader shell: Index opens the surah index sheet, Translation
-          opens the translation sheet. Settings open as a sheet everywhere. */}
+          opens the translation sheet, Aa opens the reading panel. Elsewhere the
+          last tab opens app settings. */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-bg/90 backdrop-blur-xl border-t border-line safe-area-bottom">
         <div className="flex items-stretch h-16 px-2">
           {isSurahPage && readingNav ? (
@@ -189,16 +210,7 @@ export default function Navbar() {
                 <span className="text-[11px] font-english">{t("translation")}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => readingNav.setSettingsOpen(true)}
-                aria-haspopup="dialog"
-                aria-expanded={readingNav.settingsOpen}
-                className={`${tabClass} text-ink-3 active:text-ink`}
-              >
-                <Settings2 className="w-5 h-5" strokeWidth={1.75} />
-                <span className="text-[11px] font-english">{t("settings")}</span>
-              </button>
+              <ReadingPanelButton variant="tab" mode={readingMode} />
             </>
           ) : (
             navLinks.map(({ href, label, Icon }) => {
