@@ -30,7 +30,9 @@ export default function SideMenu() {
   const readingNav = useReadingNav();
   const open = readingNav?.sideMenuOpen ?? false;
   const setOpen = readingNav?.setSideMenuOpen ?? (() => {});
-  const [sideTab, setSideTab] = useState<"surahs" | "juz">("surahs");
+  const [localTab, setLocalTab] = useState<"surahs" | "juz">("surahs");
+  const sideTab = readingNav?.sideTab ?? localTab;
+  const setSideTab = readingNav?.setSideTab ?? setLocalTab;
   const [filter, setFilter] = useState("");
   const pathname = usePathname();
   const t = useTranslations("browser");

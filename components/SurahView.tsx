@@ -1,6 +1,5 @@
 "use client";
-import { useEffect, useState, useMemo, useCallback } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { useSettings, type ReadingMode } from "@/context/SettingsContext";
 import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { useAudio } from "@/context/AudioContext";
@@ -17,13 +16,24 @@ import { cn } from "@/lib/utils";
 import { FlowView } from "./reader/PagesView";
 import { TranslationList } from "./reader/TranslationList";
 import { LineView } from "./reader/LineView";
-import { SpreadView } from "./reader/BookView";
+import dynamic from "next/dynamic";
 import { FlowIndexRail } from "./reader/IndexRail";
 import { useWordHighlight } from "./reader/useWordHighlight";
 import { isControlTarget } from "./reader/utils";
-import { FocusSlotsContext } from "./reader/focusSlots";
+import { FocusSlotsContext, PhoneFootContext, ReaderBarContext } from "./reader/focusSlots";
+import { PhoneReaderFoot, PhoneReaderHead, PhoneReaderPanel } from "./reader/PhoneChrome";
+import { onReaderGoto, setReaderPosition } from "./reader/position";
 import { ShortcutsDialog } from "./reader/ShortcutsDialog";
 import { useMinWidth } from "./reader/useMinWidth";
+
+// Book (and its page-turn animation library) loads only for readers who use it.
+const SpreadView = dynamic(() => import("./reader/BookView").then((m) => m.SpreadView), { ssr: false });
+// A Book reader's saved mode is known before React runs: start that download right away.
+try {
+  if (typeof window !== "undefined" && localStorage.getItem("quran-reading-mode") === "spread") {
+    void import("./reader/BookView");
+  }
+} catch {}
 
 interface SurahViewProps {
   verses: any[];
@@ -117,9 +127,12 @@ function ReaderToolbar({
   onTranslation,
   indexShown,
   translationShown,
-  xl,
+  bar = false,
+  onCenter,
 }: {
-  xl: boolean;
+  /** Render as the bar under the page (wide screens) instead of the row above it. */
+  bar?: boolean;
+  onCenter?: (el: HTMLElement | null) => void;
   onIndex: () => void;
   onTranslation: () => void;
   /** Whether the column is showing; undefined where it opens a sheet instead. */
@@ -148,11 +161,9 @@ function ReaderToolbar({
     );
   }
 
-  // On wide screens the controls move into the header (start: index + layout; end:
-  // toggles), and the toggles drop their labels until there's room (2xl).
-  const nav = useReadingNav();
-  const inNav = !!(xl && nav?.toolbarStart && nav?.toolbarEnd);
-  const label = inNav ? "hidden 2xl:inline" : "hidden md:inline";
+  // On wide screens the controls form a bar under the page: index + layout at the start,
+  // the view's own navigation in the middle, toggles at the end (labels once there's room).
+  const label = bar ? "hidden min-[1400px]:inline" : "hidden md:inline";
 
   const start = (
     <>
@@ -172,7 +183,7 @@ function ReaderToolbar({
       <div
         role="radiogroup"
         aria-label={tSettings("layout")}
-        className={cn("inline-flex items-center gap-0.5", !inNav && "mx-auto md:mx-0")}
+        className={cn("inline-flex items-center gap-0.5", !bar && "mx-auto md:mx-0")}
       >
         {MODE_OPTIONS.map(({ mode, Icon }, i) => {
           const active = readingMode === mode;
@@ -213,7 +224,7 @@ function ReaderToolbar({
         </button>
       )}
       <span className="hidden md:contents">
-        <ReadingPanelButton mode={readingMode} compact={inNav} />
+        <ReadingPanelButton mode={readingMode} compact={bar} />
       </span>
       <button
         type="button"
@@ -245,12 +256,13 @@ function ReaderToolbar({
     </div>
   );
 
-  if (inNav) {
+  if (bar) {
     return (
-      <>
-        {createPortal(start, nav!.toolbarStart!)}
-        {createPortal(end, nav!.toolbarEnd!)}
-      </>
+      <div className="flex-shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-3 min-h-10">
+        <div className="flex items-center gap-2 justify-self-start">{start}</div>
+        <div ref={onCenter} className="flex items-center justify-center gap-5" />
+        <div className="justify-self-end">{end}</div>
+      </div>
     );
   }
 
@@ -322,6 +334,7 @@ export default function SurahView({
   surahPages,
 }: SurahViewProps) {
   const {
+    ready,
     fontSize,
     setFontSize,
     readingMode,
@@ -384,6 +397,58 @@ export default function SurahView({
     return map;
   }, [verses]);
 
+  // Phones (below md, outside focus mode): the reader's own head and foot rows replace the
+  // site header, tab bar, toolbar and docked player; the rest is in a panel a tap away.
+  // Shown and hidden with CSS (no flash on the prerendered page); the hook only says
+  // whether a view should put its controls in the foot.
+  const phone = !useMinWidth(768);
+  const phoneChrome = !focusMode;
+  const [phonePanel, setPhonePanel] = useState(false);
+  const [phoneFoot, setPhoneFoot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!phone || focusMode) setPhonePanel(false);
+  }, [phone, focusMode]);
+  useEffect(() => {
+    if (!phonePanel) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPhonePanel(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phonePanel]);
+  // A tap on the page (not on a word, a control or the end of a drag) shows or hides the panel.
+  const popoverWasOpen = useRef(false);
+  const onReadingPointerDown = () => {
+    popoverWasOpen.current = !!document.querySelector("[data-radix-popper-content-wrapper]");
+  };
+  const onReadingClick = (e: React.MouseEvent) => {
+    if (!phone || focusMode || popoverWasOpen.current) return;
+    if ((e.target as HTMLElement).closest("[data-word-pos], button, a, input, summary, details, [role=dialog]")) return;
+    setPhonePanel((v) => !v);
+  };
+
+  // Lines has no pages of its own: its position is the first verse in view.
+  const verseByKey = useMemo(() => new Map((verses || []).map((v: any) => [v.verse_key, v])), [verses]);
+  useEffect(() => {
+    if (readingMode !== "line") return;
+    const v: any = verseByKey.get(visibleKeys[0]);
+    if (!v) return;
+    setReaderPosition({
+      page: v.page_number,
+      surahId: surahIdNum,
+      juz: v.juz_number,
+      hizb: v.hizb_number,
+      rub: v.rub_el_hizb_number,
+      verseKey: v.verse_key,
+    });
+  }, [readingMode, visibleKeys, verseByKey, surahIdNum]);
+  useEffect(() => {
+    if (readingMode !== "line") return;
+    onReaderGoto((page) => {
+      const i = (verses || []).findIndex((v: any) => v.page_number >= page);
+      if (i >= 0) document.getElementById(`line-${i + 1}`)?.scrollIntoView({ block: "start" });
+    });
+    return () => onReaderGoto(null);
+  }, [readingMode, verses]);
+
   // The shell is the viewport: the page itself never scrolls behind it.
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -398,6 +463,9 @@ export default function SurahView({
     if (surahIdNum) saveProgress(surahIdNum);
   }, [surahIdNum, saveProgress]);
 
+  // Wide screens (outside focus mode): the controls sit in a bar under the page.
+  const controlBar = lg && !focusMode;
+  const [barCenter, setBarCenter] = useState<HTMLElement | null>(null);
   const panelOpen = readingNav?.readerPanelOpen ?? false;
   const setPanelOpen = readingNav?.setReaderPanelOpen ?? (() => {});
   // "Index" and "Translation" always mean the same thing: show or hide that panel,
@@ -410,6 +478,17 @@ export default function SurahView({
     if (xl) setShowTranslationPanel(!showTranslationPanel);
     else setPanelOpen(!panelOpen);
   }, [xl, showTranslationPanel, setShowTranslationPanel, panelOpen, setPanelOpen]);
+
+  const toolbar = (
+    <ReaderToolbar
+      onIndex={toggleIndex}
+      onTranslation={toggleTranslation}
+      indexShown={lg ? showIndexPanel : undefined}
+      translationShown={xl ? showTranslationPanel : undefined}
+      bar={controlBar}
+      onCenter={setBarCenter}
+    />
+  );
 
   // Reader shortcuts (the full list is behind "?").
   useEffect(() => {
@@ -439,7 +518,9 @@ export default function SurahView({
 
   const shared = { surahId: surahIdNum, surahName: surah?.name, arabicName: surah?.arabic };
 
-  const readingArea =
+  // Nothing mounts until the saved mode is known, so a Book or Lines reader never starts
+  // fetching (and laying out) the default Pages view first.
+  const readingArea = !ready ? null :
     readingMode === "spread" && surahPages ? (
       <SpreadView
         key="spread"
@@ -500,7 +581,11 @@ export default function SurahView({
             ? // The middle column is as wide as a spread of full-height pages (~0.67 w/h each) plus flip buttons.
               "inset-y-0 grid-cols-[minmax(13rem,1fr)_minmax(0,calc((100dvh-1.5rem)*1.34+6rem))_minmax(13rem,1fr)] gap-x-6"
             : "inset-y-0 lg:px-[max(0.75rem,calc((100vw-64rem)/2))]"
-          : cn("top-14 bottom-16 md:bottom-0", PANEL_COLUMNS[`${showIndexPanel ? 1 : 0}${showTranslationPanel ? 1 : 0}`])
+          : cn(
+              // Phones: the whole screen (no site header or tab bar on a surah page).
+              "inset-y-0 md:top-14 max-md:p-0 max-md:gap-0 max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)]",
+              PANEL_COLUMNS[`${showIndexPanel ? 1 : 0}${showTranslationPanel ? 1 : 0}`]
+            )
       )}
     >
       {sideColumns && (
@@ -515,19 +600,52 @@ export default function SurahView({
         </div>
       )}
 
-      <section dir={sideColumns ? localeDir : undefined} className="relative min-h-0 min-w-0 flex flex-col gap-2">
-        {/* display: contents, so an empty toolbar (moved into the header) adds no gap. */}
-        <div className="contents">
-          <ReaderToolbar
-            onIndex={toggleIndex}
-            onTranslation={toggleTranslation}
-            indexShown={lg ? showIndexPanel : undefined}
-            translationShown={xl ? showTranslationPanel : undefined}
-            xl={xl}
-          />
-        </div>
-        <div className="flex-1 min-h-0 relative overflow-hidden">{readingArea}</div>
-        {!sideColumns && <AudioPlayer docked minimal={focusMode} />}
+      <section
+        dir={sideColumns ? localeDir : undefined}
+        className={cn("relative min-h-0 min-w-0 flex flex-col gap-2", phoneChrome && "max-md:gap-0")}
+      >
+        {phoneChrome && (
+          <div className="md:hidden">
+            <PhoneReaderHead
+              surahId={surahIdNum}
+              surahName={surah?.name}
+              arabicName={surah?.arabic}
+              verseTextMap={verseTextMap}
+              menuOpen={phonePanel}
+              onMenu={() => setPhonePanel((v) => !v)}
+            />
+          </div>
+        )}
+        {!controlBar && <div className={cn("contents", phoneChrome && "max-md:hidden")}>{toolbar}</div>}
+        <ReaderBarContext.Provider value={controlBar ? barCenter : null}>
+          <PhoneFootContext.Provider value={phone && phoneChrome ? phoneFoot : null}>
+            <div
+              className="flex-1 min-h-0 relative overflow-hidden"
+              onPointerDownCapture={onReadingPointerDown}
+              onClick={onReadingClick}
+            >
+              {readingArea}
+            </div>
+          </PhoneFootContext.Provider>
+        </ReaderBarContext.Provider>
+        {controlBar && toolbar}
+        {!sideColumns && (
+          <div className={cn(phoneChrome && "max-md:hidden")}>
+            <AudioPlayer docked minimal={focusMode} />
+          </div>
+        )}
+        {phoneChrome && (
+          <div className="md:hidden">
+            <PhoneReaderFoot
+              panelOpen={phonePanel}
+              onTogglePanel={() => setPhonePanel((v) => !v)}
+              footRef={setPhoneFoot}
+            />
+          </div>
+        )}
+        {phoneChrome && phone && phonePanel && (
+          <PhoneReaderPanel startPage={surahPages?.[0]} endPage={surahPages?.[1]} onClose={() => setPhonePanel(false)} />
+        )}
       </section>
 
       {sideColumns && (

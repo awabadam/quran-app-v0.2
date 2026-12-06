@@ -144,7 +144,6 @@ html[data-theme="light"] {
     color: var(--ink);
     min-height: 100vh;
     position: relative;
-    transition: background-color 200ms ease, color 200ms ease;
   }
 
   ::selection {
@@ -250,3 +249,24 @@ html[data-theme="light"] {
 
 ::-webkit-scrollbar { width: 0; display: none; }
 
+
+/* Floating audio player entrance (CSS, so the player needs no animation library). */
+@keyframes player-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+.player-in {
+  animation: player-in 0.22s cubic-bezier(0.25, 1, 0.5, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes player-in-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  .player-in {
+    animation-name: player-in-fade;
+  }
+}

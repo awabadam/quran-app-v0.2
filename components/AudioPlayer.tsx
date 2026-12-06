@@ -3,9 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { Play, Pause, SkipBack, SkipForward, Loader2, X, MoreHorizontal } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
-import { useAudio, type RepeatMode } from "@/context/AudioContext";
+import { useAudio, useAudioTime, type RepeatMode } from "@/context/AudioContext";
 import { useSettings } from "@/context/SettingsContext";
 import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { RECITERS, reciterLabel } from "@/lib/reciters";
@@ -152,14 +151,64 @@ interface AudioPlayerProps {
   minimal?: boolean;
 }
 
+/* Time-driven pieces subscribe to the playback-time store on their own, so the
+   rest of the player does not re-render on every timeupdate. */
+function SeekBar({
+  seekTo,
+  label,
+  durationClassName,
+}: {
+  seekTo: (seconds: number) => void;
+  label: string;
+  durationClassName: string;
+}) {
+  const { currentTime, duration } = useAudioTime();
+  return (
+    <div className="flex-1 min-w-0 flex items-center gap-2 ps-1.5 pe-1">
+      <Slider
+        min={0}
+        max={duration > 0 ? duration : 100}
+        step={0.5}
+        value={[currentTime]}
+        onValueChange={([val]) => seekTo(val)}
+        dir="ltr"
+        aria-label={label}
+        className="flex-1 min-w-0"
+      />
+      <span className="shrink-0 text-[11px] text-ink-3 font-english tabular-nums">
+        {formatTime(currentTime)}
+        <span className={durationClassName}>
+          {" / "}
+          {formatTime(duration)}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function HairlineProgress({ label }: { label: string }) {
+  const { currentTime, duration } = useAudioTime();
+  const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  return (
+    <span
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(progress)}
+      className="absolute inset-x-0 bottom-0 h-px bg-line"
+    >
+      <span className="block h-full bg-accent" style={{ width: `${progress}%` }} />
+    </span>
+  );
+}
+
 export default function AudioPlayer({ docked = false, minimal = false }: AudioPlayerProps) {
   const {
     surahId,
     isPlaying,
     isLoading,
     error,
-    currentTime,
-    duration,
     playbackRate,
     setPlaybackRate,
     repeatMode,
@@ -172,7 +221,6 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
     prevVerse,
     closePlayer,
   } = useAudio();
-  const reduceMotion = useReducedMotion();
 
   const { lastRead } = useReadingProgress();
   const pathname = usePathname();
@@ -299,25 +347,7 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
           <SkipForward className="w-3.5 h-3.5" />
         </Button>
 
-        <div className="flex-1 min-w-0 flex items-center gap-2 ps-1.5 pe-1">
-          <Slider
-            min={0}
-            max={duration > 0 ? duration : 100}
-            step={0.5}
-            value={[currentTime]}
-            onValueChange={([val]) => seekTo(val)}
-            dir="ltr"
-            aria-label={t("seek")}
-            className="flex-1 min-w-0"
-          />
-          <span className="shrink-0 text-[11px] text-ink-3 font-english tabular-nums">
-            {formatTime(currentTime)}
-            <span className={showDuration}>
-              {" / "}
-              {formatTime(duration)}
-            </span>
-          </span>
-        </div>
+        <SeekBar seekTo={seekTo} label={t("seek")} durationClassName={showDuration} />
       </div>
 
       <Link
@@ -416,7 +446,6 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
   );
 
   if (docked && minimal) {
-    const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
     return (
       <div role="region" aria-label={t("listen")} className="relative flex justify-center">
         {errorBubble}
@@ -461,16 +490,7 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
           <span className="ms-1 text-[11px] text-ink-3 font-english tabular-nums">
             {activeVerseKey ?? surah.name}
           </span>
-          <span
-            role="progressbar"
-            aria-label={t("seek")}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(progress)}
-            className="absolute inset-x-0 bottom-0 h-px bg-line"
-          >
-            <span className="block h-full bg-accent" style={{ width: `${progress}%` }} />
-          </span>
+          <HairlineProgress label={t("seek")} />
         </div>
       </div>
     );
@@ -490,24 +510,16 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
   // The reader renders its own docked player.
   if (isReaderRoute) return null;
 
-  const offscreen = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 };
-
   return (
     <>
       {/* In-flow spacer so the end of every page can scroll clear of the bar */}
       {floatingVisible && <div aria-hidden="true" className="h-16 md:h-20 shrink-0" />}
 
-      <AnimatePresence>
-        {floatingVisible && (
-          <motion.div
-            key="audio-player"
+      {floatingVisible && (
+          <div
             role="region"
             aria-label={t("listen")}
-            initial={offscreen}
-            animate={{ opacity: 1, y: 0 }}
-            exit={offscreen}
-            transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
-            className="fixed inset-x-0 z-40 px-3 pointer-events-none bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4"
+            className="player-in fixed inset-x-0 z-40 px-3 pointer-events-none bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4"
           >
             <div className="pointer-events-auto mx-auto max-w-2xl">
               {errorBubble}
@@ -525,9 +537,8 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
                 </Button>
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+      )}
     </>
   );
 }

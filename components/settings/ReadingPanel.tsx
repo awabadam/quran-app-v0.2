@@ -131,7 +131,7 @@ export function ReadingPanelContent({
   );
 }
 
-function AaGlyph({ className }: { className?: string }) {
+export function AaGlyph({ className }: { className?: string }) {
   return (
     <span aria-hidden="true" dir="ltr" className={cn("font-english font-semibold leading-none tracking-tight", className)}>
       Aa
@@ -151,15 +151,22 @@ export function ReadingPanelButton({
   variant = "toolbar",
   compact = false,
   className,
+  open: openProp,
+  onOpenChange: onOpenChangeProp,
 }: {
   mode: ReadingMode;
-  variant?: "toolbar" | "tab";
+  /** "sheet": no trigger of its own; opened by `open` (the phone reader menu). */
+  variant?: "toolbar" | "tab" | "sheet";
   compact?: boolean;
   className?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const t = useTranslations("settings");
   const desktop = useIsDesktop();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = onOpenChangeProp ?? setOpenState;
   const [view, setView] = useState<ReadingPanelView>("root");
   const asPopover = desktop && variant === "toolbar";
 
@@ -177,7 +184,7 @@ export function ReadingPanelButton({
 
   const label = t("display");
   const trigger =
-    variant === "tab" ? (
+    variant === "sheet" ? null : variant === "tab" ? (
       <button
         type="button"
         aria-haspopup="dialog"

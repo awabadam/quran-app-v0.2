@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useMemo, useRef, useCallback } from "react";
+import { memo, useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { useSettings } from "@/context/SettingsContext";
 import { useAudio } from "@/context/AudioContext";
 import { getLocaleTranslation } from "@/lib/translations";
@@ -10,11 +10,16 @@ import { isWordTarget, MushafLines, useMushafPages, type MarginFit } from "./mus
 import { PageMarksInline } from "./MushafMargin";
 import { LegendButton, MushafLegend } from "./TajweedLegend";
 import { useSurahStep } from "./surahStep";
+import { onReaderGoto, setReaderPosition } from "./position";
 import { WordPopover, type WordSelection } from "./WordPopover";
 
 // ─── Flow View ───────────────────────────────────────────────
 
-export function FlowView({
+/** Pages either side of the visible one that render their content. */
+const RENDER_WINDOW = 2;
+
+/** Memoized: SurahView re-renders when the visible verses change; the props here are stable. */
+export const FlowView = memo(function FlowView({
   surahPages,
   pageMap,
   fontSize,
@@ -62,11 +67,20 @@ export function FlowView({
     [startPage, endPage]
   );
 
-  // Load the visible page and its neighbours.
+  // Load the visible page first (its words and font get the bandwidth), then its neighbours.
   useEffect(() => {
-    for (let i = visibleIndex - 1; i <= visibleIndex + 2; i++) {
-      if (i >= 0 && i < pageNumbers.length) loadPage(pageNumbers[i]);
-    }
+    let cancelled = false;
+    const neighbours = () => {
+      if (cancelled) return;
+      for (let i = visibleIndex - 1; i <= visibleIndex + 2; i++) {
+        if (i !== visibleIndex && i >= 0 && i < pageNumbers.length) loadPage(pageNumbers[i]);
+      }
+    };
+    const current = pageNumbers[visibleIndex];
+    if (current) loadPage(current).then(neighbours, neighbours);
+    return () => {
+      cancelled = true;
+    };
   }, [visibleIndex, pageNumbers, loadPage]);
 
   useEffect(() => {
@@ -89,7 +103,15 @@ export function FlowView({
   }, [pageNumbers.length]);
 
   // Arrow keys page through the surah; at either end they step into the next/previous one.
-  const { nextSurah, prevSurah } = useSurahStep(surahId);
+  const { nextSurah, prevSurah, prefetchNext } = useSurahStep(surahId);
+  // On the last page: warm the next surah (its route and the page after this one), so
+  // stepping into it shows words, not a spinner.
+  const onLastPage = visibleIndex === pageNumbers.length - 1;
+  useEffect(() => {
+    if (!onLastPage) return;
+    prefetchNext();
+    if (endPage < 604) loadPage(endPage + 1);
+  }, [onLastPage, prefetchNext, endPage, loadPage]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || isControlTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -157,6 +179,14 @@ export function FlowView({
     if (!targetVerse) return;
     if (revealVerse(targetVerse, true)) setTargetVerse(null);
   }, [targetVerse, version, revealVerse]);
+  // A page that was already loaded only gets its words once it enters the render
+  // window, without a version change: finish the reveal then.
+  useEffect(() => {
+    if (!targetVerse) return;
+    if (!document.getElementById(`verse-${targetVerse.split(":")[1]}`)) return;
+    revealVerse(targetVerse, true);
+    setTargetVerse(null);
+  }, [targetVerse, visibleIndex, revealVerse]);
 
   // Follow the recitation (if auto-scroll is on).
   useEffect(() => {
@@ -180,6 +210,31 @@ export function FlowView({
 
   const selectedKey = selected?.word.verse_key ?? null;
 
+  // Report the page in view (the phone chips, pill and scrubber follow it).
+  const visiblePageNum = pageNumbers[visibleIndex];
+  const visiblePage = visiblePageNum ? getPage(visiblePageNum) : null;
+  useEffect(() => {
+    if (!visiblePage || visiblePage.loading || !visiblePageNum) return;
+    const first = [...visiblePage.lines.values()].flat().find((w) => w.char_type_name === "word");
+    setReaderPosition({
+      page: visiblePageNum,
+      surahId: visiblePage.surahId,
+      juz: visiblePage.juz,
+      hizb: visiblePage.hizb,
+      rub: visiblePage.rub,
+      verseKey: first?.verse_key,
+    });
+  }, [visiblePage, visiblePageNum]);
+
+  // The phone scrubber jumps here.
+  useEffect(() => {
+    onReaderGoto((page) => {
+      setSelected(null);
+      document.getElementById(`flow-page-${page}`)?.scrollIntoView({ block: "start" });
+    });
+    return () => onReaderGoto(null);
+  }, []);
+
   return (
     <>
       <div
@@ -188,6 +243,21 @@ export function FlowView({
         className="h-full overflow-y-auto snap-y snap-mandatory overscroll-y-contain scrollbar-hide"
       >
         {pageNumbers.map((pageNum, gi) => {
+          // Only pages near the one in view carry their words (a long surah is ~50
+          // pages, thousands of word spans). The rest stay as empty full-height
+          // sections, so the scroll height, snapping, the visibility observer and
+          // deep-link targets are unchanged.
+          if (Math.abs(gi - visibleIndex) > RENDER_WINDOW) {
+            return (
+              <section
+                key={pageNum}
+                id={`flow-page-${pageNum}`}
+                data-flow-index={gi}
+                data-margin-bounds
+                className="h-full snap-start overflow-y-auto scrollbar-hide"
+              />
+            );
+          }
           const page = getPage(pageNum);
           const fit = fits[pageNum];
           return (
@@ -198,7 +268,7 @@ export function FlowView({
               data-margin-bounds
               className="h-full snap-start overflow-y-auto scrollbar-hide"
             >
-              <div className="min-h-full w-full max-w-3xl mx-auto px-4 sm:px-10 pt-6 sm:pt-8 pb-8 flex flex-col">
+              <div className="min-h-full w-full max-w-3xl mx-auto px-2.5 sm:px-10 pt-4 sm:pt-8 pb-6 sm:pb-8 flex flex-col">
                 {gi === 0 && meta && <SurahIntro meta={meta} className="mb-6 sm:mb-8" />}
                 {/* Font follows the reader's size but never past what fits a full mushaf
                     line (~20em) in this column, so lines keep the printed breaks. */}
@@ -243,7 +313,8 @@ export function FlowView({
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] font-english tabular-nums text-ink-3 select-none">
                   {/* Where the margin is too narrow for them, the page's notes join its number. */}
                   {fit && fit.marks !== "label" && page?.marks && <PageMarksInline marks={page.marks} />}
-                  <span>{pageNum}</span>
+                  {/* Phones show the page in the reader's foot pill. */}
+                  <span className="max-md:hidden">{pageNum}</span>
                   {showTajweed && fit && !fit.legend && <LegendButton className="h-7 px-2.5" />}
                 </div>
                 {gi === pageNumbers.length - 1 && surahId && (
@@ -268,4 +339,4 @@ export function FlowView({
       />
     </>
   );
-}
+});

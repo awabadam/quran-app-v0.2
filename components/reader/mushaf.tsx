@@ -44,6 +44,9 @@ export interface PageData {
   /** Running head, as in the printed mushaf: the surah and juz the page opens in. */
   surahId?: number;
   juz?: number;
+  /** Hizb and global rub' al-hizb (1–240) the page opens in (the phone position pill). */
+  hizb?: number;
+  rub?: number;
   /** Kept for callers: some printed-mushaf font for this page was ready at load time. */
   exactFont?: boolean;
 }
@@ -320,6 +323,10 @@ export async function loadMushafPage(
       marks: pageMarks(verses, pageNum),
       surahId: verses[0] ? Number(String(verses[0].verse_key).split(":")[0]) : undefined,
       juz: verses[0]?.juz_number,
+      // The quarter a page is known by is the one that runs to its end (a ۞ on the page
+      // starts it), as printed-mushaf apps show it.
+      hizb: verses[verses.length - 1]?.hizb_number,
+      rub: verses[verses.length - 1]?.rub_el_hizb_number,
       exactFont,
     });
   } catch (err) {
@@ -448,6 +455,7 @@ export function MushafLines({
   legendSide,
   onMarginFit,
   style,
+  spread = false,
 }: {
   page: PageData;
   variant: "fit" | "flow";
@@ -465,6 +473,8 @@ export function MushafLines({
   /** Reports what the margins could hold, so the caller can show the rest elsewhere. */
   onMarginFit?: (fit: MarginFit) => void;
   style?: React.CSSProperties;
+  /** Fit variant: spread the lines over the full height (phones, like the printed page). */
+  spread?: boolean;
 }) {
   const { lines, pageNumber } = page;
   const face = useMushafFace(pageNumber);
@@ -549,7 +559,9 @@ export function MushafLines({
           ? cn("justify-center", flow ? "gap-[0.6em]" : "gap-3 sm:gap-4")
           : flow
             ? "gap-[0.55em]"
-            : "justify-center gap-[0.35em]"
+            : spread
+              ? "justify-between"
+              : "justify-center gap-[0.35em]"
       )}
       style={exact ? { ...style, fontFamily: `"${face!.family}", "Scheherazade New", serif` } : style}
     >
@@ -690,6 +702,7 @@ export function MushafPage({
   legend,
   onMarginFit,
   folio,
+  phone = false,
 }: {
   pageData: PageData | null;
   position: "right" | "left";
@@ -708,12 +721,18 @@ export function MushafPage({
   onMarginFit?: (fit: MarginFit) => void;
   /** Replaces the plain page number at the foot (phones put the page turn here). */
   folio?: React.ReactNode;
+  /**
+   * Phones: the page is the screen. No paper or running head (the reader's own top row
+   * shows the surah and juz, its pill the page), slim margins, and the 15 lines spread
+   * over the full height, as in the printed mushaf.
+   */
+  phone?: boolean;
 }) {
   const t = useTranslations("surah");
   const tSurah = t;
   // Focus mode reads straight off the background; otherwise a quiet sheet of paper.
   const { focusMode } = useSettings();
-  const paperClass = focusMode ? "bg-transparent" : "bg-surface";
+  const paperClass = focusMode || phone ? "bg-transparent" : "bg-surface";
   const tMushaf = useTranslations("mushaf");
   const locale = useLocale();
   const roundedClass =
@@ -748,21 +767,30 @@ export function MushafPage({
   // some air above and below. Width: a full line is ~17.5em in the exact fonts (~20em in
   // the fallback); slightly under the maximum so the text never runs edge to edge.
   // (cq units here are the page's content box, so the header is inside 100cqh.)
-  const byHeight = `calc((93cqh - 4.5rem) / ${isSparsePage ? 19 : 28})`;
+  const byHeight = phone
+    ? `calc((97cqh - 1rem) / ${isSparsePage ? 19 : 25})`
+    : `calc((93cqh - 4.5rem) / ${isSparsePage ? 19 : 28})`;
   // The text block is 88% of the page; the longest exact lines run ~18em, fallback ~20em.
-  const byWidth = pageData.exactFont ? "4.85cqw" : "4.35cqw";
+  // Phones: no margin notes (the ۞ is in the text, the pill names the quarter), so the
+  // lines can run almost edge to edge.
+  const byWidth = phone ? (pageData.exactFont ? "5.4cqw" : "4.8cqw") : pageData.exactFont ? "4.85cqw" : "4.35cqw";
 
   return (
     <div
       data-margin-bounds
       // Size containment: the text scales with this page's own height and width.
       style={{ containerType: "size" }}
-      className={`h-full min-h-0 ${paperClass} ${spineClass} flex flex-col py-4 sm:py-5 lg:py-7 px-[6%] ${roundedClass}`}
+      className={
+        phone
+          ? "h-full min-h-0 flex flex-col py-1 px-[2.5%]"
+          : `h-full min-h-0 ${paperClass} ${spineClass} flex flex-col py-4 sm:py-5 lg:py-7 px-[6%] ${roundedClass}`
+      }
     >
       {/* Head, text and folio share one column as wide as the text block, so the running
           head and the page number line up with the text edges. */}
       <div className="flex-1 min-h-0 flex flex-col self-center w-fit max-w-full">
       {/* Running head: surah at the start, juz at the end (RTL, like the printed page). */}
+      {!phone && (
       <div dir="rtl" className="flex items-baseline justify-between gap-3 mb-[3.5cqh] flex-shrink-0 select-none">
         <span lang="ar" className="font-Scheherazade_New text-[13px] sm:text-[15px] leading-none text-ink-2 truncate">
           {headSurah ? `${tSurah("surahPrefix")} ${headSurah.arabic}` : ""}
@@ -771,6 +799,7 @@ export function MushafPage({
           {pageData.juz ? tMushaf("juz", { n: pageData.juz }) : ""}
         </span>
       </div>
+      )}
 
       <MushafLines
         page={pageData}
@@ -784,17 +813,20 @@ export function MushafPage({
         arabicName={arabicName}
         verseTextMap={verseTextMap}
         // Notes and legend go in the outer margin: right of the right page, left of the left.
-        marksSide={position}
+        marksSide={phone ? undefined : position}
         legend={legend}
         legendSide={position}
         onMarginFit={onMarginFit}
         style={{ fontSize: `clamp(11px, min(${byHeight}, ${byWidth}), ${cappedMax}px)` }}
+        spread={phone && !isSparsePage}
       />
 
       {/* Folio */}
-      <div className="flex justify-center mt-[3.5cqh] flex-shrink-0">
-        {folio ?? <span className="text-[11px] font-english text-ink-3 tabular-nums select-none">{pageNumber}</span>}
-      </div>
+      {!phone && (
+        <div className="flex justify-center mt-[3.5cqh] flex-shrink-0">
+          {folio ?? <span className="text-[11px] font-english text-ink-3 tabular-nums select-none">{pageNumber}</span>}
+        </div>
+      )}
       </div>
     </div>
   );

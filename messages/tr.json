@@ -20,7 +20,8 @@
     "hideTranslation": "Meali gizle",
     "showTranslation": "Meali göster",
     "showTranslationPanel": "Meal panelini göster",
-    "hideTranslationPanel": "Meal panelini gizle"
+    "hideTranslationPanel": "Meal panelini gizle",
+    "menu": "Menü"
   },
   "hero": {
     "verseOfTheDay": "Günün Ayeti",
@@ -537,7 +538,11 @@
       "wasl": "Geçmek daha iyi",
       "waqf": "Durmak daha iyi",
       "muanaqa": "İkisinden birinde dur"
-    }
+    },
+    "page": "Sayfa {n}",
+    "pageOf": "Sayfa {n} / {total}",
+    "goToPage": "Sayfaya git",
+    "verseOf": "Ayet {n} / {total}"
   },
   "shortcuts": {
     "title": "Klavye kısayolları",

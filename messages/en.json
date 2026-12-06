@@ -20,7 +20,8 @@
     "hideTranslation": "Hide translation",
     "showTranslation": "Show translation",
     "showTranslationPanel": "Show translation panel",
-    "hideTranslationPanel": "Hide translation panel"
+    "hideTranslationPanel": "Hide translation panel",
+    "menu": "Menu"
   },
   "hero": {
     "verseOfTheDay": "Verse of the Day",
@@ -537,7 +538,11 @@
       "wasl": "Better to continue",
       "waqf": "Better to stop",
       "muanaqa": "Stop at one of the pair"
-    }
+    },
+    "page": "Page {n}",
+    "pageOf": "Page {n} of {total}",
+    "goToPage": "Go to page",
+    "verseOf": "Verse {n} of {total}"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

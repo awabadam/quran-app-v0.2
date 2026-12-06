@@ -1,15 +1,22 @@
 "use client";
-import { useState, useMemo } from "react";
+import { memo, useState, useMemo } from "react";
 import { surahs, JUZ_START } from "@/lib/surahs";
 import { useTranslations } from "next-intl";
 import { Search } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-export function FlowIndexRail({ activeSurahId }: { activeSurahId?: number }) {
+/** Memoized: the rail is 114 links and its only prop rarely changes, while the reader
+    around it re-renders on every scroll / audio / settings change. */
+export const FlowIndexRail = memo(function FlowIndexRail({
+  activeSurahId,
+}: {
+  activeSurahId?: number;
+}) {
   const tBrowser = useTranslations("browser");
+  const router = useRouter();
   const [tab, setTab] = useState<"surahs" | "juz">("surahs");
   const [filter, setFilter] = useState("");
 
@@ -66,6 +73,10 @@ export function FlowIndexRail({ activeSurahId }: { activeSurahId?: number }) {
               <Link
                 key={chapter.id}
                 href={`/${chapter.id}`}
+                // No viewport prefetch (36 full surah payloads on a cold load); warm on intent.
+                prefetch={false}
+                onMouseEnter={() => router.prefetch(`/${chapter.id}`)}
+                onFocus={() => router.prefetch(`/${chapter.id}`)}
                 aria-current={isCurrent ? "page" : undefined}
                 className={itemClass(isCurrent)}
               >
@@ -106,7 +117,7 @@ export function FlowIndexRail({ activeSurahId }: { activeSurahId?: number }) {
           JUZ_START.map(([startS, startV], idx) => {
             const juzNum = idx + 1;
             return (
-              <Link key={juzNum} href={`/${startS}?verse=${startV}`} className={itemClass(false)}>
+              <Link key={juzNum} href={`/${startS}?verse=${startV}`} prefetch={false} className={itemClass(false)}>
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="w-6 text-center text-[11px] text-ink-3 font-english tabular-nums flex-shrink-0">
                     {juzNum}
@@ -124,4 +135,4 @@ export function FlowIndexRail({ activeSurahId }: { activeSurahId?: number }) {
       </div>
     </aside>
   );
-}
+});

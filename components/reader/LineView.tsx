@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { memo, useEffect, useState, useRef } from "react";
 import { useSettings } from "@/context/SettingsContext";
 import { useAudio } from "@/context/AudioContext";
 import { getLocaleTranslation } from "@/lib/translations";
@@ -12,7 +12,9 @@ import { BismillahMark } from "@/components/Bismillah";
 import { SurahIntro, SurahFooterNav, type SurahMeta } from "@/components/SurahHeader";
 import { cn } from "@/lib/utils";
 
-export function LineView({
+/** Memoized: SurahView re-renders whenever the visible verses change (every few
+    scroll steps), and every prop here is stable across those renders. */
+export const LineView = memo(function LineView({
   verses,
   fontSize,
   translationMap,
@@ -44,32 +46,35 @@ export function LineView({
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   // Report verses in view (for the translation panel) and save progress, from this
-  // container's own scroll — the reader shell never scrolls the window.
+  // container's own scroll — the reader shell never scrolls the window. An
+  // IntersectionObserver keeps the visible set, so scrolling does no layout reads.
   useEffect(() => {
     const root = scrollerRef.current;
     if (!root) return;
+    const articles = Array.from(root.querySelectorAll<HTMLElement>("article[data-verse-key]"));
+    const indexOf = new Map<Element, number>(articles.map((el, i) => [el, i]));
+    const visible = new Set<number>();
     let timeout: ReturnType<typeof setTimeout>;
-    const update = () => {
-      const top = root.getBoundingClientRect().top;
-      const bottom = top + root.clientHeight;
-      const keys: string[] = [];
-      let first = 0;
-      root.querySelectorAll<HTMLElement>("article[data-verse-key]").forEach((el, i) => {
-        const r = el.getBoundingClientRect();
-        if (r.bottom > top && r.top < bottom) {
-          keys.push(el.dataset.verseKey!);
-          if (!first) first = i + 1;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const i = indexOf.get(entry.target);
+          if (i === undefined) continue;
+          if (entry.isIntersecting) visible.add(i);
+          else visible.delete(i);
         }
-      });
-      onVisibleChange?.(keys);
-      clearTimeout(timeout);
-      if (surahId && onProgress && first) timeout = setTimeout(() => onProgress(surahId, first), 1000);
-    };
-    update();
-    root.addEventListener("scroll", update, { passive: true });
+        const order = Array.from(visible).sort((a, b) => a - b);
+        onVisibleChange?.(order.map((i) => articles[i].dataset.verseKey!));
+        clearTimeout(timeout);
+        const first = order.length ? order[0] + 1 : 0;
+        if (surahId && onProgress && first) timeout = setTimeout(() => onProgress(surahId, first), 1000);
+      },
+      { root, rootMargin: "0px" },
+    );
+    articles.forEach((el) => io.observe(el));
     return () => {
       clearTimeout(timeout);
-      root.removeEventListener("scroll", update);
+      io.disconnect();
     };
   }, [verses.length, surahId, onVisibleChange, onProgress, showTranslation]);
   const { activeVerseKey, isPlaying, playSurah } = useAudio();
@@ -79,9 +84,12 @@ export function LineView({
   const tafsir = useActiveResource("tafsirs");
   const translationLang = translationLangProp ?? getLocaleTranslation(locale).language;
   const [tafsirMap, setTafsirMap] = useState<Record<string, string>>({});
+  // The whole chapter's tafsir is large (hundreds of KB for long surahs): fetch it the
+  // first time a reader opens one, not on load.
+  const [wantTafsir, setWantTafsir] = useState(false);
 
   useEffect(() => {
-    if (!surahId) return;
+    if (!surahId || !wantTafsir) return;
     let cancel = false;
     // Never leave the previous tafsir's text under the new one's name.
     setTafsirMap({});
@@ -93,7 +101,7 @@ export function LineView({
     return () => {
       cancel = true;
     };
-  }, [surahId, tafsir.id]);
+  }, [surahId, tafsir.id, wantTafsir]);
 
   useEffect(() => {
     if (!autoScroll || !isPlaying || !activeVerseKey || !surahId) return;
@@ -117,6 +125,9 @@ export function LineView({
             key={verseKey}
             id={`line-${index + 1}`}
             data-verse-key={verseKey}
+            // Off-screen verses skip layout and paint until they near the viewport
+            // (Al-Baqarah is 286 of them); the size hint keeps the scrollbar steady.
+            style={{ contentVisibility: "auto", containIntrinsicSize: `auto ${showTranslation ? 240 : 90}px` }}
             className={cn(
               showTranslation ? "py-6" : "py-2.5",
               "transition-colors duration-200",
@@ -150,8 +161,13 @@ export function LineView({
                 {translation}
               </p>
             )}
-            {interpretation && (
-              <details className="mt-3 max-w-[68ch]">
+            {surahId && (
+              <details
+                className="mt-3 max-w-[68ch]"
+                onToggle={(e) => {
+                  if ((e.currentTarget as HTMLDetailsElement).open) setWantTafsir(true);
+                }}
+              >
                 <summary className="cursor-pointer text-[12px] text-ink-3 hover:text-ink-2 font-english transition-colors duration-150">
                   {tSettings("interpretation")}
                   {tafsir.label && <> · <bdi>{tafsir.label}</bdi></>}
@@ -160,7 +176,9 @@ export function LineView({
                   dir="auto"
                   className="mt-2 text-[13px] leading-relaxed text-ink-3 font-english text-pretty text-start whitespace-pre-line"
                 >
-                  {interpretation}
+                  {interpretation || (Object.keys(tafsirMap).length > 0 ? "—" : (
+                    <span aria-busy="true" className="block h-3 w-2/3 rounded bg-ink/[0.06] animate-pulse motion-reduce:animate-none" />
+                  ))}
                 </p>
               </details>
             )}
@@ -182,4 +200,4 @@ export function LineView({
     </div>
     </div>
   );
-}
+});

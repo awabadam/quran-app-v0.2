@@ -5,7 +5,9 @@ import { useAudio } from "@/context/AudioContext";
 import { useSettings } from "@/context/SettingsContext";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { FocusSlot, useFocusSlots } from "./focusSlots";
+import { FocusSlot, useFocusSlots, usePhoneFoot, useReaderBar } from "./focusSlots";
+import { onReaderGoto, setReaderPosition } from "./position";
+import { createPortal } from "react-dom";
 import { isControlTarget } from "./utils";
 import { isWordTarget } from "./mushaf";
 import { ARRIVAL_KEY, useSurahStep } from "./surahStep";
@@ -71,6 +73,10 @@ export function SpreadView({
   const { activeVerseKey, isPlaying } = useAudio();
   // Focus mode on wide screens: the key and page info move to the side columns.
   const sideSlots = !!useFocusSlots().right;
+  // Wide screens: the page turn goes in the middle of the reader's control bar.
+  const barSlot = useReaderBar();
+  // Phones (the reader's own head and foot rows are there): the page fills the screen.
+  const phoneFoot = usePhoneFoot();
   const { showTajweed, autoScroll, showTranslation } = useSettings();
   const [startPage, endPage] = surahPages;
   const [selected, setSelected] = useState<WordSelection | null>(null);
@@ -87,7 +93,11 @@ export function SpreadView({
     []
   );
 
-  const [isDesktop, setIsDesktop] = useState(true);
+  // Read the width up front (Book only mounts on the client), so a phone never starts by
+  // fetching a desktop spread.
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window === "undefined" ? true : window.matchMedia("(min-width: 1024px)").matches
+  );
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
     setIsDesktop(mq.matches);
@@ -103,7 +113,19 @@ export function SpreadView({
   useEffect(() => sessionStorage.removeItem(ARRIVAL_KEY), []);
 
   // Current spread: first visible page (right page in RTL)
-  const [currentLeft, setCurrentLeft] = useState(startPage);
+  // Opens straight on a deep link's spread (?page=end, ?verse=N), so the first fetch is
+  // the right one rather than the surah's opening pages.
+  const [currentLeft, setCurrentLeft] = useState(() => {
+    if (typeof window === "undefined") return startPage;
+    const q = new URLSearchParams(window.location.search);
+    const v = q.get("verse");
+    const target =
+      q.get("page") === "end" ? endPage : v && surahId ? pageMap?.[`${surahId}:${v}`] : undefined;
+    if (!target || target < startPage || target > endPage) return startPage;
+    return window.matchMedia("(min-width: 1024px)").matches
+      ? startPage + Math.floor((target - startPage) / 2) * 2
+      : target;
+  });
   const { getPage, loadPage: fetchPage } = useMushafPages();
 
   const step = isDesktop ? 2 : 1;
@@ -112,20 +134,41 @@ export function SpreadView({
     isDesktop && currentLeft + 1 <= endPage ? currentLeft + 1 : null;
 
   useEffect(() => {
-    fetchPage(rightPageNum);
-    if (leftPageNum) fetchPage(leftPageNum);
-    // Warm the whole spread on either side, so a turn never slides in a loading page.
-    // Past the surah's ends too: the neighbouring surah opens on (or next to) the same page.
-    const span = isDesktop ? 2 : 1;
-    const last = leftPageNum || rightPageNum;
-    for (let i = 1; i <= span; i++) {
-      if (rightPageNum - i >= 1) fetchPage(rightPageNum - i);
-      if (last + i <= 604) fetchPage(last + i);
-    }
+    // The spread on screen first; the spreads either side (also past the surah's ends:
+    // the neighbouring surah opens on or next to the same page) once it's in.
+    let cancelled = false;
+    const neighbours = () => {
+      if (cancelled) return;
+      const span = isDesktop ? 2 : 1;
+      const last = leftPageNum || rightPageNum;
+      for (let i = 1; i <= span; i++) {
+        if (last + i <= 604) fetchPage(last + i);
+        if (rightPageNum - i >= 1) fetchPage(rightPageNum - i);
+      }
+    };
+    Promise.all([fetchPage(rightPageNum), leftPageNum ? fetchPage(leftPageNum) : null]).then(neighbours, neighbours);
+    return () => {
+      cancelled = true;
+    };
   }, [rightPageNum, leftPageNum, fetchPage, isDesktop]);
 
   const rightPage = getPage(rightPageNum);
   const leftPage = leftPageNum ? getPage(leftPageNum) : null;
+  const phone = !!phoneFoot && !isDesktop;
+
+  // Report the page in view (the phone chips, pill and scrubber follow it).
+  useEffect(() => {
+    if (!rightPage || rightPage.loading) return;
+    const first = [...rightPage.lines.values()].flat().find((w) => w.char_type_name === "word");
+    setReaderPosition({
+      page: rightPageNum,
+      surahId: rightPage.surahId,
+      juz: rightPage.juz,
+      hizb: rightPage.hizb,
+      rub: rightPage.rub,
+      verseKey: first?.verse_key,
+    });
+  }, [rightPage, rightPageNum]);
 
   // Extract ordered unique verse keys visible on the currently open spread for the Right Translation Rail
   const visibleVerseKeys = useMemo(() => {
@@ -173,6 +216,15 @@ export function SpreadView({
     (page: number) => (isDesktop ? startPage + Math.floor((page - startPage) / 2) * 2 : page),
     [isDesktop, startPage]
   );
+  // The phone scrubber jumps here (only pages of this surah).
+  useEffect(() => {
+    onReaderGoto((page) => {
+      if (page < startPage || page > endPage) return;
+      setSelected(null);
+      setCurrentLeft(spreadStartFor(page));
+    });
+    return () => onReaderGoto(null);
+  }, [startPage, endPage, spreadStartFor]);
   const spreadShows = useCallback(
     (page: number) => page === rightPageNum || page === leftPageNum,
     [rightPageNum, leftPageNum]
@@ -308,6 +360,16 @@ export function SpreadView({
       </button>
     </div>
   );
+  const spreadNav = (
+    <>
+      {/* The spread's notes, where the page margins are too narrow for their labels. */}
+      {marksInline.length > 0 && (
+        <PageMarksInline marks={marksInline} className="inline-flex text-[11px] font-english" />
+      )}
+      {pageTurn}
+      {showTajweed && legendHidden && <LegendButton />}
+    </>
+  );
   const phoneFolio = (
     <div dir="ltr" className="flex items-center gap-1 -my-1.5">
       <button onClick={goNext} disabled={!canGoNext} aria-label={t("next")} title={t("next")} className={flipClass}>
@@ -382,7 +444,8 @@ export function SpreadView({
                   onWordClick={onWordClick}
                   // Single page (mobile): its one margin carries the legend too.
                   legend={showTajweed && !leftPageNum && !sideSlots ? <MushafLegend waqf={false} /> : undefined}
-                  folio={isDesktop ? undefined : phoneFolio}
+                  folio={isDesktop || phone ? undefined : phoneFolio}
+                  phone={phone}
                   onMarginFit={(f) => reportFit("right", f)}
                 />
 
@@ -427,19 +490,12 @@ export function SpreadView({
           </>
         )}
 
-        {/* Minimal Page Indicator + Focus Mode Toggle + Mobile Flip Buttons */}
-        <div className={cn("flex-shrink-0 hidden lg:flex items-center justify-center gap-5 pt-2", sideSlots && "!hidden")}>
-
-          {/* The spread's notes, where the page margins are too narrow for their labels. */}
-          {marksInline.length > 0 && (
-            <PageMarksInline marks={marksInline} className="hidden sm:inline-flex text-[11px] font-english" />
-          )}
-
-          {pageTurn}
-
-
-          {showTajweed && legendHidden && <LegendButton />}
-        </div>
+        {/* Page turn, counter, notes and colour key: in the control bar when there is one,
+            otherwise a row under the spread (focus mode without side columns). */}
+        {phone && showTajweed && legendHidden && createPortal(<LegendButton />, phoneFoot!)}
+        {!sideSlots && (barSlot ? createPortal(spreadNav, barSlot) : (
+          <div className="flex-shrink-0 hidden lg:flex items-center justify-center gap-5 pt-2">{spreadNav}</div>
+        ))}
       </div>
 
       <WordPopover

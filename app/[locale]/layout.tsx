@@ -10,8 +10,7 @@ import { ReadingProgressProvider } from "@/context/ReadingProgressContext";
 import { AudioProvider } from "@/context/AudioContext";
 import AudioPlayer from "@/components/AudioPlayer";
 import AppDirectionProvider from "@/components/AppDirectionProvider";
-import { Toaster } from "@/components/ui/sonner";
-import CommandPalette from "@/components/CommandPalette";
+import LazyChrome from "@/components/LazyChrome";
 import OfflinePrecacher from "@/components/OfflinePrecacher";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
@@ -20,7 +19,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 
 const scheherazade = Scheherazade_New({
   subsets: ["latin", "arabic"],
-  weight: ["400", "700"],
+  weight: ["400"],
   variable: "--font-Scheherazade_New",
   display: "swap",
 });
@@ -126,14 +125,13 @@ export default async function LocaleLayout({ children, params }: Props) {
               <BookmarkProvider>
               <AudioProvider>
                 <ReadingNavProvider>
-                  <CommandPalette />
                   <Navbar />
                   <div className="flex-1">
                     {children}
                   </div>
                   <Footer />
                   <AudioPlayer />
-                  <Toaster />
+                  <LazyChrome />
                   <OfflinePrecacher locale={locale} />
                 </ReadingNavProvider>
               </AudioProvider>
