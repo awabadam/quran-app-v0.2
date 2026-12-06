@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { memo, useEffect, useState, useRef } from "react";
 import { useSettings } from "@/context/SettingsContext";
 import { useAudio } from "@/context/AudioContext";
 import { getLocaleTranslation } from "@/lib/translations";
@@ -12,7 +12,9 @@ import { BismillahMark } from "@/components/Bismillah";
 import { SurahIntro, SurahFooterNav, type SurahMeta } from "@/components/SurahHeader";
 import { cn } from "@/lib/utils";
 
-export function LineView({
+/** Memoized: SurahView re-renders whenever the visible verses change (every few
+    scroll steps), and every prop here is stable across those renders. */
+export const LineView = memo(function LineView({
   verses,
   fontSize,
   translationMap,
@@ -198,4 +200,4 @@ export function LineView({
     </div>
     </div>
   );
-}
+});

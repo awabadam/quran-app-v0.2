@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useMemo, useRef, useCallback } from "react";
+import { memo, useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { useSettings } from "@/context/SettingsContext";
 import { useAudio } from "@/context/AudioContext";
 import { getLocaleTranslation } from "@/lib/translations";
@@ -17,7 +17,8 @@ import { WordPopover, type WordSelection } from "./WordPopover";
 /** Pages either side of the visible one that render their content. */
 const RENDER_WINDOW = 2;
 
-export function FlowView({
+/** Memoized: SurahView re-renders when the visible verses change; the props here are stable. */
+export const FlowView = memo(function FlowView({
   surahPages,
   pageMap,
   fontSize,
@@ -311,4 +312,4 @@ export function FlowView({
       />
     </>
   );
-}
+});
