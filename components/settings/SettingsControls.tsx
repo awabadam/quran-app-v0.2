@@ -381,6 +381,8 @@ const BACKUP_KEYS = [
   "quran-playback-rate",
   "quran-theme",
   "quran-accent",
+  "quran-tajweed",
+  "quran-focus",
 ] as const;
 
 const smallButton =

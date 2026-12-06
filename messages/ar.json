@@ -55,7 +55,9 @@
     "backupInvalid": "هذا الملف ليس نسخة احتياطية صالحة",
     "preview": "معاينة",
     "accentHintShort": "اسحب لاختيار أي لون.",
-    "translationOff": "الترجمة متوقفة."
+    "translationOff": "الترجمة متوقفة.",
+    "focus": "تركيز",
+    "exitFocus": "إنهاء التركيز"
   },
   "search": {
     "placeholder": "ابحث عن سور، آيات، أو ترجمات...",

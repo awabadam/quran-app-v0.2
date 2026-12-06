@@ -245,6 +245,7 @@ export function MushafLines({
                     key={`${word.id}-${wi}`}
                     id={anchorId}
                     data-verse-key={word.verse_key}
+                    data-word-pos={word.position}
                     onClick={onWordClick ? (e) => onWordClick(word.verse_key, e.currentTarget) : undefined}
                     className={cn(
                       "inline-block overflow-visible rounded-sm transition-colors duration-200",

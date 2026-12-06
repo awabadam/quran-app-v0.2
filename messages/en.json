@@ -55,7 +55,9 @@
     "backupInvalid": "That file isn't a valid backup",
     "preview": "Preview",
     "accentHintShort": "Drag to pick any colour.",
-    "translationOff": "Translation is turned off."
+    "translationOff": "Translation is turned off.",
+    "focus": "Focus",
+    "exitFocus": "Exit focus"
   },
   "search": {
     "placeholder": "Search surahs, verses, or translations...",

@@ -55,7 +55,9 @@
     "backupInvalid": "Bu dosya geçerli bir yedek değil",
     "preview": "Önizleme",
     "accentHintShort": "Herhangi bir renk için sürükleyin.",
-    "translationOff": "Çeviri kapalı."
+    "translationOff": "Çeviri kapalı.",
+    "focus": "Odak",
+    "exitFocus": "Odaktan çık"
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",

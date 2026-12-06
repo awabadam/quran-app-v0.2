@@ -57,6 +57,12 @@ type SettingsContextType = {
   setShowTranslation: (show: boolean) => void;
   autoScroll: boolean;
   setAutoScroll: (enabled: boolean) => void;
+  /** Colour-coded tajweed (KFGQPC V4 fonts) in the mushaf views, with a legend in the margin. */
+  showTajweed: boolean;
+  setShowTajweed: (enabled: boolean) => void;
+  /** Reader focus mode: hides the index and translation panels. */
+  focusMode: boolean;
+  setFocusMode: (enabled: boolean) => void;
   theme: ReadingTheme;
   setTheme: (theme: ReadingTheme) => void;
   accent: AccentColor;
@@ -71,6 +77,8 @@ const DEFAULTS = {
   readingMode: "flow" as ReadingMode,
   showTranslation: true,
   autoScroll: true,
+  showTajweed: false,
+  focusMode: false,
   theme: "dark" as ReadingTheme,
   accent: "default" as AccentColor,
 };
@@ -82,6 +90,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [readingMode, setReadingMode] = useState<ReadingMode>(DEFAULTS.readingMode);
   const [showTranslation, setShowTranslation] = useState(DEFAULTS.showTranslation);
   const [autoScroll, setAutoScroll] = useState(DEFAULTS.autoScroll);
+  const [showTajweed, setShowTajweed] = useState(DEFAULTS.showTajweed);
+  const [focusMode, setFocusMode] = useState(DEFAULTS.focusMode);
   const [theme, setThemeState] = useState<ReadingTheme>(DEFAULTS.theme);
   const [accent, setAccentState] = useState<AccentColor>(DEFAULTS.accent);
 
@@ -97,6 +107,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
     const savedAutoScroll = localStorage.getItem("quran-auto-scroll");
     if (savedAutoScroll !== null) setAutoScroll(savedAutoScroll === "true");
+    const savedTajweed = localStorage.getItem("quran-tajweed");
+    if (savedTajweed !== null) setShowTajweed(savedTajweed === "true");
+    const savedFocus = localStorage.getItem("quran-focus");
+    if (savedFocus !== null) setFocusMode(savedFocus === "true");
 
     const savedTheme = localStorage.getItem("quran-theme") as ReadingTheme;
     if (savedTheme === "dark" || savedTheme === "sepia" || savedTheme === "light") {
@@ -140,6 +154,16 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem("quran-auto-scroll", String(enabled));
   }, []);
 
+  const handleSetShowTajweed = useCallback((enabled: boolean) => {
+    setShowTajweed(enabled);
+    localStorage.setItem("quran-tajweed", String(enabled));
+  }, []);
+
+  const handleSetFocusMode = useCallback((enabled: boolean) => {
+    setFocusMode(enabled);
+    localStorage.setItem("quran-focus", String(enabled));
+  }, []);
+
   const handleSetTheme = useCallback((nextTheme: ReadingTheme) => {
     setThemeState(nextTheme);
     localStorage.setItem("quran-theme", nextTheme);
@@ -157,9 +181,11 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     handleSetReadingMode(DEFAULTS.readingMode);
     handleSetShowTranslation(DEFAULTS.showTranslation);
     handleSetAutoScroll(DEFAULTS.autoScroll);
+    handleSetShowTajweed(DEFAULTS.showTajweed);
+    handleSetFocusMode(DEFAULTS.focusMode);
     handleSetTheme(DEFAULTS.theme);
     handleSetAccent(DEFAULTS.accent);
-  }, [handleSetFontSize, handleSetReadingMode, handleSetShowTranslation, handleSetAutoScroll, handleSetTheme, handleSetAccent]);
+  }, [handleSetFontSize, handleSetReadingMode, handleSetShowTranslation, handleSetAutoScroll, handleSetShowTajweed, handleSetFocusMode, handleSetTheme, handleSetAccent]);
 
   return (
     <SettingsContext.Provider
@@ -176,6 +202,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         setShowTranslation: handleSetShowTranslation,
         autoScroll,
         setAutoScroll: handleSetAutoScroll,
+        showTajweed,
+        setShowTajweed: handleSetShowTajweed,
+        focusMode,
+        setFocusMode: handleSetFocusMode,
         theme,
         setTheme: handleSetTheme,
         accent,

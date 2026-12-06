@@ -5,7 +5,7 @@ import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { useAudio } from "@/context/AudioContext";
 import { surahs } from "@/lib/surahs";
 import { useTranslations } from "next-intl";
-import { BookOpen, FileText, List, Rows3, Languages } from "lucide-react";
+import { BookOpen, FileText, List, Rows3, Languages, Maximize2, Minimize2 } from "lucide-react";
 import AudioPlayer from "@/components/AudioPlayer";
 import { useReadingNav } from "@/components/Navbar";
 import { ToggleRow } from "@/components/settings/SettingsControls";
@@ -17,6 +17,7 @@ import { TranslationList } from "./reader/TranslationList";
 import { LineView } from "./reader/LineView";
 import { SpreadView } from "./reader/BookView";
 import { FlowIndexRail } from "./reader/IndexRail";
+import { useWordHighlight } from "./reader/useWordHighlight";
 
 interface SurahViewProps {
   verses: any[];
@@ -43,7 +44,7 @@ const MODE_OPTIONS: { mode: ReadingMode; Icon: typeof FileText }[] = [
 ];
 
 function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
-  const { readingMode, setReadingMode } = useSettings();
+  const { readingMode, setReadingMode, focusMode, setFocusMode } = useSettings();
   const readingNav = useReadingNav();
   const tSettings = useTranslations("settings");
   const tNav = useTranslations("nav");
@@ -58,7 +59,8 @@ function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
         <List className="w-3.5 h-3.5" aria-hidden="true" />
         {tNav("index")}
       </button>
-      <span className="hidden lg:block" />
+      <span className={cn("hidden", !focusMode && "lg:block")} />
+      {focusMode && <span className="hidden lg:block w-[7.5rem]" />}
 
       <div
         role="radiogroup"
@@ -85,15 +87,36 @@ function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
         })}
       </div>
 
-      <button
-        type="button"
-        onClick={onOpenPanel}
-        className="hidden md:inline-flex xl:hidden h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-english text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150"
-      >
-        <Languages className="w-3.5 h-3.5" aria-hidden="true" />
-        {tSettings("translation")}
-      </button>
-      <span className="hidden xl:block" />
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={onOpenPanel}
+          className={cn(
+            "h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-english text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150",
+            focusMode ? "hidden md:inline-flex" : "hidden md:inline-flex xl:hidden"
+          )}
+        >
+          <Languages className="w-3.5 h-3.5" aria-hidden="true" />
+          {tSettings("translation")}
+        </button>
+        <button
+          type="button"
+          onClick={() => setFocusMode(!focusMode)}
+          aria-pressed={focusMode}
+          title={focusMode ? tSettings("exitFocus") : tSettings("focus")}
+          className={cn(
+            "hidden lg:inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-english transition-colors duration-150",
+            focusMode ? "bg-ink/10 text-ink" : "text-ink-2 hover:text-ink hover:bg-ink/5"
+          )}
+        >
+          {focusMode ? (
+            <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+          ) : (
+            <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
+          {focusMode ? tSettings("exitFocus") : tSettings("focus")}
+        </button>
+      </div>
     </div>
   );
 }
@@ -162,7 +185,18 @@ export default function SurahView({
   showBismillah = false,
   surahPages,
 }: SurahViewProps) {
-  const { fontSize, readingMode } = useSettings();
+  const { fontSize, readingMode, focusMode, setFocusMode } = useSettings();
+  useWordHighlight();
+
+  // Esc leaves focus mode (unless a dialog/popover is handling it).
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[role=dialog]")) setFocusMode(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focusMode, setFocusMode]);
   const { saveProgress } = useReadingProgress();
   const readingNav = useReadingNav();
   const [visibleKeys, setVisibleKeysRaw] = useState<string[]>([]);
@@ -246,10 +280,20 @@ export default function SurahView({
   const panel = <ReaderPanel visibleKeys={visibleKeys} translationMap={translationMap} surahId={surahIdNum} />;
 
   return (
-    <div className="fixed inset-x-0 top-14 bottom-16 md:bottom-0 z-20 bg-bg grid grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_19rem] gap-2 lg:gap-3 p-2 lg:p-3">
-      <div className="hidden lg:block min-h-0">
-        <FlowIndexRail activeSurahId={surahIdNum} />
-      </div>
+    <div
+      className={cn(
+        "fixed inset-x-0 top-14 bottom-16 md:bottom-0 z-20 bg-bg grid grid-cols-1 gap-2 lg:gap-3 p-2 lg:p-3",
+        // Focus mode: only the page, toolbar and player; the panels step aside.
+        focusMode
+          ? "lg:grid-cols-[minmax(0,1fr)] lg:px-[max(0.75rem,calc((100vw-64rem)/2))]"
+          : "lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_19rem]"
+      )}
+    >
+      {!focusMode && (
+        <div className="hidden lg:block min-h-0">
+          <FlowIndexRail activeSurahId={surahIdNum} />
+        </div>
+      )}
 
       <section className="min-h-0 min-w-0 flex flex-col gap-2">
         <ReaderToolbar onOpenPanel={() => setPanelOpen(true)} />
@@ -257,12 +301,14 @@ export default function SurahView({
         <AudioPlayer docked />
       </section>
 
-      <aside className="hidden xl:flex min-h-0 flex-col rounded-2xl bg-surface border border-line overflow-hidden">
-        {panel}
-      </aside>
+      {!focusMode && (
+        <aside className="hidden xl:flex min-h-0 flex-col rounded-2xl bg-surface border border-line overflow-hidden">
+          {panel}
+        </aside>
+      )}
 
       <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
-        <SheetContent side="bottom" className="h-[75dvh] p-0 xl:hidden">
+        <SheetContent side="bottom" className={cn("h-[75dvh] p-0", !focusMode && "xl:hidden")}>
           <SheetHeader className="sr-only">
             <SheetTitle>{tSettings("translation")}</SheetTitle>
             <SheetDescription>{tSettings("saheehInternational")}</SheetDescription>
