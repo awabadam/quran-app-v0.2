@@ -3,6 +3,19 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 
 export type ReadingMode = "flow" | "line" | "spread";
 export type ReadingTheme = "dark" | "sepia" | "light";
+export const ACCENTS = ["emerald", "lapis", "garnet", "saffron", "graphite"] as const;
+export type AccentColor = (typeof ACCENTS)[number];
+
+const THEME_COLORS: Record<ReadingTheme, string> = {
+  dark: "#131316",
+  sepia: "#f5efe2",
+  light: "#fbfbfc",
+};
+
+function applyTheme(theme: ReadingTheme) {
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLORS[theme]);
+}
 
 type SettingsContextType = {
   fontSize: number;
@@ -19,6 +32,8 @@ type SettingsContextType = {
   setAutoScroll: (enabled: boolean) => void;
   theme: ReadingTheme;
   setTheme: (theme: ReadingTheme) => void;
+  accent: AccentColor;
+  setAccent: (accent: AccentColor) => void;
   resetSettings: () => void;
 };
 
@@ -30,6 +45,7 @@ const DEFAULTS = {
   showTranslation: true,
   autoScroll: true,
   theme: "dark" as ReadingTheme,
+  accent: "emerald" as AccentColor,
 };
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
@@ -40,6 +56,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [showTranslation, setShowTranslation] = useState(DEFAULTS.showTranslation);
   const [autoScroll, setAutoScroll] = useState(DEFAULTS.autoScroll);
   const [theme, setThemeState] = useState<ReadingTheme>(DEFAULTS.theme);
+  const [accent, setAccentState] = useState<AccentColor>(DEFAULTS.accent);
 
   useEffect(() => {
     const savedSize = localStorage.getItem("quran-font-size");
@@ -57,9 +74,15 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     const savedTheme = localStorage.getItem("quran-theme") as ReadingTheme;
     if (savedTheme === "dark" || savedTheme === "sepia" || savedTheme === "light") {
       setThemeState(savedTheme);
-      document.documentElement.dataset.theme = savedTheme;
+      applyTheme(savedTheme);
     } else {
-      document.documentElement.dataset.theme = "dark";
+      applyTheme("dark");
+    }
+
+    const savedAccent = localStorage.getItem("quran-accent") as AccentColor;
+    if (ACCENTS.includes(savedAccent)) {
+      setAccentState(savedAccent);
+      document.documentElement.dataset.accent = savedAccent;
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -95,7 +118,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const handleSetTheme = useCallback((nextTheme: ReadingTheme) => {
     setThemeState(nextTheme);
     localStorage.setItem("quran-theme", nextTheme);
-    document.documentElement.dataset.theme = nextTheme;
+    applyTheme(nextTheme);
+  }, []);
+
+  const handleSetAccent = useCallback((nextAccent: AccentColor) => {
+    setAccentState(nextAccent);
+    localStorage.setItem("quran-accent", nextAccent);
+    document.documentElement.dataset.accent = nextAccent;
   }, []);
 
   const resetSettings = useCallback(() => {
@@ -104,7 +133,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     handleSetShowTranslation(DEFAULTS.showTranslation);
     handleSetAutoScroll(DEFAULTS.autoScroll);
     handleSetTheme(DEFAULTS.theme);
-  }, [handleSetFontSize, handleSetReadingMode, handleSetShowTranslation, handleSetAutoScroll, handleSetTheme]);
+    handleSetAccent(DEFAULTS.accent);
+  }, [handleSetFontSize, handleSetReadingMode, handleSetShowTranslation, handleSetAutoScroll, handleSetTheme, handleSetAccent]);
 
   return (
     <SettingsContext.Provider
@@ -123,6 +153,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         setAutoScroll: handleSetAutoScroll,
         theme,
         setTheme: handleSetTheme,
+        accent,
+        setAccent: handleSetAccent,
         resetSettings,
       }}
     >

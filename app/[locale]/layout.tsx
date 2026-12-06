@@ -86,8 +86,11 @@ export async function generateMetadata({
 }
 
 export const viewport: Viewport = {
-  themeColor: "#10b981",
+  themeColor: "#131316",
 };
+
+// Applies the saved theme + accent before first paint, so sepia/light readers never see a dark flash.
+const themeBootScript = `try{var d=document.documentElement,t=localStorage.getItem("quran-theme"),a=localStorage.getItem("quran-accent");if(t==="dark"||t==="sepia"||t==="light")d.dataset.theme=t;if(a)d.dataset.accent=a;}catch(e){}`;
 
 type Props = {
   children: React.ReactNode;
@@ -106,10 +109,13 @@ export default async function LocaleLayout({ children, params }: Props) {
   const dir = locale === "ar" ? "rtl" : "ltr";
 
   return (
-    <html lang={locale} dir={dir} data-scroll-behavior="smooth" className={`${inter.variable} ${scheherazade.variable} scrollbar-hide`}>
+    <html lang={locale} dir={dir} data-scroll-behavior="smooth" data-theme="dark" data-accent="emerald" suppressHydrationWarning className={`${inter.variable} ${scheherazade.variable} scrollbar-hide`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body
         className={`
-          font-english text-gray-100 min-h-screen flex flex-col pb-16 md:pb-0
+          font-english text-ink bg-bg min-h-screen flex flex-col pb-16 md:pb-0
           antialiased
         `}
       >

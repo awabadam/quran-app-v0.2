@@ -42,7 +42,14 @@
     "dataBackup": "Veri ve Yedekleme",
     "export": "Dışa Aktar",
     "import": "İçe Aktar",
-    "resetSettings": "Ayarları sıfırla"
+    "resetSettings": "Ayarları sıfırla",
+    "appearance": "Görünüm",
+    "accent": "Vurgu rengi",
+    "accentEmerald": "Zümrüt",
+    "accentLapis": "Lacivert",
+    "accentGarnet": "Lal",
+    "accentSaffron": "Safran",
+    "accentGraphite": "Grafit"
   },
   "search": {
     "placeholder": "Sure, ayet veya çeviri ara...",

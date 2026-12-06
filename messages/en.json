@@ -42,7 +42,14 @@
     "dataBackup": "Data & Backup",
     "export": "Export",
     "import": "Import",
-    "resetSettings": "Reset reading settings"
+    "resetSettings": "Reset reading settings",
+    "appearance": "Appearance",
+    "accent": "Accent",
+    "accentEmerald": "Emerald",
+    "accentLapis": "Lapis",
+    "accentGarnet": "Garnet",
+    "accentSaffron": "Saffron",
+    "accentGraphite": "Graphite"
   },
   "search": {
     "placeholder": "Search surahs, verses, or translations...",
@@ -67,7 +74,7 @@
   },
   "athkar": {
     "title": "Daily Athkar",
-    "subtitle": "Morning \u2022 Evening \u2022 Sleep \u2022 After Prayer",
+    "subtitle": "Morning • Evening • Sleep • After Prayer",
     "morning": "Morning",
     "evening": "Evening",
     "sleep": "Sleep",
@@ -77,7 +84,7 @@
     "completedOf": "{completed} of {total} completed",
     "resetAll": "Reset all",
     "once": "Once",
-    "times": "{count}\u00d7",
+    "times": "{count}×",
     "done": "{current}/{total} done",
     "completed": "Completed!",
     "tapToCount": "Tap to count",
@@ -320,7 +327,7 @@
     "whatIsThisText": "Quran App is a clean, distraction-free platform for reading the Holy Quran. Built with simplicity in mind, it offers a focused reading experience without ads, popups, or unnecessary features.",
     "features": "Features",
     "feature1": "Complete Quran with 114 surahs in Uthmani script",
-    "feature2": "Daily Athkar \u2014 morning, evening, and sleep supplications",
+    "feature2": "Daily Athkar — morning, evening, and sleep supplications",
     "feature3": "Page break indicators for traditional reading",
     "feature4": "Adjustable font size and reading settings",
     "feature5": "Completely ad-free and open source",
@@ -339,13 +346,13 @@
     "quranData": "Quran data provided by",
     "quranApi": "Quran.com API",
     "athkarSource": "Athkar sourced from",
-    "hisnAlMuslim": "Hisn al-Muslim (\u062d\u0635\u0646 \u0627\u0644\u0645\u0633\u0644\u0645)"
+    "hisnAlMuslim": "Hisn al-Muslim (حصن المسلم)"
   },
   "surah": {
     "ayahs": "ayahs",
     "meccan": "Meccan",
     "medinan": "Medinan",
-    "surahPrefix": "\u0633\u0648\u0631\u0629",
+    "surahPrefix": "سورة",
     "previous": "Previous",
     "next": "Next",
     "allSurahs": "All Surahs",
@@ -383,7 +390,7 @@
     "tagline": "A minimal, ad-free Quran reading experience built for focus and reflection.",
     "featured": "Featured",
     "developer": "Developer",
-    "copyright": "\u00a9 {year} Quran App",
+    "copyright": "© {year} Quran App",
     "dataFrom": "Data from",
     "quranApi": "Quran.com API"
   },
