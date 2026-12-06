@@ -27,9 +27,11 @@ import { useMinWidth } from "./reader/useMinWidth";
 // Book (and its page-turn animation library) loads only for readers who use it.
 const SpreadView = dynamic(() => import("./reader/BookView").then((m) => m.SpreadView), { ssr: false });
 // A Book reader's saved mode is known before React runs: start that download right away.
-if (typeof window !== "undefined" && localStorage.getItem("quran-reading-mode") === "spread") {
-  void import("./reader/BookView");
-}
+try {
+  if (typeof window !== "undefined" && localStorage.getItem("quran-reading-mode") === "spread") {
+    void import("./reader/BookView");
+  }
+} catch {}
 
 interface SurahViewProps {
   verses: any[];

@@ -1,5 +1,11 @@
 "use client";
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
 
 export type ReadingMode = "flow" | "line" | "spread";
 export type ReadingTheme = "dark" | "sepia" | "light";
@@ -27,7 +33,10 @@ function parseAccent(raw: string | null): AccentColor {
   try {
     const v = JSON.parse(raw);
     if (typeof v?.h === "number" && typeof v?.c === "number") {
-      return { h: ((v.h % 360) + 360) % 360, c: Math.min(Math.max(v.c, 0), MAX_ACCENT_CHROMA) };
+      return {
+        h: ((v.h % 360) + 360) % 360,
+        c: Math.min(Math.max(v.c, 0), MAX_ACCENT_CHROMA),
+      };
     }
   } catch {}
   return "default";
@@ -41,7 +50,9 @@ const THEME_COLORS: Record<ReadingTheme, string> = {
 
 function applyTheme(theme: ReadingTheme) {
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLORS[theme]);
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", THEME_COLORS[theme]);
 }
 
 type SettingsContextType = {
@@ -83,7 +94,9 @@ type SettingsContextType = {
   resetSettings: () => void;
 };
 
-const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
+const SettingsContext = createContext<SettingsContextType | undefined>(
+  undefined,
+);
 
 const DEFAULTS = {
   fontSize: 28,
@@ -115,54 +128,87 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [fontSize, setFontSize] = useState(DEFAULTS.fontSize);
   const [fontFace, setFontFace] = useState("Scheherazade_New");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [readingMode, setReadingMode] = useState<ReadingMode>(DEFAULTS.readingMode);
-  const [showTranslation, setShowTranslation] = useState(DEFAULTS.showTranslation);
+  const [readingMode, setReadingMode] = useState<ReadingMode>(
+    DEFAULTS.readingMode,
+  );
+  const [showTranslation, setShowTranslation] = useState(
+    DEFAULTS.showTranslation,
+  );
   const [autoScroll, setAutoScroll] = useState(DEFAULTS.autoScroll);
   const [showTajweed, setShowTajweed] = useState(DEFAULTS.showTajweed);
   const [focusMode, setFocusMode] = useState(DEFAULTS.focusMode);
   const [showIndexPanel, setShowIndexPanel] = useState(DEFAULTS.showIndexPanel);
-  const [showTranslationPanel, setShowTranslationPanel] = useState(DEFAULTS.showTranslationPanel);
+  const [showTranslationPanel, setShowTranslationPanel] = useState(
+    DEFAULTS.showTranslationPanel,
+  );
   const [theme, setThemeState] = useState<ReadingTheme>(DEFAULTS.theme);
   const [accent, setAccentState] = useState<AccentColor>(DEFAULTS.accent);
-  const [translationId, setTranslationIdState] = useState<number | null>(DEFAULTS.translationId);
-  const [tafsirId, setTafsirIdState] = useState<number | null>(DEFAULTS.tafsirId);
+  const [translationId, setTranslationIdState] = useState<number | null>(
+    DEFAULTS.translationId,
+  );
+  const [tafsirId, setTafsirIdState] = useState<number | null>(
+    DEFAULTS.tafsirId,
+  );
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const savedSize = localStorage.getItem("quran-font-size");
-    if (savedSize) setFontSize(Number(savedSize));
+    // Blocked storage (private modes, embedded views) must not keep the reader blank.
+    try {
+      const savedSize = localStorage.getItem("quran-font-size");
+      if (savedSize) setFontSize(Number(savedSize));
 
-    const savedMode = localStorage.getItem("quran-reading-mode") as ReadingMode;
-    if (savedMode === "flow" || savedMode === "line" || savedMode === "spread") setReadingMode(savedMode);
+      const savedMode = localStorage.getItem(
+        "quran-reading-mode",
+      ) as ReadingMode;
+      if (
+        savedMode === "flow" ||
+        savedMode === "line" ||
+        savedMode === "spread"
+      )
+        setReadingMode(savedMode);
 
-    const savedTranslation = localStorage.getItem("quran-show-translation");
-    if (savedTranslation !== null) setShowTranslation(savedTranslation === "true");
+      const savedTranslation = localStorage.getItem("quran-show-translation");
+      if (savedTranslation !== null)
+        setShowTranslation(savedTranslation === "true");
 
-    const savedAutoScroll = localStorage.getItem("quran-auto-scroll");
-    if (savedAutoScroll !== null) setAutoScroll(savedAutoScroll === "true");
-    const savedTajweed = localStorage.getItem("quran-tajweed");
-    if (savedTajweed !== null) setShowTajweed(savedTajweed === "true");
-    const savedFocus = localStorage.getItem("quran-focus");
-    if (savedFocus !== null) setFocusMode(savedFocus === "true");
-    const savedIndexPanel = localStorage.getItem("quran-index-panel");
-    if (savedIndexPanel !== null) setShowIndexPanel(savedIndexPanel === "true");
-    const savedTranslationPanel = localStorage.getItem("quran-translation-panel");
-    if (savedTranslationPanel !== null) setShowTranslationPanel(savedTranslationPanel === "true");
+      const savedAutoScroll = localStorage.getItem("quran-auto-scroll");
+      if (savedAutoScroll !== null) setAutoScroll(savedAutoScroll === "true");
+      const savedTajweed = localStorage.getItem("quran-tajweed");
+      if (savedTajweed !== null) setShowTajweed(savedTajweed === "true");
+      const savedFocus = localStorage.getItem("quran-focus");
+      if (savedFocus !== null) setFocusMode(savedFocus === "true");
+      const savedIndexPanel = localStorage.getItem("quran-index-panel");
+      if (savedIndexPanel !== null)
+        setShowIndexPanel(savedIndexPanel === "true");
+      const savedTranslationPanel = localStorage.getItem(
+        "quran-translation-panel",
+      );
+      if (savedTranslationPanel !== null)
+        setShowTranslationPanel(savedTranslationPanel === "true");
 
-    const savedTheme = localStorage.getItem("quran-theme") as ReadingTheme;
-    if (savedTheme === "dark" || savedTheme === "sepia" || savedTheme === "light") {
-      setThemeState(savedTheme);
-      applyTheme(savedTheme);
-    } else {
-      applyTheme("dark");
-    }
+      const savedTheme = localStorage.getItem("quran-theme") as ReadingTheme;
+      if (
+        savedTheme === "dark" ||
+        savedTheme === "sepia" ||
+        savedTheme === "light"
+      ) {
+        setThemeState(savedTheme);
+        applyTheme(savedTheme);
+      } else {
+        applyTheme("dark");
+      }
 
-    const savedAccent = parseAccent(localStorage.getItem("quran-accent"));
-    setAccentState(savedAccent);
-    applyAccent(savedAccent);
+      const savedAccent = parseAccent(localStorage.getItem("quran-accent"));
+      setAccentState(savedAccent);
+      applyAccent(savedAccent);
 
-    setTranslationIdState(parseResourceId(localStorage.getItem("quran-translation-id")));
-    setTafsirIdState(parseResourceId(localStorage.getItem("quran-tafsir-id")));
+      setTranslationIdState(
+        parseResourceId(localStorage.getItem("quran-translation-id")),
+      );
+      setTafsirIdState(
+        parseResourceId(localStorage.getItem("quran-tafsir-id")),
+      );
+    } catch {}
     setReady(true);
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -223,7 +269,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
   const handleSetAccent = useCallback((nextAccent: AccentColor) => {
     setAccentState(nextAccent);
-    localStorage.setItem("quran-accent", nextAccent === "default" ? "default" : JSON.stringify(nextAccent));
+    localStorage.setItem(
+      "quran-accent",
+      nextAccent === "default" ? "default" : JSON.stringify(nextAccent),
+    );
     applyAccent(nextAccent);
   }, []);
 
@@ -250,7 +299,20 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     handleSetAccent(DEFAULTS.accent);
     handleSetTranslationId(DEFAULTS.translationId);
     handleSetTafsirId(DEFAULTS.tafsirId);
-  }, [handleSetFontSize, handleSetReadingMode, handleSetShowTranslation, handleSetAutoScroll, handleSetShowTajweed, handleSetFocusMode, handleSetShowIndexPanel, handleSetShowTranslationPanel, handleSetTheme, handleSetAccent, handleSetTranslationId, handleSetTafsirId]);
+  }, [
+    handleSetFontSize,
+    handleSetReadingMode,
+    handleSetShowTranslation,
+    handleSetAutoScroll,
+    handleSetShowTajweed,
+    handleSetFocusMode,
+    handleSetShowIndexPanel,
+    handleSetShowTranslationPanel,
+    handleSetTheme,
+    handleSetAccent,
+    handleSetTranslationId,
+    handleSetTafsirId,
+  ]);
 
   return (
     <SettingsContext.Provider
