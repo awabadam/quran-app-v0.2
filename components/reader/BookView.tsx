@@ -5,7 +5,8 @@ import { useAudio } from "@/context/AudioContext";
 import { useSettings } from "@/context/SettingsContext";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { FocusSlot, useFocusSlots } from "./focusSlots";
+import { FocusSlot, useFocusSlots, useReaderBar } from "./focusSlots";
+import { createPortal } from "react-dom";
 import { isControlTarget } from "./utils";
 import { isWordTarget } from "./mushaf";
 import { ARRIVAL_KEY, useSurahStep } from "./surahStep";
@@ -71,6 +72,8 @@ export function SpreadView({
   const { activeVerseKey, isPlaying } = useAudio();
   // Focus mode on wide screens: the key and page info move to the side columns.
   const sideSlots = !!useFocusSlots().right;
+  // Wide screens: the page turn goes in the middle of the reader's control bar.
+  const barSlot = useReaderBar();
   const { showTajweed, autoScroll, showTranslation } = useSettings();
   const [startPage, endPage] = surahPages;
   const [selected, setSelected] = useState<WordSelection | null>(null);
@@ -308,6 +311,16 @@ export function SpreadView({
       </button>
     </div>
   );
+  const spreadNav = (
+    <>
+      {/* The spread's notes, where the page margins are too narrow for their labels. */}
+      {marksInline.length > 0 && (
+        <PageMarksInline marks={marksInline} className="inline-flex text-[11px] font-english" />
+      )}
+      {pageTurn}
+      {showTajweed && legendHidden && <LegendButton />}
+    </>
+  );
   const phoneFolio = (
     <div dir="ltr" className="flex items-center gap-1 -my-1.5">
       <button onClick={goNext} disabled={!canGoNext} aria-label={t("next")} title={t("next")} className={flipClass}>
@@ -427,19 +440,11 @@ export function SpreadView({
           </>
         )}
 
-        {/* Minimal Page Indicator + Focus Mode Toggle + Mobile Flip Buttons */}
-        <div className={cn("flex-shrink-0 hidden lg:flex items-center justify-center gap-5 pt-2", sideSlots && "!hidden")}>
-
-          {/* The spread's notes, where the page margins are too narrow for their labels. */}
-          {marksInline.length > 0 && (
-            <PageMarksInline marks={marksInline} className="hidden sm:inline-flex text-[11px] font-english" />
-          )}
-
-          {pageTurn}
-
-
-          {showTajweed && legendHidden && <LegendButton />}
-        </div>
+        {/* Page turn, counter, notes and colour key: in the control bar when there is one,
+            otherwise a row under the spread (focus mode without side columns). */}
+        {!sideSlots && (barSlot ? createPortal(spreadNav, barSlot) : (
+          <div className="flex-shrink-0 hidden lg:flex items-center justify-center gap-5 pt-2">{spreadNav}</div>
+        ))}
       </div>
 
       <WordPopover

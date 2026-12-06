@@ -19,3 +19,10 @@ export function FocusSlot({ side, children }: { side: "left" | "right"; children
   const el = useFocusSlots()[side];
   return el ? createPortal(children, el) : null;
 }
+
+/**
+ * The middle of the reader's control bar (wide screens, outside focus mode): a view puts
+ * its own navigation there (Book: the page turn and counter). Null where there's no bar.
+ */
+export const ReaderBarContext = createContext<HTMLElement | null>(null);
+export const useReaderBar = () => useContext(ReaderBarContext);

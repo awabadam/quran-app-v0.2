@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState, useMemo, useCallback } from "react";
-import { createPortal } from "react-dom";
 import { useSettings, type ReadingMode } from "@/context/SettingsContext";
 import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { useAudio } from "@/context/AudioContext";
@@ -21,7 +20,7 @@ import { SpreadView } from "./reader/BookView";
 import { FlowIndexRail } from "./reader/IndexRail";
 import { useWordHighlight } from "./reader/useWordHighlight";
 import { isControlTarget } from "./reader/utils";
-import { FocusSlotsContext } from "./reader/focusSlots";
+import { FocusSlotsContext, ReaderBarContext } from "./reader/focusSlots";
 import { ShortcutsDialog } from "./reader/ShortcutsDialog";
 import { useMinWidth } from "./reader/useMinWidth";
 
@@ -117,9 +116,12 @@ function ReaderToolbar({
   onTranslation,
   indexShown,
   translationShown,
-  xl,
+  bar = false,
+  onCenter,
 }: {
-  xl: boolean;
+  /** Render as the bar under the page (wide screens) instead of the row above it. */
+  bar?: boolean;
+  onCenter?: (el: HTMLElement | null) => void;
   onIndex: () => void;
   onTranslation: () => void;
   /** Whether the column is showing; undefined where it opens a sheet instead. */
@@ -148,11 +150,9 @@ function ReaderToolbar({
     );
   }
 
-  // On wide screens the controls move into the header (start: index + layout; end:
-  // toggles), and the toggles drop their labels until there's room (2xl).
-  const nav = useReadingNav();
-  const inNav = !!(xl && nav?.toolbarStart && nav?.toolbarEnd);
-  const label = inNav ? "hidden 2xl:inline" : "hidden md:inline";
+  // On wide screens the controls form a bar under the page: index + layout at the start,
+  // the view's own navigation in the middle, toggles at the end (labels once there's room).
+  const label = bar ? "hidden min-[1400px]:inline" : "hidden md:inline";
 
   const start = (
     <>
@@ -172,7 +172,7 @@ function ReaderToolbar({
       <div
         role="radiogroup"
         aria-label={tSettings("layout")}
-        className={cn("inline-flex items-center gap-0.5", !inNav && "mx-auto md:mx-0")}
+        className={cn("inline-flex items-center gap-0.5", !bar && "mx-auto md:mx-0")}
       >
         {MODE_OPTIONS.map(({ mode, Icon }, i) => {
           const active = readingMode === mode;
@@ -213,7 +213,7 @@ function ReaderToolbar({
         </button>
       )}
       <span className="hidden md:contents">
-        <ReadingPanelButton mode={readingMode} compact={inNav} />
+        <ReadingPanelButton mode={readingMode} compact={bar} />
       </span>
       <button
         type="button"
@@ -245,12 +245,13 @@ function ReaderToolbar({
     </div>
   );
 
-  if (inNav) {
+  if (bar) {
     return (
-      <>
-        {createPortal(start, nav!.toolbarStart!)}
-        {createPortal(end, nav!.toolbarEnd!)}
-      </>
+      <div className="flex-shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-3 min-h-10">
+        <div className="flex items-center gap-2 justify-self-start">{start}</div>
+        <div ref={onCenter} className="flex items-center justify-center gap-5" />
+        <div className="justify-self-end">{end}</div>
+      </div>
     );
   }
 
@@ -398,6 +399,9 @@ export default function SurahView({
     if (surahIdNum) saveProgress(surahIdNum);
   }, [surahIdNum, saveProgress]);
 
+  // Wide screens (outside focus mode): the controls sit in a bar under the page.
+  const controlBar = lg && !focusMode;
+  const [barCenter, setBarCenter] = useState<HTMLElement | null>(null);
   const panelOpen = readingNav?.readerPanelOpen ?? false;
   const setPanelOpen = readingNav?.setReaderPanelOpen ?? (() => {});
   // "Index" and "Translation" always mean the same thing: show or hide that panel,
@@ -410,6 +414,17 @@ export default function SurahView({
     if (xl) setShowTranslationPanel(!showTranslationPanel);
     else setPanelOpen(!panelOpen);
   }, [xl, showTranslationPanel, setShowTranslationPanel, panelOpen, setPanelOpen]);
+
+  const toolbar = (
+    <ReaderToolbar
+      onIndex={toggleIndex}
+      onTranslation={toggleTranslation}
+      indexShown={lg ? showIndexPanel : undefined}
+      translationShown={xl ? showTranslationPanel : undefined}
+      bar={controlBar}
+      onCenter={setBarCenter}
+    />
+  );
 
   // Reader shortcuts (the full list is behind "?").
   useEffect(() => {
@@ -516,17 +531,11 @@ export default function SurahView({
       )}
 
       <section dir={sideColumns ? localeDir : undefined} className="relative min-h-0 min-w-0 flex flex-col gap-2">
-        {/* display: contents, so an empty toolbar (moved into the header) adds no gap. */}
-        <div className="contents">
-          <ReaderToolbar
-            onIndex={toggleIndex}
-            onTranslation={toggleTranslation}
-            indexShown={lg ? showIndexPanel : undefined}
-            translationShown={xl ? showTranslationPanel : undefined}
-            xl={xl}
-          />
-        </div>
-        <div className="flex-1 min-h-0 relative overflow-hidden">{readingArea}</div>
+        {!controlBar && toolbar}
+        <ReaderBarContext.Provider value={controlBar ? barCenter : null}>
+          <div className="flex-1 min-h-0 relative overflow-hidden">{readingArea}</div>
+        </ReaderBarContext.Provider>
+        {controlBar && toolbar}
         {!sideColumns && <AudioPlayer docked minimal={focusMode} />}
       </section>
 

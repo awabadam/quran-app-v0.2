@@ -31,11 +31,6 @@ export const ReadingNavContext = createContext<{
   setReaderPanelOpen: (v: boolean) => void;
   settingsOpen: boolean;
   setSettingsOpen: (v: boolean) => void;
-  /** Spots in the header the reader toolbar moves into on wide screens. */
-  toolbarStart: HTMLElement | null;
-  setToolbarStart: (el: HTMLElement | null) => void;
-  toolbarEnd: HTMLElement | null;
-  setToolbarEnd: (el: HTMLElement | null) => void;
 } | null>(null);
 
 export function useReadingNav() {
@@ -46,13 +41,10 @@ export function ReadingNavProvider({ children }: { children: React.ReactNode }) 
   const [sideMenuOpen, setSideMenuOpen] = useState(false);
   const [readerPanelOpen, setReaderPanelOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [toolbarStart, setToolbarStart] = useState<HTMLElement | null>(null);
-  const [toolbarEnd, setToolbarEnd] = useState<HTMLElement | null>(null);
   return (
     <ReadingNavContext.Provider
       value={{
         sideMenuOpen, setSideMenuOpen, readerPanelOpen, setReaderPanelOpen, settingsOpen, setSettingsOpen,
-        toolbarStart, setToolbarStart, toolbarEnd, setToolbarEnd,
       }}
     >
       {children}
@@ -121,10 +113,6 @@ export default function Navbar() {
                   </bdi>
                 </div>
               )}
-              {/* Reader controls (index, layout) on wide screens: filled by SurahView. */}
-              {isSurahPage && (
-                <div ref={readingNav?.setToolbarStart} className="hidden xl:flex items-center gap-1 ps-4" />
-              )}
             </div>
 
             {/* Centre: primary nav */}
@@ -150,10 +138,6 @@ export default function Navbar() {
 
             {/* End: global utilities (reader controls live in the reader shell) */}
             <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-              {/* Reader toggles (tajweed, display, translation, focus) on wide screens. */}
-              {isSurahPage && (
-                <div ref={readingNav?.setToolbarEnd} className="hidden xl:flex items-center gap-0.5 pe-3" />
-              )}
               <InstallPWA />
               <LanguageSwitcher />
               {/* App settings (theme, accent, language, backup); reading options are in the reader's "Aa" panel. */}
