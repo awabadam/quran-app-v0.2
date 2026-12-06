@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { useSettings, type ReadingMode } from "@/context/SettingsContext";
 import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { useAudio } from "@/context/AudioContext";
@@ -20,7 +20,9 @@ import dynamic from "next/dynamic";
 import { FlowIndexRail } from "./reader/IndexRail";
 import { useWordHighlight } from "./reader/useWordHighlight";
 import { isControlTarget } from "./reader/utils";
-import { FocusSlotsContext, ReaderBarContext } from "./reader/focusSlots";
+import { FocusSlotsContext, PhoneFootContext, ReaderBarContext } from "./reader/focusSlots";
+import { PhoneReaderFoot, PhoneReaderHead, PhoneReaderPanel } from "./reader/PhoneChrome";
+import { onReaderGoto, setReaderPosition } from "./reader/position";
 import { ShortcutsDialog } from "./reader/ShortcutsDialog";
 import { useMinWidth } from "./reader/useMinWidth";
 
@@ -395,6 +397,58 @@ export default function SurahView({
     return map;
   }, [verses]);
 
+  // Phones (below md, outside focus mode): the reader's own head and foot rows replace the
+  // site header, tab bar, toolbar and docked player; the rest is in a panel a tap away.
+  // Shown and hidden with CSS (no flash on the prerendered page); the hook only says
+  // whether a view should put its controls in the foot.
+  const phone = !useMinWidth(768);
+  const phoneChrome = !focusMode;
+  const [phonePanel, setPhonePanel] = useState(false);
+  const [phoneFoot, setPhoneFoot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!phone || focusMode) setPhonePanel(false);
+  }, [phone, focusMode]);
+  useEffect(() => {
+    if (!phonePanel) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPhonePanel(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phonePanel]);
+  // A tap on the page (not on a word, a control or the end of a drag) shows or hides the panel.
+  const popoverWasOpen = useRef(false);
+  const onReadingPointerDown = () => {
+    popoverWasOpen.current = !!document.querySelector("[data-radix-popper-content-wrapper]");
+  };
+  const onReadingClick = (e: React.MouseEvent) => {
+    if (!phone || focusMode || popoverWasOpen.current) return;
+    if ((e.target as HTMLElement).closest("[data-word-pos], button, a, input, summary, details, [role=dialog]")) return;
+    setPhonePanel((v) => !v);
+  };
+
+  // Lines has no pages of its own: its position is the first verse in view.
+  const verseByKey = useMemo(() => new Map((verses || []).map((v: any) => [v.verse_key, v])), [verses]);
+  useEffect(() => {
+    if (readingMode !== "line") return;
+    const v: any = verseByKey.get(visibleKeys[0]);
+    if (!v) return;
+    setReaderPosition({
+      page: v.page_number,
+      surahId: surahIdNum,
+      juz: v.juz_number,
+      hizb: v.hizb_number,
+      rub: v.rub_el_hizb_number,
+      verseKey: v.verse_key,
+    });
+  }, [readingMode, visibleKeys, verseByKey, surahIdNum]);
+  useEffect(() => {
+    if (readingMode !== "line") return;
+    onReaderGoto((page) => {
+      const i = (verses || []).findIndex((v: any) => v.page_number >= page);
+      if (i >= 0) document.getElementById(`line-${i + 1}`)?.scrollIntoView({ block: "start" });
+    });
+    return () => onReaderGoto(null);
+  }, [readingMode, verses]);
+
   // The shell is the viewport: the page itself never scrolls behind it.
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -527,7 +581,11 @@ export default function SurahView({
             ? // The middle column is as wide as a spread of full-height pages (~0.67 w/h each) plus flip buttons.
               "inset-y-0 grid-cols-[minmax(13rem,1fr)_minmax(0,calc((100dvh-1.5rem)*1.34+6rem))_minmax(13rem,1fr)] gap-x-6"
             : "inset-y-0 lg:px-[max(0.75rem,calc((100vw-64rem)/2))]"
-          : cn("top-14 bottom-16 md:bottom-0", PANEL_COLUMNS[`${showIndexPanel ? 1 : 0}${showTranslationPanel ? 1 : 0}`])
+          : cn(
+              // Phones: the whole screen (no site header or tab bar on a surah page).
+              "inset-y-0 md:top-14 max-md:p-0 max-md:gap-0 max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)]",
+              PANEL_COLUMNS[`${showIndexPanel ? 1 : 0}${showTranslationPanel ? 1 : 0}`]
+            )
       )}
     >
       {sideColumns && (
@@ -542,13 +600,52 @@ export default function SurahView({
         </div>
       )}
 
-      <section dir={sideColumns ? localeDir : undefined} className="relative min-h-0 min-w-0 flex flex-col gap-2">
-        {!controlBar && toolbar}
+      <section
+        dir={sideColumns ? localeDir : undefined}
+        className={cn("relative min-h-0 min-w-0 flex flex-col gap-2", phoneChrome && "max-md:gap-0")}
+      >
+        {phoneChrome && (
+          <div className="md:hidden">
+            <PhoneReaderHead
+              surahId={surahIdNum}
+              surahName={surah?.name}
+              arabicName={surah?.arabic}
+              verseTextMap={verseTextMap}
+              menuOpen={phonePanel}
+              onMenu={() => setPhonePanel((v) => !v)}
+            />
+          </div>
+        )}
+        {!controlBar && <div className={cn("contents", phoneChrome && "max-md:hidden")}>{toolbar}</div>}
         <ReaderBarContext.Provider value={controlBar ? barCenter : null}>
-          <div className="flex-1 min-h-0 relative overflow-hidden">{readingArea}</div>
+          <PhoneFootContext.Provider value={phone && phoneChrome ? phoneFoot : null}>
+            <div
+              className="flex-1 min-h-0 relative overflow-hidden"
+              onPointerDownCapture={onReadingPointerDown}
+              onClick={onReadingClick}
+            >
+              {readingArea}
+            </div>
+          </PhoneFootContext.Provider>
         </ReaderBarContext.Provider>
         {controlBar && toolbar}
-        {!sideColumns && <AudioPlayer docked minimal={focusMode} />}
+        {!sideColumns && (
+          <div className={cn(phoneChrome && "max-md:hidden")}>
+            <AudioPlayer docked minimal={focusMode} />
+          </div>
+        )}
+        {phoneChrome && (
+          <div className="md:hidden">
+            <PhoneReaderFoot
+              panelOpen={phonePanel}
+              onTogglePanel={() => setPhonePanel((v) => !v)}
+              footRef={setPhoneFoot}
+            />
+          </div>
+        )}
+        {phoneChrome && phone && phonePanel && (
+          <PhoneReaderPanel startPage={surahPages?.[0]} endPage={surahPages?.[1]} onClose={() => setPhonePanel(false)} />
+        )}
       </section>
 
       {sideColumns && (

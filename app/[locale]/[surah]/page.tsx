@@ -20,6 +20,9 @@ async function fetchChapterVerses(surahNum: number, translationId: number) {
     verse_key: string;
     text_uthmani: string;
     page_number?: number;
+    juz_number?: number;
+    hizb_number?: number;
+    rub_el_hizb_number?: number;
     translations?: { text?: string }[];
   }[] = [];
   let page = 1;
@@ -115,6 +118,11 @@ export default async function Page(props: {
   const verses = chapterVerses.map((verse) => ({
     verse_key: verse.verse_key as string,
     text_uthmani: verse.text_uthmani as string,
+    // Lines reports its position (page, juz, hizb quarter) from the verse in view.
+    page_number: verse.page_number,
+    juz_number: verse.juz_number,
+    hizb_number: verse.hizb_number,
+    rub_el_hizb_number: verse.rub_el_hizb_number,
   }));
 
   const pageMap: { [key: string]: number } = {};

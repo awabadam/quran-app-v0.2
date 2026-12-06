@@ -26,3 +26,7 @@ export function FocusSlot({ side, children }: { side: "left" | "right"; children
  */
 export const ReaderBarContext = createContext<HTMLElement | null>(null);
 export const useReaderBar = () => useContext(ReaderBarContext);
+
+/** Phones: the end of the reader's foot row, where a view adds its own small controls. */
+export const PhoneFootContext = createContext<HTMLElement | null>(null);
+export const usePhoneFoot = () => useContext(PhoneFootContext);

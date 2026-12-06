@@ -20,7 +20,8 @@
     "hideTranslation": "إخفاء الترجمة",
     "showTranslation": "إظهار الترجمة",
     "showTranslationPanel": "إظهار لوحة الترجمة",
-    "hideTranslationPanel": "إخفاء لوحة الترجمة"
+    "hideTranslationPanel": "إخفاء لوحة الترجمة",
+    "menu": "القائمة"
   },
   "hero": {
     "verseOfTheDay": "آية اليوم",
@@ -537,7 +538,11 @@
       "wasl": "الوصل أولى",
       "waqf": "الوقف أولى",
       "muanaqa": "قف على أحدهما"
-    }
+    },
+    "page": "صفحة {n}",
+    "pageOf": "صفحة {n} من {total}",
+    "goToPage": "انتقل إلى صفحة",
+    "verseOf": "آية {n} من {total}"
   },
   "shortcuts": {
     "title": "اختصارات لوحة المفاتيح",

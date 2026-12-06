@@ -10,6 +10,7 @@ import { isWordTarget, MushafLines, useMushafPages, type MarginFit } from "./mus
 import { PageMarksInline } from "./MushafMargin";
 import { LegendButton, MushafLegend } from "./TajweedLegend";
 import { useSurahStep } from "./surahStep";
+import { onReaderGoto, setReaderPosition } from "./position";
 import { WordPopover, type WordSelection } from "./WordPopover";
 
 // ─── Flow View ───────────────────────────────────────────────
@@ -197,6 +198,31 @@ export function FlowView({
 
   const selectedKey = selected?.word.verse_key ?? null;
 
+  // Report the page in view (the phone chips, pill and scrubber follow it).
+  const visiblePageNum = pageNumbers[visibleIndex];
+  const visiblePage = visiblePageNum ? getPage(visiblePageNum) : null;
+  useEffect(() => {
+    if (!visiblePage || visiblePage.loading || !visiblePageNum) return;
+    const first = [...visiblePage.lines.values()].flat().find((w) => w.char_type_name === "word");
+    setReaderPosition({
+      page: visiblePageNum,
+      surahId: visiblePage.surahId,
+      juz: visiblePage.juz,
+      hizb: visiblePage.hizb,
+      rub: visiblePage.rub,
+      verseKey: first?.verse_key,
+    });
+  }, [visiblePage, visiblePageNum]);
+
+  // The phone scrubber jumps here.
+  useEffect(() => {
+    onReaderGoto((page) => {
+      setSelected(null);
+      document.getElementById(`flow-page-${page}`)?.scrollIntoView({ block: "start" });
+    });
+    return () => onReaderGoto(null);
+  }, []);
+
   return (
     <>
       <div
@@ -215,7 +241,7 @@ export function FlowView({
               data-margin-bounds
               className="h-full snap-start overflow-y-auto scrollbar-hide"
             >
-              <div className="min-h-full w-full max-w-3xl mx-auto px-4 sm:px-10 pt-6 sm:pt-8 pb-8 flex flex-col">
+              <div className="min-h-full w-full max-w-3xl mx-auto px-2.5 sm:px-10 pt-4 sm:pt-8 pb-6 sm:pb-8 flex flex-col">
                 {gi === 0 && meta && <SurahIntro meta={meta} className="mb-6 sm:mb-8" />}
                 {/* Font follows the reader's size but never past what fits a full mushaf
                     line (~20em) in this column, so lines keep the printed breaks. */}
@@ -260,7 +286,8 @@ export function FlowView({
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] font-english tabular-nums text-ink-3 select-none">
                   {/* Where the margin is too narrow for them, the page's notes join its number. */}
                   {fit && fit.marks !== "label" && page?.marks && <PageMarksInline marks={page.marks} />}
-                  <span>{pageNum}</span>
+                  {/* Phones show the page in the reader's foot pill. */}
+                  <span className="max-md:hidden">{pageNum}</span>
                   {showTajweed && fit && !fit.legend && <LegendButton className="h-7 px-2.5" />}
                 </div>
                 {gi === pageNumbers.length - 1 && surahId && (

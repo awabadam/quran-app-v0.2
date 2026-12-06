@@ -31,6 +31,9 @@ export const ReadingNavContext = createContext<{
   setReaderPanelOpen: (v: boolean) => void;
   settingsOpen: boolean;
   setSettingsOpen: (v: boolean) => void;
+  /** Which list the index sheet opens on (the phone juz chip opens it on Juz). */
+  sideTab: "surahs" | "juz";
+  setSideTab: (v: "surahs" | "juz") => void;
 } | null>(null);
 
 export function useReadingNav() {
@@ -41,10 +44,12 @@ export function ReadingNavProvider({ children }: { children: React.ReactNode }) 
   const [sideMenuOpen, setSideMenuOpen] = useState(false);
   const [readerPanelOpen, setReaderPanelOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sideTab, setSideTab] = useState<"surahs" | "juz">("surahs");
   return (
     <ReadingNavContext.Provider
       value={{
         sideMenuOpen, setSideMenuOpen, readerPanelOpen, setReaderPanelOpen, settingsOpen, setSettingsOpen,
+        sideTab, setSideTab,
       }}
     >
       {children}
@@ -87,7 +92,10 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="fixed top-0 inset-x-0 z-50 bg-bg/85 backdrop-blur-xl border-b border-line">
+      {/* Phones: a surah page is the reader's alone (its own head and foot rows). */}
+      <header
+        className={`fixed top-0 inset-x-0 z-50 bg-bg/85 backdrop-blur-xl border-b border-line ${isSurahPage ? "max-md:hidden" : ""}`}
+      >
         <div className="w-full px-4 md:px-6">
           <div className="flex md:grid md:grid-cols-[1fr_auto_1fr] items-center justify-between gap-3 h-14">
             {/* Start: brand + surah breadcrumb */}
@@ -163,7 +171,9 @@ export default function Navbar() {
           drives the reader shell: Index opens the surah index sheet, Translation
           opens the translation sheet, Aa opens the reading panel. Elsewhere the
           last tab opens app settings. */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-bg/90 backdrop-blur-xl border-t border-line safe-area-bottom">
+      <nav
+        className={`md:hidden fixed bottom-0 inset-x-0 z-50 bg-bg/90 backdrop-blur-xl border-t border-line safe-area-bottom ${isSurahPage ? "hidden" : ""}`}
+      >
         <div className="flex items-stretch h-16 px-2">
           {isSurahPage && readingNav ? (
             <>
