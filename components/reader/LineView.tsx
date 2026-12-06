@@ -119,8 +119,8 @@ export function LineView({
             data-verse-key={verseKey}
             className={cn(
               showTranslation ? "py-6" : "py-2.5",
-              "border-b border-line transition-colors duration-200",
-              isReciting && "bg-accent-soft -mx-3 px-3 rounded-xl border-transparent"
+              "transition-colors duration-200",
+              isReciting && "bg-accent-soft -mx-3 px-3 rounded-xl"
             )}
           >
             <p

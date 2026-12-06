@@ -31,10 +31,10 @@ export function FlowIndexRail({ activeSurahId }: { activeSurahId?: number }) {
     );
 
   return (
-    <aside className="h-full flex flex-col rounded-2xl bg-surface border border-line overflow-hidden">
-      <div className="p-3 border-b border-line space-y-2.5 flex-shrink-0">
+    <aside className="h-full flex flex-col overflow-hidden">
+      <div className="px-1.5 pt-1 pb-3 space-y-2.5 flex-shrink-0">
         <Tabs value={tab} onValueChange={(v) => setTab(v as "surahs" | "juz")}>
-          <TabsList className="w-full grid grid-cols-2">
+          <TabsList className="w-full grid grid-cols-2 border-0 bg-ink/[0.04]">
             <TabsTrigger value="surahs" className="py-1">
               {tBrowser("surahs")}
             </TabsTrigger>
@@ -52,13 +52,13 @@ export function FlowIndexRail({ activeSurahId }: { activeSurahId?: number }) {
               onChange={(e) => setFilter(e.target.value)}
               placeholder={tBrowser("searchPlaceholder")}
               aria-label={tBrowser("searchPlaceholder")}
-              className="h-8 ps-8 text-xs"
+              className="h-8 ps-8 text-xs bg-ink/[0.04] border-transparent shadow-none focus-visible:border-line"
             />
           </div>
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5 scrollbar-thin">
+      <div className="flex-1 overflow-y-auto px-0 py-1 space-y-0.5 scrollbar-thin">
         {tab === "surahs" &&
           filtered.map((chapter) => {
             const isCurrent = activeSurahId === chapter.id;

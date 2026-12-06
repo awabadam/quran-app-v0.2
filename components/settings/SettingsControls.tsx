@@ -47,9 +47,9 @@ const FONT_MIN = 18;
 const FONT_MAX = 60;
 const FONT_STEP = 2;
 
-const segment = "rounded-lg border transition-[background-color,border-color,color] duration-150";
-const segmentIdle = "bg-surface border-line text-ink-3 hover:text-ink hover:border-line-strong";
-const segmentActive = "bg-accent-soft border-accent-line text-ink";
+const segment = "rounded-lg transition-[background-color,color] duration-150";
+const segmentIdle = "bg-ink/[0.04] text-ink-3 hover:text-ink hover:bg-ink/[0.07]";
+const segmentActive = "bg-accent-soft text-ink";
 
 /** One compact settings line: label at the start, control at the end. */
 export function Row({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
@@ -224,7 +224,7 @@ export function ReciterSelect() {
   return (
     <Row label={tAudio("reciter")}>
       <Select value={String(reciterId)} onValueChange={(v) => setReciterId(Number(v))}>
-        <SelectTrigger className="h-8 w-[12.5rem] max-w-full px-2.5 text-[13px] bg-surface border-line">
+        <SelectTrigger className="h-8 w-[12.5rem] max-w-full px-2.5 text-[13px] bg-ink/[0.04] border-transparent shadow-none">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -361,7 +361,7 @@ export function SettingsContent() {
           <ReciterSelect />
         </section>
       </div>
-      <div className="mt-3 pt-2 border-t border-line">
+      <div className="mt-3">
         <DataControls />
       </div>
     </div>

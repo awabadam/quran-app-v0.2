@@ -259,7 +259,7 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
         {errorBubble}
         <div
           dir="ltr"
-          className="relative inline-flex items-center gap-0.5 h-10 ps-1 pe-3 rounded-full border border-line bg-surface overflow-hidden"
+          className="relative inline-flex items-center gap-0.5 h-10 ps-1 pe-3 overflow-hidden"
         >
           <Button
             size="icon"
@@ -317,7 +317,7 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
     return (
       <div role="region" aria-label={t("listen")} className="@container relative w-full">
         {errorBubble}
-        <div className="h-13 flex items-center gap-1 rounded-xl border border-line bg-surface px-2">
+        <div className="h-13 flex items-center gap-1 rounded-xl bg-surface px-2">
           {controls}
         </div>
       </div>
@@ -348,7 +348,7 @@ export default function AudioPlayer({ docked = false, minimal = false }: AudioPl
           >
             <div className="pointer-events-auto mx-auto max-w-2xl">
               {errorBubble}
-              <div className="h-12 flex items-center gap-1 rounded-full border border-line bg-surface ps-1.5 pe-1.5 shadow-pop">
+              <div className="h-12 flex items-center gap-1 rounded-full bg-surface ps-1.5 pe-1.5 shadow-pop">
                 {controls}
                 <Button
                   size="icon"

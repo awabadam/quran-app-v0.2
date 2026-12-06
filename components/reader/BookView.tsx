@@ -244,10 +244,9 @@ export function SpreadView({
             disabled={!canGoNext}
             title={t("next")}
             aria-label={t("next")}
-            className="hidden lg:flex w-9 h-16 rounded-xl items-center justify-center flex-shrink-0
-              bg-surface hover:bg-surface-2 border border-line hover:border-line-strong
-              text-ink-3 hover:text-ink transition-colors duration-150
-              disabled:opacity-30 disabled:pointer-events-none"
+            className="hidden lg:flex size-10 rounded-full items-center justify-center flex-shrink-0
+              text-ink-3 hover:text-ink hover:bg-ink/5 transition-colors duration-150
+              disabled:opacity-0 disabled:pointer-events-none"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -300,7 +299,7 @@ export function SpreadView({
                       onMarginFit={(f) => reportFit("left", f)}
                     />
                   ) : (
-                    <div className="h-full min-h-0 rounded-l-2xl border border-line border-dashed hidden lg:block" />
+                    <div className="h-full min-h-0 hidden lg:block" />
                   ))}
               </motion.div>
             </AnimatePresence>
@@ -312,10 +311,9 @@ export function SpreadView({
             disabled={!canGoPrev}
             title={t("previous")}
             aria-label={t("previous")}
-            className="hidden lg:flex w-9 h-16 rounded-xl items-center justify-center flex-shrink-0
-              bg-surface hover:bg-surface-2 border border-line hover:border-line-strong
-              text-ink-3 hover:text-ink transition-colors duration-150
-              disabled:opacity-30 disabled:pointer-events-none"
+            className="hidden lg:flex size-10 rounded-full items-center justify-center flex-shrink-0
+              text-ink-3 hover:text-ink hover:bg-ink/5 transition-colors duration-150
+              disabled:opacity-0 disabled:pointer-events-none"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -347,7 +345,7 @@ export function SpreadView({
             onClick={goNext}
             disabled={!canGoNext}
             className="lg:hidden inline-flex items-center gap-1 h-8 px-3 rounded-lg text-xs font-english
-              bg-surface border border-line text-ink-2 hover:text-ink transition-colors duration-150 disabled:opacity-30"
+              text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150 disabled:opacity-30"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             {t("next")}
@@ -358,7 +356,7 @@ export function SpreadView({
             <PageMarksInline marks={marksInline} className="hidden sm:inline-flex text-[11px] font-english" />
           )}
 
-          <div className="inline-flex items-center gap-2 h-8 px-3 rounded-full bg-surface border border-line">
+          <div className="inline-flex items-center gap-2 h-8 px-1 whitespace-nowrap">
             <span className="text-[11px] text-ink-2 font-english tabular-nums">
               {rightPageNum}
               {leftPageNum ? ` – ${leftPageNum}` : ""}
@@ -372,7 +370,7 @@ export function SpreadView({
             onClick={goPrev}
             disabled={!canGoPrev}
             className="lg:hidden inline-flex items-center gap-1 h-8 px-3 rounded-lg text-xs font-english
-              bg-surface border border-line text-ink-2 hover:text-ink transition-colors duration-150 disabled:opacity-30"
+              text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150 disabled:opacity-30"
           >
             {t("previous")}
             <ChevronRight className="w-3.5 h-3.5" />

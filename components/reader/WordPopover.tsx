@@ -99,13 +99,16 @@ export function WordPopover({
         align="center"
         sideOffset={8}
         collisionPadding={12}
-        className="w-auto max-w-sm p-0 bg-transparent border-0 shadow-none"
+        className="w-auto max-w-none p-0 bg-transparent border-0 shadow-none"
+        // Opened by a tap on the text: don't jump focus (and its ring) onto the first button.
+        onOpenAutoFocus={(e) => e.preventDefault()}
       >
         {word && verseKey && (
-          <div dir="ltr" className="flex flex-col gap-2">
+          // One card: the word, the verse's translation, then the verse actions.
+          <div dir="ltr" className="w-[min(25rem,calc(100vw-1.5rem))] rounded-xl bg-surface shadow-pop overflow-hidden">
             {(gloss || translit || word.audio_url) && (
-              <div className="flex items-center gap-3 py-2.5 ps-4 pe-2 rounded-xl bg-surface border border-line shadow-pop w-fit max-w-sm">
-                <div className="min-w-0 flex flex-col gap-0.5">
+              <div className="flex items-center gap-3 pt-3 ps-4 pe-2">
+                <div className="min-w-0 flex-1 flex flex-col gap-0.5">
                   {gloss && <p className="text-sm text-ink font-english leading-snug text-pretty">{gloss}</p>}
                   {translit && <p className="text-xs text-ink-3 font-english italic leading-snug">{translit}</p>}
                 </div>
@@ -129,24 +132,30 @@ export function WordPopover({
               </div>
             )}
 
-            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-surface border border-line shadow-pop w-fit">
-              <span className="px-2 text-[11px] text-ink-3 font-english tabular-nums">{verseKey}</span>
-              <span className="w-px h-4 bg-line" />
+            {showTranslation && translation && (
+              <p
+                lang={translationLang}
+                dir="auto"
+                className="pt-2.5 px-4 text-[13px] text-ink-2 font-english leading-relaxed text-pretty text-start line-clamp-6"
+              >
+                {translation}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-0.5 p-1.5 pt-2">
+              <span className="px-2.5 text-[11px] text-accent font-english tabular-nums">{verseKey}</span>
               {surahId && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSurah(surahId, verseKey);
-                      onClose();
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-english text-accent hover:bg-ink/5 transition-colors duration-150"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    {tAudio("playFromHere")}
-                  </button>
-                  <span className="w-px h-4 bg-line" />
-                </>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSurah(surahId, verseKey);
+                    onClose();
+                  }}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-english text-ink-2 hover:text-ink hover:bg-ink/5 transition-colors duration-150"
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  {tAudio("playFromHere")}
+                </button>
               )}
               {verseText && (
                 <>
@@ -157,26 +166,16 @@ export function WordPopover({
                     surahName={surahName || ""}
                     arabicName={arabicName || ""}
                   />
-                  <span className="w-px h-4 bg-line" />
                   <button
                     type="button"
                     onClick={() => handleCopy(verseKey)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-english text-ink-2 hover:bg-ink/5 hover:text-ink transition-colors duration-150"
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-english text-ink-2 hover:bg-ink/5 hover:text-ink transition-colors duration-150"
                   >
                     {copiedKey === verseKey ? t("copied") : t("copy")}
                   </button>
                 </>
               )}
             </div>
-
-            {showTranslation && translation && (
-              <p
-                lang={translationLang}
-                dir="auto"
-                className="text-sm text-ink-2 font-english leading-relaxed text-pretty text-start py-3 px-4 rounded-xl bg-surface border border-line shadow-pop max-w-sm">
-                {translation}
-              </p>
-            )}
           </div>
         )}
       </PopoverContent>

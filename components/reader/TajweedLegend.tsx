@@ -122,6 +122,7 @@ export function LegendButton({ className }: { className?: string }) {
   return (
     <Popover>
       <PopoverTrigger
+        aria-label={t("legend")}
         className={cn(
           "inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[11px] font-english text-ink-3",
           "hover:text-ink hover:bg-ink/5 transition-colors duration-150",
@@ -133,7 +134,7 @@ export function LegendButton({ className }: { className?: string }) {
             <TajweedDot key={r} rule={r} />
           ))}
         </span>
-        {t("legend")}
+        <span className="hidden sm:inline whitespace-nowrap">{t("legend")}</span>
       </PopoverTrigger>
       <PopoverContent side="top" className="w-64 p-4">
         <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="grid gap-5">

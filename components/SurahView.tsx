@@ -131,7 +131,7 @@ function ReaderToolbar({ onOpenPanel }: { onOpenPanel: () => void }) {
       <div
         role="radiogroup"
         aria-label={tSettings("layout")}
-        className="mx-auto md:mx-0 inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface border border-line"
+        className="mx-auto md:mx-0 inline-flex items-center gap-0.5"
       >
         {MODE_OPTIONS.map(({ mode, Icon }) => {
           const active = readingMode === mode;
@@ -221,7 +221,7 @@ function ReaderPanel({
 
   return (
     <div className="h-full min-h-0 flex flex-col">
-      <div className={cn("h-12 px-4 border-b border-line flex-shrink-0 flex items-center justify-between gap-2", inSheet && "pe-12")}>
+      <div className={cn("h-12 px-3 flex-shrink-0 flex items-center justify-between gap-2", inSheet && "pe-12")}>
         <span className="flex items-center gap-2 min-w-0 text-xs font-medium text-ink-2 font-english">
           <Languages className="w-3.5 h-3.5 text-ink-3 flex-shrink-0" aria-hidden="true" />
           <span className="truncate">{tSettings("translation")}</span>
@@ -438,7 +438,7 @@ export default function SurahView({
       )}
 
       {!focusMode && (
-        <aside className="hidden xl:flex min-h-0 flex-col rounded-2xl bg-surface border border-line overflow-hidden">
+        <aside className="hidden xl:flex min-h-0 flex-col overflow-hidden">
           {panel}
         </aside>
       )}

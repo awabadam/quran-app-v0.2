@@ -639,6 +639,9 @@ export function MushafPage({
 }) {
   const t = useTranslations("surah");
   const tSurah = t;
+  // Focus mode reads straight off the background; otherwise a quiet sheet of paper.
+  const { focusMode } = useSettings();
+  const paperClass = focusMode ? "bg-transparent" : "bg-surface";
   const tMushaf = useTranslations("mushaf");
   const locale = useLocale();
   const roundedClass =
@@ -646,12 +649,13 @@ export function MushafPage({
       ? "rounded-2xl lg:rounded-l-none lg:rounded-r-2xl"
       : "rounded-l-2xl rounded-r-none";
   // The spread is always laid out right-to-left, so the spine stays physical.
-  const spineClass = position === "right" ? "lg:border-l-line-strong" : "border-r-line-strong";
+  // One hairline down the middle of the spread; no frame around the pages.
+  const spineClass = position === "right" ? "lg:border-l lg:border-l-line" : "";
 
   if (!pageData || pageData.loading) {
     return (
       <div
-        className={`h-full min-h-0 bg-surface border border-line flex items-center justify-center ${roundedClass}`}
+        className={`h-full min-h-0 ${paperClass} flex items-center justify-center ${roundedClass}`}
       >
         <div className="flex flex-col items-center gap-3">
           <div className="w-5 h-5 border-2 border-accent/30 border-t-accent rounded-full animate-spin motion-reduce:animate-none" />
@@ -680,7 +684,7 @@ export function MushafPage({
       data-margin-bounds
       // Size containment: the text scales with this page's own height and width.
       style={{ containerType: "size" }}
-      className={`h-full min-h-0 bg-surface border border-line ${spineClass} flex flex-col py-4 sm:py-5 lg:py-7 px-[6%] ${roundedClass}`}
+      className={`h-full min-h-0 ${paperClass} ${spineClass} flex flex-col py-4 sm:py-5 lg:py-7 px-[6%] ${roundedClass}`}
     >
       {/* Running head: surah at the start, juz at the end (RTL, like the printed page). */}
       <div dir="rtl" className="flex items-baseline justify-between gap-3 mb-[3.5cqh] flex-shrink-0 select-none">

@@ -98,8 +98,8 @@ export function ResourcePicker({ kind }: { kind: ResourceKind }) {
         aria-expanded={open}
         aria-controls={listId}
         className={cn(
-          "w-full flex items-center gap-2 h-9 px-2.5 rounded-lg border text-start transition-[background-color,border-color] duration-150",
-          open ? "bg-accent-soft border-accent-line" : "bg-surface border-line hover:border-line-strong"
+          "w-full flex items-center gap-2 h-9 px-2.5 rounded-lg text-start transition-[background-color] duration-150",
+          open ? "bg-accent-soft" : "bg-ink/[0.04] hover:bg-ink/[0.07]"
         )}
       >
         <span className="min-w-0 flex-1 truncate text-[13px] font-english">
@@ -113,7 +113,7 @@ export function ResourcePicker({ kind }: { kind: ResourceKind }) {
       </button>
 
       {open && (
-        <div id={listId} className="rounded-lg border border-line bg-surface overflow-hidden">
+        <div id={listId} className="rounded-lg bg-ink/[0.03] overflow-hidden">
           <div className="relative border-b border-line">
             <Search
               className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-3"
