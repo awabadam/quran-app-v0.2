@@ -60,7 +60,7 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
 
   if (!dailyVerse) return null;
 
-  const shareBody = `${dailyVerse.text_uthmani}\n\n“${cleanTranslation}”\n\n— ${surahName} ${dailyVerse.verse_key}`;
+  const shareBody = `${dailyVerse.text_uthmani}${cleanTranslation ? `\n\n“${cleanTranslation}”` : ""}\n\n— ${surahName} ${dailyVerse.verse_key}`;
   const verseNumber = Number(dailyVerse.verse_key.split(":")[1]);
   const verseHref = `/${dailyVerse.chapter_id}?verse=${verseNumber}`;
   // Keep the last word and the verse-end mark together so the mark never wraps alone.
