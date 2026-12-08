@@ -114,14 +114,16 @@ export default function SideMenu() {
                     <span className="w-7 text-center text-xs font-english tabular-nums text-ink-3 flex-shrink-0">
                       {chapter.id}
                     </span>
-                    <span
-                      dir="ltr"
-                      className={`text-sm font-english truncate transition-colors duration-150 ${
-                        isCurrent ? "text-ink font-medium" : "text-ink-2 group-hover:text-ink"
-                      }`}
-                    >
-                      {chapter.name}
-                    </span>
+                    {locale !== "ar" && (
+                      <span
+                        dir="ltr"
+                        className={`text-sm font-english truncate transition-colors duration-150 ${
+                          isCurrent ? "text-ink font-medium" : "text-ink-2 group-hover:text-ink"
+                        }`}
+                      >
+                        {chapter.name}
+                      </span>
+                    )}
                   </div>
                   <span
                     lang="ar"

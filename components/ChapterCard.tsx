@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 
 interface ChapterCardProps {
@@ -23,6 +23,14 @@ export default function ChapterCard({
 }: ChapterCardProps) {
   const t = useTranslations("surah");
   const tHome = useTranslations("home");
+  const isArabic = useLocale() === "ar";
+  const meta = (
+    <>
+      {place === "makkah" ? t("meccan") : t("medinan")}
+      <span className="mx-1.5 text-ink-4" aria-hidden="true">·</span>
+      <span className="tabular-nums">{verses}</span> {t("ayahs")}
+    </>
+  );
 
   return (
     // Phones: one line, 48px tall. md+: name over a quiet meta line.
@@ -34,17 +42,21 @@ export default function ChapterCard({
         {id}
       </span>
       <div className="min-w-0 flex-1">
-        <p
-          dir="ltr"
-          className="truncate text-[15px] leading-snug text-ink font-english rtl:text-right"
-        >
-          {enName}
-        </p>
-        <p className="mt-0.5 hidden truncate text-xs text-ink-3 font-english md:block">
-          {place === "makkah" ? t("meccan") : t("medinan")}
-          <span className="mx-1.5 text-ink-4" aria-hidden="true">·</span>
-          <span className="tabular-nums">{verses}</span> {t("ayahs")}
-        </p>
+        {/* Arabic pages: the Arabic name on the end already names the surah, so the
+            transliteration gives way to the facts line. */}
+        {isArabic ? (
+          <p className="truncate text-[13px] leading-snug text-ink-3 font-english">{meta}</p>
+        ) : (
+          <>
+            <p
+              dir="ltr"
+              className="truncate text-[15px] leading-snug text-ink font-english rtl:text-right"
+            >
+              {enName}
+            </p>
+            <p className="mt-0.5 hidden truncate text-xs text-ink-3 font-english md:block">{meta}</p>
+          </>
+        )}
       </div>
       {readingVerse !== undefined && (
         <span

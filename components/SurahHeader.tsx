@@ -34,6 +34,7 @@ function Dot() {
 export function SurahIntro({ meta, className }: { meta: SurahMeta; className?: string }) {
   const t = useTranslations("surah");
   const tAudio = useTranslations("audio");
+  const isArabic = useLocale() === "ar";
   const { surahId, isPlaying, isLoading, playSurah } = useAudio();
 
   const isThisSurahActive = surahId === meta.id;
@@ -50,19 +51,16 @@ export function SurahIntro({ meta, className }: { meta: SurahMeta; className?: s
         {t("surahPrefix")} {meta.nameArabic}
       </h1>
       <p className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[13px] text-ink-3 font-english">
-        <bdi>{meta.nameEnglish}</bdi>
-        {meta.meaning && (
-          <>
-            <Dot />
-            <bdi>{meta.meaning}</bdi>
-          </>
-        )}
-        <Dot />
-        <span>{meta.revelationPlace === "makkah" ? t("meccan") : t("medinan")}</span>
-        <Dot />
-        <span className="tabular-nums">
-          {meta.versesCount} {t("ayahs")}
-        </span>
+        {[
+          !isArabic && <bdi key="name">{meta.nameEnglish}</bdi>,
+          meta.meaning && <bdi key="meaning">{meta.meaning}</bdi>,
+          <span key="place">{meta.revelationPlace === "makkah" ? t("meccan") : t("medinan")}</span>,
+          <span key="count" className="tabular-nums">
+            {meta.versesCount} {t("ayahs")}
+          </span>,
+        ]
+          .filter(Boolean)
+          .flatMap((part, i) => (i ? [<Dot key={`dot-${i}`} />, part] : [part]))}
       </p>
       <Button
         size="sm"
