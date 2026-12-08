@@ -1,9 +1,9 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
-import { surahs, VERSE_COUNTS } from "@/lib/surahs";
+import { surahs, surahLabel, VERSE_COUNTS } from "@/lib/surahs";
 import { useLastRead } from "@/components/home/useLastRead";
 
 /** Surahs people return to most (Friday, nightly, weekly). */
@@ -23,6 +23,8 @@ export default function ContinueReading() {
   const tHero = useTranslations("hero");
   const tBrowser = useTranslations("browser");
   const lastRead = useLastRead();
+  const locale = useLocale();
+  const isArabic = locale === "ar";
 
   const relativeTime = (timestamp: string) => {
     const diffMs = Date.now() - new Date(timestamp).getTime();
@@ -63,7 +65,7 @@ export default function ContinueReading() {
         <span className="mt-6 flex items-end justify-between gap-6">
           <span className="min-w-0">
             <bdi className="block truncate text-2xl leading-tight text-ink font-english md:text-[1.75rem]">
-              {name}
+              {isArabic ? t("surahNumber", { number: lastRead.surahId }) : name}
             </bdi>
             <span className="mt-1.5 block text-sm tabular-nums text-ink-3 font-english">
               {finished ? t("finished") : t("verseOf", { verse, total })}
@@ -91,7 +93,7 @@ export default function ContinueReading() {
 
         <span className="mt-auto flex items-center justify-between gap-4 pt-6">
           <span className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-medium text-on-accent font-english transition-[filter] duration-150 group-hover:brightness-110">
-            {next ? t("readNext", { name: next.name }) : t("resume")}
+            {next ? t("readNext", { name: surahLabel(next, locale) }) : t("resume")}
             <ArrowRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
           </span>
           <span className="text-xs tabular-nums text-ink-3 font-english">
@@ -108,7 +110,7 @@ export default function ContinueReading() {
         <span className="mt-6 flex items-end justify-between gap-6">
           <span className="min-w-0">
             <bdi className="block truncate text-2xl leading-tight text-ink font-english md:text-[1.75rem]">
-              Al-Fatihah
+              {isArabic ? t("surahNumber", { number: 1 }) : "Al-Fatihah"}
             </bdi>
             <span className="mt-1.5 block text-sm text-ink-3 font-english">
               {t("fatihahMeaning")}
@@ -153,7 +155,7 @@ export default function ContinueReading() {
               href={`/${id}`}
               className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm text-ink-2 font-english transition-colors duration-150 hover:bg-ink/[0.04] hover:text-ink"
             >
-              <bdi>{s.name}</bdi>
+              <bdi>{surahLabel(s, locale)}</bdi>
             </Link>
           );
         })}

@@ -3,7 +3,7 @@ import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { useSettings, type ReadingMode } from "@/context/SettingsContext";
 import { useReadingProgress } from "@/context/ReadingProgressContext";
 import { useAudio } from "@/context/AudioContext";
-import { surahs } from "@/lib/surahs";
+import { surahs, surahLabel } from "@/lib/surahs";
 import { useLocale, useTranslations } from "next-intl";
 import { fetchChapterTranslation, useActiveResource, type ChapterTranslation } from "@/lib/translationCatalog";
 import { BookOpen, FileText, Rows3, Languages, Maximize2, Minimize2, Palette, PanelLeft, PanelRight } from "lucide-react";
@@ -516,7 +516,7 @@ export default function SurahView({
   ]);
   const tSettings = useTranslations("settings");
 
-  const shared = { surahId: surahIdNum, surahName: surah?.name, arabicName: surah?.arabic };
+  const shared = { surahId: surahIdNum, surahName: surah ? surahLabel(surah, locale) : undefined, arabicName: surah?.arabic };
 
   // Nothing mounts until the saved mode is known, so a Book or Lines reader never starts
   // fetching (and laying out) the default Pages view first.

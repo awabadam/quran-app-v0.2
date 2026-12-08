@@ -623,6 +623,7 @@
     "startLabel": "Start reading",
     "startCta": "Begin with Al-Fatihah",
     "fatihahMeaning": "The Opening",
-    "rowProgress": "You are at verse {verse} of {total}"
+    "rowProgress": "You are at verse {verse} of {total}",
+    "surahNumber": "Surah {number}"
   }
 }

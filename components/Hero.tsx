@@ -62,6 +62,9 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
   const shareBody = `${dailyVerse.text_uthmani}\n\n“${cleanTranslation}”\n\n— ${surahName} ${dailyVerse.verse_key}`;
   const verseNumber = Number(dailyVerse.verse_key.split(":")[1]);
   const verseHref = `/${dailyVerse.chapter_id}?verse=${verseNumber}`;
+  // Keep the last word and the verse-end mark together so the mark never wraps alone.
+  const verseWords = dailyVerse.text_uthmani.trim().split(/\s+/);
+  const lastWord = verseWords.pop();
 
   return (
     <article className="flex flex-col gap-4 lg:pt-8">
@@ -69,7 +72,7 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
         {t("verseOfTheDay")}
         <span className="mx-2 text-ink-4" aria-hidden="true">·</span>
         <bdi>{surahName}</bdi>{" "}
-        <bdi className="tabular-nums">{dailyVerse.verse_key}</bdi>
+        <bdi dir="ltr" className="tabular-nums">{dailyVerse.verse_key}</bdi>
       </h2>
 
       {/* Phones: a long ayah stays an excerpt (4 lines); the link opens it whole in the reader. */}
@@ -79,12 +82,15 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
           dir="rtl"
           className="font-Scheherazade_New text-start text-[1.5rem] leading-[2] text-ink max-md:line-clamp-4 md:text-[1.75rem]"
         >
-          {dailyVerse.text_uthmani}{" "}
-          <AyahMarker
-            number={verseNumber}
-            label={tVerse("verse", { number: verseNumber })}
-            className="text-[0.9em]"
-          />
+          {verseWords.join(" ")}{" "}
+          <span className="whitespace-nowrap">
+            {lastWord}{"\u00A0"}
+            <AyahMarker
+              number={verseNumber}
+              label={tVerse("verse", { number: verseNumber })}
+              className="text-[0.9em]"
+            />
+          </span>
         </p>
       </Link>
 
