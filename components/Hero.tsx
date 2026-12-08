@@ -40,7 +40,8 @@ export default function Hero({ dailyVerse, surahName }: HeroProps) {
   const tNav = useTranslations("nav");
   const locale = useLocale();
   const { playSurah } = useAudio();
-  const cleanTranslation = plainTranslation(dailyVerse?.translations?.[0]?.text);
+  // Arabic readers read the verse itself; the English fallback translation would sit oddly under it.
+  const cleanTranslation = locale === "ar" ? "" : plainTranslation(dailyVerse?.translations?.[0]?.text);
 
   const generateShareImage = useCallback(
     () =>
