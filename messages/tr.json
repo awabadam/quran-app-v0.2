@@ -623,6 +623,7 @@
     "startLabel": "Okumaya başla",
     "startCta": "Fatiha ile başla",
     "fatihahMeaning": "Açılış",
-    "rowProgress": "{total} ayetin {verse}. ayetindesiniz"
+    "rowProgress": "{total} ayetin {verse}. ayetindesiniz",
+    "surahNumber": "{number}. sure"
   }
 }

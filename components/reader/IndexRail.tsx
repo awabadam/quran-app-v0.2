@@ -1,7 +1,7 @@
 "use client";
 import { memo, useState, useMemo } from "react";
 import { surahs, JUZ_START } from "@/lib/surahs";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Search } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,6 +16,7 @@ export const FlowIndexRail = memo(function FlowIndexRail({
   activeSurahId?: number;
 }) {
   const tBrowser = useTranslations("browser");
+  const isArabic = useLocale() === "ar";
   const router = useRouter();
   const [tab, setTab] = useState<"surahs" | "juz">("surahs");
   const [filter, setFilter] = useState("");
@@ -89,15 +90,17 @@ export const FlowIndexRail = memo(function FlowIndexRail({
                   >
                     {chapter.id}
                   </span>
-                  <span
-                    dir="ltr"
-                    className={cn(
-                      "text-xs font-english truncate transition-colors duration-150",
-                      isCurrent ? "text-ink font-medium" : "text-ink-2 group-hover:text-ink"
-                    )}
-                  >
-                    {chapter.name}
-                  </span>
+                  {!isArabic && (
+                    <span
+                      dir="ltr"
+                      className={cn(
+                        "text-xs font-english truncate transition-colors duration-150",
+                        isCurrent ? "text-ink font-medium" : "text-ink-2 group-hover:text-ink"
+                      )}
+                    >
+                      {chapter.name}
+                    </span>
+                  )}
                 </div>
                 <span
                   lang="ar"

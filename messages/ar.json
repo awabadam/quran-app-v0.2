@@ -623,6 +623,7 @@
     "startLabel": "ابدأ القراءة",
     "startCta": "ابدأ بالفاتحة",
     "fatihahMeaning": "فاتحة الكتاب",
-    "rowProgress": "وصلت إلى الآية {verse} من {total}"
+    "rowProgress": "وصلت إلى الآية {verse} من {total}",
+    "surahNumber": "السورة {number}"
   }
 }

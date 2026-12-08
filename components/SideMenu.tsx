@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Link, usePathname } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
-import { surahs } from "@/lib/surahs";
+import { useLocale, useTranslations } from "next-intl";
+import { surahs, surahLabel } from "@/lib/surahs";
 import { useReadingNav } from "./Navbar";
 import {
   Sheet,
@@ -36,6 +36,7 @@ export default function SideMenu() {
   const [filter, setFilter] = useState("");
   const pathname = usePathname();
   const t = useTranslations("browser");
+  const locale = useLocale();
 
   const activeSurahId = useMemo(() => {
     const match = pathname.match(/^\/(\d+)$/);
@@ -113,14 +114,16 @@ export default function SideMenu() {
                     <span className="w-7 text-center text-xs font-english tabular-nums text-ink-3 flex-shrink-0">
                       {chapter.id}
                     </span>
-                    <span
-                      dir="ltr"
-                      className={`text-sm font-english truncate transition-colors duration-150 ${
-                        isCurrent ? "text-ink font-medium" : "text-ink-2 group-hover:text-ink"
-                      }`}
-                    >
-                      {chapter.name}
-                    </span>
+                    {locale !== "ar" && (
+                      <span
+                        dir="ltr"
+                        className={`text-sm font-english truncate transition-colors duration-150 ${
+                          isCurrent ? "text-ink font-medium" : "text-ink-2 group-hover:text-ink"
+                        }`}
+                      >
+                        {chapter.name}
+                      </span>
+                    )}
                   </div>
                   <span
                     lang="ar"
@@ -156,7 +159,7 @@ export default function SideMenu() {
                   </div>
                   {startSurah && (
                     <span className="text-[11px] text-ink-3 font-english tabular-nums flex-shrink-0">
-                      <bdi>{startSurah.name}</bdi> <span dir="ltr">{startSurahId}:{startVerse}</span>
+                      <bdi>{surahLabel(startSurah, locale)}</bdi> <span dir="ltr">{startSurahId}:{startVerse}</span>
                     </span>
                   )}
                 </Link>

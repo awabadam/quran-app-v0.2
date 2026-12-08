@@ -4,6 +4,7 @@ import SurahBrowser from "@/components/SurahBrowser";
 import { setRequestLocale } from "next-intl/server";
 import { getLocaleTranslation } from "@/lib/translations";
 import { PageShell } from "@/components/PageShell";
+import { surahs, surahLabel } from "@/lib/surahs";
 
 async function fetchJson(url: string, revalidate: number) {
   try {
@@ -37,10 +38,10 @@ export default async function Home({
   ]);
 
   const dailyVerse = verseData?.verse;
-  const surahName = dailyVerse
-    ? chaptersData?.chapters?.find((ch: any) => ch.id === dailyVerse.chapter_id)
-        ?.name_simple
+  const dailySurah = dailyVerse
+    ? surahs.find((s) => s.id === dailyVerse.chapter_id)
     : undefined;
+  const surahName = dailySurah ? surahLabel(dailySurah, locale) : undefined;
 
   return (
     <PageShell size="wide">

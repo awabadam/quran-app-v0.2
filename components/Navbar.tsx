@@ -2,7 +2,7 @@
 
 import { Link, usePathname } from "@/i18n/navigation";
 import { useState, createContext, useContext, useMemo } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Home,
   Bookmark,
@@ -62,6 +62,7 @@ export default function Navbar() {
   const pathname = usePathname();
   const readingNav = useReadingNav();
   const t = useTranslations("nav");
+  const locale = useLocale();
 
   // next-intl's usePathname strips the locale prefix: "/1", not "/en/1"
   const isSurahPage = /^\/\d+$/.test(pathname);
@@ -116,9 +117,11 @@ export default function Navbar() {
                   <span lang="ar" dir="rtl" className="font-Scheherazade_New text-base text-ink-2 truncate">
                     {currentSurah.arabic}
                   </span>
-                  <bdi className="hidden sm:inline text-xs text-ink-3 font-english truncate">
-                    {currentSurah.name}
-                  </bdi>
+                  {locale !== "ar" && (
+                    <bdi className="hidden sm:inline text-xs text-ink-3 font-english truncate">
+                      {currentSurah.name}
+                    </bdi>
+                  )}
                 </div>
               )}
             </div>
